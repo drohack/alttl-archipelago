@@ -73,7 +73,6 @@ public class GoalLatchTests
         latch.Sent();
 
         Assert.False(latch.ShouldReport(0, true));
-        Assert.True(latch.Reported);
     }
 
     [Fact]

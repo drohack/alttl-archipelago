@@ -95,7 +95,7 @@ public class ConnectGuardTests
         Assert.Null(ConnectGuard.Evaluate(slot, "0.3.3", null).Refusal);
         // And the two-argument overload behaves the same way, so no existing
         // caller starts refusing seeds because this field was added.
-        Assert.Null(ConnectGuard.Evaluate(slot, "0.3.3").Refusal);
+        Assert.Null(ConnectGuard.Evaluate(slot, "0.3.3", null).Refusal);
     }
 
     /// <summary>
@@ -111,7 +111,7 @@ public class ConnectGuardTests
     {
         var slot = Playable();
         slot.SeeingStars = true;
-        Assert.DoesNotContain(slot.Slots, s => s.Dlc == "DLC2");
+        Assert.DoesNotContain(slot.Slots, s => s.LevelId.StartsWith("DLC2 ", StringComparison.Ordinal));
 
         Assert.NotNull(ConnectGuard.Evaluate(slot, "0.3.3",
                                              Array.Empty<string>()).Refusal);
@@ -136,7 +136,7 @@ public class ConnectGuardTests
     [Fact]
     public void AMatchingPairIsPlayedWithNothingToSay()
     {
-        var verdict = ConnectGuard.Evaluate(Playable("0.3.3"), "0.3.3");
+        var verdict = ConnectGuard.Evaluate(Playable("0.3.3"), "0.3.3", null);
 
         Assert.True(verdict.Accepted);
         Assert.Null(verdict.Refusal);
@@ -149,7 +149,7 @@ public class ConnectGuardTests
         // The whole point: location ids move between releases, so a 0.3.1 mod
         // on a 0.3.2 seed sends the wrong checks under the right names - into
         // other people's worlds, where it cannot be walked back.
-        var verdict = ConnectGuard.Evaluate(Playable("0.3.2"), "0.3.1");
+        var verdict = ConnectGuard.Evaluate(Playable("0.3.2"), "0.3.1", null);
 
         Assert.False(verdict.Accepted);
         Assert.Contains("0.3.2", verdict.Refusal);
@@ -162,7 +162,7 @@ public class ConnectGuardTests
         // ORDER IS THE CONTRACT. A mismatched apworld can make every other
         // field look wrong, and "install the matching pair" is an answer the
         // player can act on where "pack_size is 0" is not.
-        var verdict = ConnectGuard.Evaluate(WithNoPacks("0.9.9"), "0.3.3");
+        var verdict = ConnectGuard.Evaluate(WithNoPacks("0.9.9"), "0.3.3", null);
 
         Assert.False(verdict.Accepted);
         Assert.Contains("0.9.9", verdict.Refusal);
@@ -176,7 +176,7 @@ public class ConnectGuardTests
         // OpenSlots at 0 forever - a track that never opens a single card -
         // and the live connect path used to log one warning and start the run
         // anyway.
-        var verdict = ConnectGuard.Evaluate(WithNoPacks(), "0.3.3");
+        var verdict = ConnectGuard.Evaluate(WithNoPacks(), "0.3.3", null);
 
         Assert.False(verdict.Accepted);
         Assert.Contains("this seed cannot be played", verdict.Refusal);
@@ -188,7 +188,7 @@ public class ConnectGuardTests
         var slot = Playable();
         slot.Slots = new List<SlotEntry>();
 
-        var verdict = ConnectGuard.Evaluate(slot, "0.3.3");
+        var verdict = ConnectGuard.Evaluate(slot, "0.3.3", null);
 
         Assert.False(verdict.Accepted);
         Assert.Contains("this seed cannot be played", verdict.Refusal);
@@ -202,7 +202,7 @@ public class ConnectGuardTests
         var slot = WithNoPacks();
         slot.Slots = new List<SlotEntry>();
 
-        var verdict = ConnectGuard.Evaluate(slot, "0.3.3");
+        var verdict = ConnectGuard.Evaluate(slot, "0.3.3", null);
 
         Assert.False(verdict.Accepted);
         Assert.Contains("; ", verdict.Refusal);
@@ -214,7 +214,7 @@ public class ConnectGuardTests
         // An UNKNOWN, not a mismatch. Refusing would strand runs that are very
         // probably fine - every seed generated before 0.3.3 carries no version
         // field at all.
-        var verdict = ConnectGuard.Evaluate(Playable(""), "0.3.3");
+        var verdict = ConnectGuard.Evaluate(Playable(""), "0.3.3", null);
 
         Assert.True(verdict.Accepted);
         Assert.Equal(ConnectGuard.UnknownVersionWarning, verdict.Warning);
@@ -226,7 +226,7 @@ public class ConnectGuardTests
         // Empty means the assembly version could not be read, which is a
         // packaging oddity. Refusing every seed over it would be a far worse
         // failure than the one being guarded.
-        var verdict = ConnectGuard.Evaluate(Playable("0.3.1"), "");
+        var verdict = ConnectGuard.Evaluate(Playable("0.3.1"), "", null);
 
         Assert.True(verdict.Accepted);
         Assert.Null(verdict.Warning);
@@ -237,7 +237,7 @@ public class ConnectGuardTests
     {
         // The version being unknown must not wave the rest of the payload
         // through - the two guards are independent.
-        var verdict = ConnectGuard.Evaluate(WithNoPacks(""), "0.3.3");
+        var verdict = ConnectGuard.Evaluate(WithNoPacks(""), "0.3.3", null);
 
         Assert.False(verdict.Accepted);
         Assert.Contains("this seed cannot be played", verdict.Refusal);
@@ -247,7 +247,7 @@ public class ConnectGuardTests
     public void TheRefusalIsWrittenForAPlayerNotALog()
     {
         // It goes straight into the connection pane, so it has to name the fix.
-        var verdict = ConnectGuard.Evaluate(Playable("0.3.2"), "0.3.1");
+        var verdict = ConnectGuard.Evaluate(Playable("0.3.2"), "0.3.1", null);
 
         Assert.Contains("install the matching pair",
                         verdict.Refusal!.ToLowerInvariant());

@@ -15,9 +15,8 @@ namespace ALTTLDevTools;
 /// "inconsistent" - which fits, because only one of the two paths was covered.
 ///
 /// WHY THE GAME IS EVEN LISTENING. Application.runInBackground is TRUE in the
-/// stock game - measured, and logged at every launch by the randomizer's
-/// "stock: runInBackground=True" line, which is written before DevTools loads.
-/// So the game keeps ticking and keeps polling while unfocused all on its own.
+/// stock game - measured at launch, before DevTools loads. So the game keeps
+/// ticking and keeps polling while unfocused all on its own.
 /// Nothing here turned that on.
 ///
 /// WHY IT MATTERS BEYOND ANNOYANCE. It silently corrupts the evidence from a

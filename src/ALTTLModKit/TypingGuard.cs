@@ -55,37 +55,6 @@ public static class TypingGuard
     private static bool _suppressed;
 
     /// <summary>
-    /// What the guard is allowed to switch off. Set from the mod config so a
-    /// player can bisect a mouse or keyboard problem without a rebuild.
-    ///
-    /// It exists because the first attempt to narrow the suppression appeared
-    /// not to work: droha's pointer still stuck in the connection pane. The
-    /// real cause was the binding, not the theory - the lookup asked for a
-    /// method that does not exist and silently fell back to disabling every
-    /// map, mouse included, while reporting "keyboard-only". See TryBind.
-    ///
-    /// Keeping the switch is worth the few lines anyway. Off is the control
-    /// case for any future report of this shape: if the mouse behaves with
-    /// the guard disabled it is this class, and if it does not it is not.
-    /// </summary>
-    public enum Mode
-    {
-        /// <summary>Switch nothing off. The cursor will drift while typing.</summary>
-        Off,
-
-        /// <summary>Keyboard maps only. The default.</summary>
-        Keyboard,
-
-        /// <summary>Every map, for every player. The pre-0.3.2 behaviour.</summary>
-        All,
-
-        /// <summary>Leave Rewired alone; only unbind UI navigation actions.</summary>
-        NavigationOnly,
-    }
-
-    public static Mode Suppression { get; set; } = Mode.Keyboard;
-
-    /// <summary>
     /// Does this process own the foreground window?
     ///
     /// ASKED OF WINDOWS, NOT UNITY. Application.isFocused reported true with
@@ -130,7 +99,6 @@ public static class TypingGuard
     private static extern uint GetWindowThreadProcessId(
         IntPtr window, out uint processId);
 
-    private static bool _modeReported;
     private static bool _wasUnfocused;
     private static int _flips;
     private static int _flipsReported;
@@ -138,8 +106,6 @@ public static class TypingGuard
     // The input module's action ids, saved so they can be put back.
     private static int _horizontal, _vertical, _submit, _cancel;
     private static Rewired.Integration.UnityUI.RewiredStandaloneInputModule? _module;
-
-    public static bool Suppressed => _suppressed;
 
     /// <summary>
     /// Look Rewired up at startup rather than on the first keystroke.
@@ -158,19 +124,7 @@ public static class TypingGuard
         if (_suppressed) return;
         _suppressed = true;
 
-        if (!_modeReported)
-        {
-            _modeReported = true;
-            Say($"suppression mode is {Suppression}");
-        }
-
-        if (Suppression == Mode.Off)
-        {
-            Warn("suppression is OFF; the cursor will drift while typing");
-            return;
-        }
-
-        if (Suppression != Mode.NavigationOnly) SetRewiredMapsEnabled(false);
+        SetRewiredMapsEnabled(false);
 
         try
         {
@@ -196,11 +150,6 @@ public static class TypingGuard
             Warn($"could not unbind UI navigation: {e.Message}");
         }
     }
-
-    /// <summary>
-    /// Whether the guard is holding input down right now, for diagnostics.
-    /// </summary>
-    public static bool IsSuppressing => _suppressed;
 
     public static void Restore()
     {
@@ -287,14 +236,6 @@ public static class TypingGuard
 
             _held.Clear();
             _heldPrecisely = false;
-
-            // Mode.All is the deliberate blunt instrument - a bisect setting,
-            // not a normal one - so it keeps the blunt implementation.
-            if (Suppression == Mode.All)
-            {
-                Blanket(false);
-                return;
-            }
 
             var alreadyOff = 0;
             foreach (var (helper, method, keyboardOnly) in _mapHelpers)
@@ -390,26 +331,13 @@ public static class TypingGuard
     }
 
     /// <summary>
-    /// SetAllMapsEnabled across every helper. The old behaviour, kept for
-    /// Mode.All and as the fallback when there is no typed handle.
+    /// SetAllMapsEnabled across every helper. The old behaviour, kept as the
+    /// fallback when there is no typed handle.
     /// </summary>
     private static void Blanket(bool enabled)
     {
-        var wholeLot = Suppression == Mode.All;
         foreach (var (helper, method, keyboardOnly) in _mapHelpers)
         {
-            if (keyboardOnly && wholeLot)
-            {
-                // Mode.All was asked for but this helper only offers the
-                // narrow call. Sweep every controller type by hand.
-                foreach (Rewired.ControllerType type in
-                         Enum.GetValues(typeof(Rewired.ControllerType)))
-                {
-                    method.Invoke(helper, new object[] { enabled, type });
-                }
-                continue;
-            }
-
             Invoke(method, helper, keyboardOnly, enabled);
         }
     }

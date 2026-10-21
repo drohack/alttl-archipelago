@@ -74,7 +74,10 @@ public class ObjectLockTests
             .Select(l => l.LevelId)
             .OrderBy(s => s, StringComparer.Ordinal)
             .ToList();
-        var known = ObjectLock.DoorLevels.Concat(ObjectLock.ScrubPuzzleLevels)
+        // Levels where AnimScrubbables is the PUZZLE itself (Wilting
+        // Flowers' "Upright" flowers), so it locks like any other group.
+        var scrubPuzzles = new[] { "Wilting Flowers" };
+        var known = ObjectLock.DoorLevels.Concat(scrubPuzzles)
             .OrderBy(s => s, StringComparer.Ordinal)
             .ToList();
         Assert.Equal(known, seen);
@@ -232,7 +235,7 @@ public class ObjectLockTests
         Assert.False(Unlocked(("Shuffleables", state.IsClassLocked("Shuffleables")),
                               (draggables, state.IsClassLocked(draggables))));
 
-        state.Grant("Swapping");
+        state.SetHeld(new[] { "Swapping" });
         Assert.True(Unlocked(("Shuffleables", state.IsClassLocked("Shuffleables")),
                              (draggables, state.IsClassLocked(draggables))));
     }

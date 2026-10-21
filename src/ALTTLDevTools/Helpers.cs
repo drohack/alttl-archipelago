@@ -153,15 +153,7 @@ internal static class Helpers
     /// construction. Null when the mod is not loaded or has no such method.
     /// </summary>
     internal static MethodInfo? ModMethod(string typeName, string method)
-    {
-        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            if (asm.GetName().Name != "ALTTLArchipelago") continue;
-            return asm.GetType("ALTTLArchipelago." + typeName)?.GetMethod(method,
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-        }
-        return null;
-    }
+        => ModType(typeName)?.GetMethod(method, ModStatics);
 
     /// <summary>Whether the Archipelago mod's assembly is loaded at all.</summary>
     internal static bool ModLoaded()
@@ -174,20 +166,67 @@ internal static class Helpers
     }
 
     /// <summary>
-    /// Call one of the mod's DebugHooks with the command's argument and log
-    /// the line it answers with - how revoke: and traps: reach the mod's real
-    /// lock and trap count.
+    /// Call a static method of the mod by name - how revoke:, traps: and why:
+    /// reach the mod's real lock, trap count and badge state without the mod
+    /// carrying a wrapper for each. Throws MissingMemberException naming the
+    /// member when the mod is not loaded or no longer has it, so a rename in
+    /// the mod reads as exactly that in the log.
     /// </summary>
-    internal static void CallModHook(string hook, string arg, string label)
+    internal static object? CallMod(string typeName, string method, params object[] args)
     {
-        var method = ModMethod("DebugHooks", hook);
-        if (method == null)
+        var found = ModMethod(typeName, method)
+            ?? throw new MissingMemberException($"ALTTLArchipelago.{typeName}.{method}");
+        return found.Invoke(null, args);
+    }
+
+    /// <summary>A static property or field of the mod, read by name.</summary>
+    internal static object? ModStatic(string typeName, string member)
+    {
+        var type = ModType(typeName);
+        var property = type?.GetProperty(member, ModStatics);
+        if (property != null) return property.GetValue(null);
+        var field = type?.GetField(member, ModStatics)
+            ?? throw new MissingMemberException($"ALTTLArchipelago.{typeName}.{member}");
+        return field.GetValue(null);
+    }
+
+    /// <summary>A static field of the mod, written by name.</summary>
+    internal static void SetModStatic(string typeName, string member, object value)
+    {
+        var field = ModType(typeName)?.GetField(member, ModStatics)
+            ?? throw new MissingMemberException($"ALTTLArchipelago.{typeName}.{member}");
+        field.SetValue(null, value);
+    }
+
+    /// <summary>
+    /// An instance method or property of an object the mod handed back, by
+    /// name. Its types live in ALTTLArchipelago.Core, which DevTools does not
+    /// reference either.
+    /// </summary>
+    internal static object? CallOn(object target, string method, params object[] args)
+    {
+        var found = target.GetType().GetMethod(method, BindingFlags.Public | BindingFlags.Instance)
+            ?? throw new MissingMemberException($"{target.GetType().FullName}.{method}");
+        return found.Invoke(target, args);
+    }
+
+    internal static object? GetOn(object target, string property)
+    {
+        var found = target.GetType().GetProperty(property, BindingFlags.Public | BindingFlags.Instance)
+            ?? throw new MissingMemberException($"{target.GetType().FullName}.{property}");
+        return found.GetValue(target);
+    }
+
+    private const BindingFlags ModStatics =
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+
+    private static Type? ModType(string typeName)
+    {
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
         {
-            DevToolsPlugin.Log.LogWarning(
-                $"{label}: the Archipelago mod (DebugHooks.{hook}) is not loaded");
-            return;
+            if (asm.GetName().Name != "ALTTLArchipelago") continue;
+            return asm.GetType("ALTTLArchipelago." + typeName);
         }
-        var line = method.Invoke(null, new object[] { arg }) as string;
-        DevToolsPlugin.Log.LogInfo(line ?? $"{label}: no answer from the mod");
+        return null;
     }
 }

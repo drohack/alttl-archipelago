@@ -64,20 +64,11 @@ public sealed class Plugin : BasePlugin
     private static ConfigEntry<string> _password = null!;
     private static ConfigEntry<bool> _autoConnect = null!;
     private static ConfigEntry<int> _maxAttempts = null!;
-    private static ConfigEntry<bool> _whyProbe = null!;
-    private static ConfigEntry<TypingGuard.Mode> _typingSuppression = null!;
     private static ConfigEntry<string> _windowSize = null!;
     private static ConfigEntry<bool> _allowAchievements = null!;
 
     /// <summary>Whether Steam achievements and stats may be sent (SteamAchievements).</summary>
     internal static bool AllowAchievements => _allowAchievements != null && _allowAchievements.Value;
-
-    /// <summary>
-    /// Whether the badge "why is this card that colour" file probe is running.
-    /// Off by default: it costs a filesystem check every second and answers a
-    /// question only someone debugging the tracker is asking.
-    /// </summary>
-    internal static bool WhyProbeEnabled => _whyProbe.Value;
 
     private static Connection? _session;
     private static RetryPolicy _retry = new();
@@ -110,16 +101,6 @@ public sealed class Plugin : BasePlugin
     {
         Logger = base.Log;
 
-        // WHAT THE GAME WAS LIKE BEFORE ANYONE TOUCHED IT.
-        //
-        // runInBackground decides whether the game keeps ticking - and keeps
-        // polling input - while another window has focus. DevTools forces it
-        // on, so a machine with DevTools installed does not behave like a
-        // player's. Recorded at load, before any of that, so the log always
-        // says which of the two this session is.
-        Logger.LogInfo(
-            $"stock: runInBackground={UnityEngine.Application.runInBackground}");
-
         // The kit takes its logger rather than reaching for ours; this is the
         // one line that replaces the reference it used to hold.
         Hub.OnError = m => Logger.LogError(m);
@@ -149,33 +130,6 @@ public sealed class Plugin : BasePlugin
             + "above, so quitting and coming back rejoins the multiworld. Does "
             + "nothing until a slot name is set. Toggle it in the Archipelago "
             + "dialog.");
-        // A BISECT SWITCH, not a preference anyone should need.
-        //
-        // Typing into the connection pane used to drag the mouse cursor
-        // around, because the game binds keys to cursor actions through
-        // Rewired, so the guard switches Rewired off while a box has focus.
-        // Doing that to EVERY map then broke the mouse the other way - the
-        // game's own UI module reads mouse buttons from Rewired, so it stopped
-        // seeing the release and behaved as though the button were held.
-        //
-        // Narrowing it to the keyboard is the fix, once the narrow call is
-        // actually bound - the first attempt asked Rewired for a method name
-        // that does not exist and quietly went on disabling everything. This
-        // setting stays as the control case for the next report of the shape
-        // "the mouse is wrong in that dialog".
-        //
-        //   Keyboard        the default - keyboard maps only
-        //   Off             switch nothing off; the cursor will drift
-        //   All             every map, the pre-0.3.2 behaviour
-        //   NavigationOnly  leave Rewired alone, unbind UI nav actions only
-        _typingSuppression = Config.Bind("Input", "TypingSuppression",
-            TypingGuard.Mode.Keyboard,
-            "Which of the game's input maps to switch off while a text box in "
-            + "the Archipelago dialog has focus. Leave this alone unless the "
-            + "mouse or the keyboard misbehaves in that dialog; then try Off "
-            + "and report which setting works. RESTART THE GAME after changing "
-            + "it - this is read once at startup.");
-        TypingGuard.Suppression = _typingSuppression.Value;
 
         // THE SIZE, NOT THE INDEX. The game remembers the display choice as
         // a position in a list it rebuilds from whichever monitor it opened
@@ -209,11 +163,6 @@ public sealed class Plugin : BasePlugin
             + "slot name or password - is never retried whatever this says. "
             + "RESTART THE GAME after changing it - the retry policy is built "
             + "once at startup.");
-
-        _whyProbe = Config.Bind("Diagnostics", "BadgeWhyProbe", false,
-            "Watch BepInEx/alttl-why.txt and explain the tracker badge for the "
-            + "track position written into it. For debugging a badge that looks "
-            + "wrong; costs a file check every second while on.");
 
         _retry = new RetryPolicy(_maxAttempts.Value);
 
@@ -1205,7 +1154,6 @@ public sealed class Ticker : MonoBehaviour
         Step("toasts", () => Toasts.Tick(dt));
         Step("track integrity", () => Track.TickTrackIntegrity(dt));
         Step("badges", () => Badges.Tick(dt));
-        Step("badge reasons", () => Badges.TickWhy(dt));
         Step("credits", () => Plugin.TickCredits(dt));
         Step("traps", () => Traps.Tick(dt));
         Step("backgrounds", () => Backgrounds.Tick());

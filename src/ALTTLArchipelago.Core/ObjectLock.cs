@@ -59,16 +59,6 @@ public sealed class ObjectLock
         };
 
     /// <summary>
-    /// Levels where AnimScrubbables is the PUZZLE itself (Wilting Flowers'
-    /// "Upright" flowers), so it locks like any other group.
-    /// </summary>
-    public static readonly IReadOnlySet<string> ScrubPuzzleLevels =
-        new HashSet<string>(StringComparer.Ordinal)
-        {
-            "Wilting Flowers",
-        };
-
-    /// <summary>
     /// Levels reloaded, not unlocked in place, when their ability arrives
     /// mid-level. The game marks their covered pieces fixed while the lock
     /// holds them, and unlocking in place gives those back pickable but

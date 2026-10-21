@@ -49,7 +49,6 @@ public class SlotPickerTests
         Assert.Equal(-1, picker.Next(0));
         Assert.Equal(-1, picker.First());
         Assert.Equal(-1, picker.Farthest());
-        Assert.False(picker.AnyPlayableBesides(0));
     }
 
     [Fact]
@@ -64,7 +63,6 @@ public class SlotPickerTests
         track.SetPacksHeld(1);
         Assert.Equal(2, picker.Farthest());
         Assert.Equal(1, picker.First());
-        Assert.True(picker.AnyPlayableBesides(1));
     }
 
     [Fact]

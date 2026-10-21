@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Developer build tool: the level-table reader and the names.json export.
+       Never packaged - tools/package-release.py ships only the plugin's own
+       files - so nothing in here reaches a player. It references Core for the
+       naming rules the mod itself uses, so the exported names and the names
+       the mod files checks by come from one implementation.
+
+       Like Core it references no game assembly, so CI builds and tests it on
+       a runner with no game installed. How to run it: Program.cs. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>ALTTLArchipelago.DataTools</AssemblyName>
+    <RootNamespace>ALTTLArchipelago.DataTools</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ALTTLArchipelago.Core\ALTTLArchipelago.Core.csproj" />
+  </ItemGroup>
+
+</Project>

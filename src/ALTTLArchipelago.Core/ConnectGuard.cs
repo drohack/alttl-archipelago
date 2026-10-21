@@ -71,9 +71,6 @@ public static class ConnectGuard
     /// version is a packaging oddity, and refusing every seed over it would be
     /// a far worse failure than the one being guarded.
     /// </param>
-    public static ConnectVerdict Evaluate(SlotData slot, string modVersion)
-        => Evaluate(slot, modVersion, null);
-
     /// <param name="installedDlc">
     /// The DLC keys the player actually has, or null to skip the check. Passed
     /// in because Core cannot reference the game - the same reason modVersion

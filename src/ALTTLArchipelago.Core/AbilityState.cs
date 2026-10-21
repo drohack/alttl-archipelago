@@ -74,17 +74,6 @@ public sealed class AbilityState
     public bool IsAbility(string name)
         => !string.IsNullOrEmpty(name) && _known.Contains(name);
 
-    /// <summary>Everything the player has, from either source.</summary>
-    public IReadOnlyCollection<string> Held
-    {
-        get
-        {
-            var all = new HashSet<string>(_starting, StringComparer.Ordinal);
-            all.UnionWith(_received);
-            return all;
-        }
-    }
-
     public bool LocksEnabled => _locksEnabled;
 
     /// <summary>
@@ -109,11 +98,6 @@ public sealed class AbilityState
         Version++;
     }
 
-    public void Grant(string ability)
-    {
-        if (!string.IsNullOrEmpty(ability) && _received.Add(ability)) Version++;
-    }
-
     /// <summary>
     /// Bumped whenever the received set really changes, and never by a
     /// reconnect replaying the same items. The dimmer re-applies when it moves
@@ -127,8 +111,9 @@ public sealed class AbilityState
 
     /// <summary>
     /// Abilities to treat as NOT held, whatever arrived: a test hook (DevTools
-    /// `withhold:`), so one seed holding everything can stand in for any
-    /// held set in a hand test instead of generating a seed per set. Lives on
+    /// `revoke:`, which calls Withhold by name; nothing in the mod does), so
+    /// one seed holding everything can stand in for any held set in a hand
+    /// test instead of generating a seed per set. Lives on
     /// this object, which every session rebuilds, so it cannot outlast the
     /// session it was set in.
     /// </summary>

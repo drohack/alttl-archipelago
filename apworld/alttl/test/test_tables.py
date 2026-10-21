@@ -7,6 +7,7 @@ flight", and the fix is almost never to update the expectation.
 
 import unittest
 
+from . import bases
 from .. import data, items, locations, rules, slots
 
 
@@ -15,9 +16,9 @@ class TestTables(unittest.TestCase):
         self.assertEqual(len(locations.ALL_NAMES), len(set(locations.ALL_NAMES)))
 
     def test_event_names_are_unique_and_unaddressed(self):
-        self.assertEqual(len(locations.EVENT_NAMES), len(set(locations.EVENT_NAMES)))
-        self.assertFalse(set(locations.EVENT_NAMES)
-                         & set(locations.LOCATION_NAME_TO_ID))
+        events = bases.event_names()
+        self.assertEqual(len(events), len(set(events)))
+        self.assertFalse(set(events) & set(locations.LOCATION_NAME_TO_ID))
 
     def test_item_and_location_ids_do_not_overlap(self):
         self.assertFalse(set(items.ITEM_NAME_TO_ID.values())
@@ -38,8 +39,8 @@ class TestTables(unittest.TestCase):
         """A controller called "Solution 1" would collide with its own level's
         first solution location."""
         for level in data.LEVELS:
-            for part in level.parts:
-                self.assertFalse(part.startswith(locations.SOLUTION + " "), part)
+            for part in bases.parts_of(level):
+                self.assertFalse(part.startswith("Solution "), part)
                 self.assertNotEqual(locations.BEATEN, part)
 
     def test_gap_abilities_are_the_measured_four(self):
@@ -91,11 +92,11 @@ class TestTables(unittest.TestCase):
         have been minted as an item nothing could ever use.
         """
         for ability in data.ALL_ABILITIES:
-            self.assertTrue(data.levels_with(ability), ability)
+            self.assertTrue(bases.levels_with(ability), ability)
 
     def test_every_archive_level_belongs_to_a_pack(self):
         """Otherwise the archive_packs option could not exclude it."""
-        for level in data.ARCHIVE:
+        for level in bases.archive():
             self.assertIsNotNone(data.pack_of(level), level.level_id)
 
     def test_pack_count_always_covers_the_run(self):
@@ -201,7 +202,7 @@ class TestTables(unittest.TestCase):
         for the reason above: with no puzzle controller there is nothing for
         the mod to dim.
         """
-        ungrouped = {level.level_id for level in data.LEVELS if not level.parts}
+        ungrouped = {level.level_id for level in data.LEVELS if not bases.parts_of(level)}
         self.assertEqual(
             {"Drink Glasses", "MerryMess_Presents", "DLC2 Corn", "DLC1 Daggers"},
             ungrouped,
@@ -246,7 +247,7 @@ class TestTables(unittest.TestCase):
                 narrowed.add(level.level_id)
                 with self.subTest(level=level.level_id, ending=suffix):
                     self.assertIn(group, level.finishes_alone)
-                    self.assertGreater(len(level.parts), 1)
+                    self.assertGreater(len(bases.parts_of(level)), 1)
                     self.assertTrue(set(need) < set(whole))
         for level_id in ("Sharp Pencils", "DLC1 Fountain Pens", "DLC2 Robots", "DLC2 Bells"):
             self.assertNotIn(level_id, narrowed)
@@ -271,9 +272,9 @@ class TestTables(unittest.TestCase):
         self.assertEqual([["Stacking"]], size["orAbilities"])
         self.assertEqual([["Ordering"]], stacked["orAbilities"])
         for req in (size, stacked):
-            self.assertTrue(rules.met(req, {"Stacking"}))
-            self.assertTrue(rules.met(req, {"Ordering"}))
-            self.assertFalse(rules.met(req, set()))
+            self.assertTrue(bases.met(req, {"Stacking"}))
+            self.assertTrue(bases.met(req, {"Ordering"}))
+            self.assertFalse(bases.met(req, set()))
         self.assertNotIn("orAbilities", out["Spoons - Beaten"])
         self.assertEqual([], rules.requirements(
             [slots.Slot(level=spoons, instance=1, seed=-1)], 2, False)
@@ -380,6 +381,6 @@ class TestItemNamesAgreeAcrossLanguages(unittest.TestCase):
             },
             exported,
             "ALTTLArchipelago.Core.ItemNames and items.py disagree; regenerate "
-            "names.json with ALTTL_WRITE_GOLDEN=1 dotnet test after checking "
+            "names.json with dotnet run --project src/ALTTLArchipelago.DataTools -- names after checking "
             "which side is right",
         )

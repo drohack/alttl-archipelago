@@ -33,15 +33,16 @@ internal static class Inventory
     internal static int BackgroundResetsHeld { get; private set; }
 
     /// <summary>
-    /// Hand tests only (DevTools traps:off): count no Background Change Traps,
-    /// so the backdrop stays the level's own. The hand-test seed's filler is
-    /// all background traps, and one made a gold ring unreadable (droha,
-    /// 2026-09-26: "can you turn off traps while we're testing").
+    /// Hand tests only: count no Background Change Traps, so the backdrop
+    /// stays the level's own. Nothing in the mod sets it; DevTools traps:off
+    /// writes it by name and then calls Apply. Starts false every launch and
+    /// is never saved. The hand-test seed's filler is all background traps,
+    /// and one made a gold ring unreadable (droha, 2026-09-26: "can you turn
+    /// off traps while we're testing").
     /// </summary>
+#pragma warning disable CS0649 // assigned only by DevTools, by reflection
     internal static bool BackgroundTrapsOffForTesting;
-
-    /// <summary>Work the counts out again from what has been received.</summary>
-    internal static void Recount() => Apply();
+#pragma warning restore CS0649
 
 
     /// <summary>

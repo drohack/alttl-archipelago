@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace ALTTLArchipelago.Core;
+namespace ALTTLArchipelago.DataTools;
 
 /// <summary>
 /// Shortens a controller's GameObject name into something worth reading in a

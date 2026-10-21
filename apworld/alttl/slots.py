@@ -128,16 +128,6 @@ def source_weights(generator: int, archive: int, base: int,
     return weights
 
 
-def roll_shares(weights: Dict[str, int]) -> Dict[str, float]:
-    """Percent chance each source is rolled for one pass-2 slot.
-
-    What player.yaml quotes, and test_player_yaml holds it to this, so the
-    numbers in the template cannot drift from the draw.
-    """
-    total = sum(w for w in weights.values() if w > 0)
-    return {s: 100.0 * w / total for s, w in weights.items() if w > 0}
-
-
 def _eligible(world_options) -> List[data.Level]:
     """Levels this yaml permits at all.
 
@@ -165,12 +155,12 @@ def _eligible(world_options) -> List[data.Level]:
 
 
 def draw(random, slots: int, coverage: int, source_weights: Dict[str, int],
-         instance_cap: int, options=None) -> List[Slot]:
+         instance_cap: int, options) -> List[Slot]:
     """Assign every slot. Deterministic for a given `random` state."""
 
     cap = min(instance_cap or data.MAX_GENERATOR_INSTANCES,
               data.MAX_GENERATOR_INSTANCES)
-    pool = _eligible(options) if options is not None else list(data.LEVELS)
+    pool = _eligible(options)
 
     # Which mechanics no generator IN THIS POOL can make, so the reserve below
     # knows what is scarce.

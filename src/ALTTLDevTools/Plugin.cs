@@ -36,30 +36,12 @@ public class DevToolsPlugin : BasePlugin
     internal static new ManualLogSource Log = null!;
 
     /// <summary>
-    /// Which Windows virtual desktop to move the game's windows to at startup,
-    /// 1-based in Task View order. 0 leaves them wherever Windows put them,
-    /// which is whichever desktop happened to be active at launch.
-    /// </summary>
-    internal static int TargetDesktop;
-
-    /// <summary>
     /// Stop the game acting on keyboard and mouse input while its window is
     /// not focused (Rewired's ignoreInputWhenAppNotInFocus, plus
     /// ZoomFocusGuard for the camera zoom). ON by default: typing into
     /// another window during a scripted run otherwise lands in the game.
     /// </summary>
     internal static bool IgnoreInputUnfocused;
-
-    /// <summary>
-    /// Raise the game window above the BepInEx console at startup.
-    ///
-    /// OFF by default, and it must stay that way: SetForegroundWindow takes
-    /// focus from whatever the person at the keyboard is doing on whichever
-    /// desktop they are on, which makes a scripted launch genuinely disruptive
-    /// to someone working alongside it. Turn it on only for a session where
-    /// the game is meant to be the foreground window.
-    /// </summary>
-    internal static bool RaiseWindow;
 
     /// <summary>
     /// Write a per-event transcript to alttl-watch.log. Off by default because
@@ -101,15 +83,6 @@ public class DevToolsPlugin : BasePlugin
     {
         Log = base.Log;
 
-        TargetDesktop = Config.Bind(
-            "Window",
-            "TargetVirtualDesktop",
-            0,
-            "Move the game window and the BepInEx console to this Windows virtual "
-            + "desktop at startup, 1-based in Task View order. 0 leaves them alone. "
-            + "Windows otherwise puts a new window on whichever desktop was active "
-            + "when it was created, which for a scripted launch is arbitrary.").Value;
-
         IgnoreInputUnfocused = Config.Bind(
             "Window",
             "IgnoreInputWhenUnfocused",
@@ -130,14 +103,6 @@ public class DevToolsPlugin : BasePlugin
             + "game holds every gameplay event, so a scripted run stalls the "
             + "moment another window is clicked. For scripted runs; off for "
             + "play.").Value;
-
-        RaiseWindow = Config.Bind(
-            "Window",
-            "RaiseWindowAtStartup",
-            false,
-            "Bring the game window to the foreground at startup. Off by default "
-            + "because it steals focus from whatever else is being worked on, on "
-            + "whichever virtual desktop that happens to be.").Value;
 
         MuteAudio = Config.Bind(
             "Debug",
@@ -190,8 +155,6 @@ public partial class DevToolsBehaviour : MonoBehaviour
 
     private int _frames;
 
-    private bool _desktopMoved;
-
     private readonly DataTable _dataTable = new();
 
     private bool _listenersAttached;
@@ -227,28 +190,13 @@ public partial class DevToolsBehaviour : MonoBehaviour
     {
         _frames++;
 
-        // Both the Unity window and the BepInEx console exist by now. Done
-        // from here rather than Load() because at load time the window may
-        // not have been created yet.
         // Keep ticking while another window has focus.
         //
         // Unity stops calling Update on a backgrounded player, which for a
         // scripted test means the command file is never polled and the game
-        // looks hung. That only showed up once the startup focus grab was
-        // turned off: with the window sitting unfocused on another virtual
-        // desktop, nothing ran at all.
+        // looks hung: with the window sitting unfocused behind another,
+        // nothing ran at all.
         if (!Application.runInBackground) Application.runInBackground = true;
-
-        if (!_desktopMoved && _frames > 60)
-        {
-            _desktopMoved = true;
-            VirtualDesktop.MoveGameTo(DevToolsPlugin.TargetDesktop, m => DevToolsPlugin.Log.LogInfo(m));
-            if (DevToolsPlugin.RaiseWindow)
-            {
-                // After any desktop move, so the raise is not undone by it.
-                VirtualDesktop.FocusGameWindow(m => DevToolsPlugin.Log.LogInfo(m));
-            }
-        }
 
         TickWatch();
         TickFlip();

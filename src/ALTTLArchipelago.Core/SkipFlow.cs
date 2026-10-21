@@ -51,9 +51,6 @@ public sealed class SkipFlow
     /// <summary>A paid-for Skip is waiting for the game.</summary>
     public bool Armed => _armedSlot >= 0;
 
-    /// <summary>The slot the pending Skip was pressed on, or -1.</summary>
-    public int ArmedSlot => _armedSlot;
-
     /// <summary>The player pressed Skip on this slot.</summary>
     public SkipRefusal Request(int slot, int available, bool workLeft)
     {

@@ -82,11 +82,6 @@ def options(req: dict) -> List[List[str]]:
     return [req["abilities"]] + list(req.get("orAbilities", ()))
 
 
-def met(req: dict, held) -> bool:
-    """Whether a set of held ability names meets a requirement's abilities."""
-    return any(set(option) <= set(held) for option in options(req))
-
-
 def _entry(packs: int, abilities: List[str], alternatives: List[List[str]]) -> dict:
     out = {"packs": packs, "abilities": abilities}
     if alternatives:

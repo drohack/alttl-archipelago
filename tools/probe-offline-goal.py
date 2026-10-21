@@ -210,7 +210,7 @@ def main():
     with Environment("probe-offline-goal") as env:
         env.configure(Host="localhost", Port=PORT, SlotName=SLOT,
                       AutoConnect="true")
-        env.configure_devtools(MuteAudio="true", RaiseWindowAtStartup="false")
+        env.configure_devtools(MuteAudio="true")
         log = off.Log()
         seed = None
 

@@ -5,12 +5,12 @@ is a one-line delegation into a sibling module, so behaviour is always found
 where it belongs rather than accreting here.
 """
 
-from typing import Any, Dict, FrozenSet, List, Mapping
+from typing import Any, Dict, List, Mapping
 
 from BaseClasses import Item, ItemClassification, Location, Tutorial
 from worlds.AutoWorld import WebWorld, World
 
-from . import data, items, locations, options, pool, regions, rules, slots
+from . import items, locations, options, pool, regions, rules, slots
 
 
 class ALTTLItem(Item):
@@ -67,8 +67,6 @@ class ALTTLWorld(World):
     location_names_in_use: List[str]
     event_names_in_use: List[str]
     requirements: Dict[str, dict]
-    #: This seed's achievement checks (`achievements`).
-    achievement_locations: FrozenSet[str]
     live_abilities: List[str]
     starting_abilities: List[str]
     levels_to_beat: int

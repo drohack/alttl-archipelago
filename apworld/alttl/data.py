@@ -1,15 +1,14 @@
 """The game's content, loaded from the shared data files.
 
-Four files, all in data/. The first three are shared with the C# mod so the
-generator and the game cannot disagree about what exists:
+Three files, all in data/, shared with the C# mod so the generator and the
+game cannot disagree about what exists:
 
   levels.json     measured from the game by the DevTools levelsweep command
   abilities.json  the authored ability grouping
-  names.json      exported from ALTTLArchipelago.Core
-  proven-requirements.json   which levels' part requirements are established
+  names.json      exported by ALTTLArchipelago.DataTools from Core's naming
 
-The fourth is generator-side only and deliberately so: it records what we have
-CHECKED, not what the game contains, and the mod has no business trusting it.
+data/proven-requirements.json sits beside them but is not loaded here and not
+packaged into the .apworld: it is hand-test evidence the tests and tools read.
 
 Nothing here reimplements naming or grouping logic. That was deliberate: the
 display-name rules are fiddly (camel splitting, pack prefixes moving to
@@ -148,11 +147,10 @@ class Level:
     """One level, with everything the generator needs to place it."""
 
     __slots__ = ("level_id", "level_index", "source", "dlc", "solution_count",
-                 "display", "parts", "part_locations", "endings",
+                 "display", "part_locations", "endings",
                  "finishes_alone", "part_abilities", "abilities",
                  "enforced_abilities", "enforced_part_abilities",
-                 "controller_group", "freed_by", "not_locations", "hint_images",
-                 "level_class")
+                 "controller_group", "freed_by", "not_locations", "hint_images")
 
     def __init__(self, raw: dict):
         self.level_id: str = raw["levelId"]
@@ -175,7 +173,6 @@ class Level:
         # group" means the same thing on both sides. dict preserves insertion
         # order, and Core emits them sorted.
         parts_raw = names["parts"]
-        self.parts: List[str] = [p["display"] for p in parts_raw.values()]
 
         # The groups that are checks of their own: on a level with more than
         # one group, every group that is not itself an ending. A group that IS
@@ -360,8 +357,6 @@ class Level:
             part: a - bypassed for part, a in self.part_abilities.items()
         }
 
-        self.level_class: str = raw.get("levelClass", "Level")
-
     @property
     def seeded(self) -> bool:
         """Launched with a baked seed and a forced reload, as the game's
@@ -419,15 +414,6 @@ class Level:
 LEVELS: List[Level] = [Level(r) for r in _LEVELS_RAW["levels"]]
 BY_ID: Dict[str, Level] = {l.level_id: l for l in LEVELS}
 
-GENERATORS: List[Level] = [l for l in LEVELS if l.source == "generator"]
-ARCHIVE: List[Level] = [l for l in LEVELS if l.source == "archive"]
-
-#: Abilities some generator can produce. Everything else can only come from a
-#: hand-made level, which is why the draw reserves slots for them.
-GENERATOR_ABILITIES: FrozenSet[str] = frozenset(
-    a for l in GENERATORS for a in l.abilities
-)
-
 
 def gap_abilities(pool: Iterable[Level]) -> List[str]:
     """Abilities no generator IN THIS POOL can make.
@@ -461,14 +447,6 @@ def classes_for(ability: str) -> List[str]:
     this for every ability the run actually uses.
     """
     return _ALL_ABILITY_CLASSES[ability]
-
-
-def levels_with(ability: str) -> List[Level]:
-    return [l for l in LEVELS if ability in l.abilities]
-
-
-def get(level_id: str) -> Optional[Level]:
-    return BY_ID.get(level_id)
 
 
 #: The seasonal event packs, and the level-id prefix identifying each. Used by

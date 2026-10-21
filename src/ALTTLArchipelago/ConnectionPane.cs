@@ -489,9 +489,6 @@ internal static class ConnectionPane
         RefreshStatus();
     }
 
-    private static string Describe(GameObject? go)
-        => go == null ? "missing" : (go.activeInHierarchy ? "shown" : "hidden");
-
     private static GameObject BuildFields()
     {
         var root = new GameObject("ApConnectionFields");

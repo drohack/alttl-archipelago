@@ -28,7 +28,6 @@ public class InventoryCountsTests
         Assert.Equal(2, counts.Packs);
         Assert.Equal(1, counts.Skips);
         Assert.Equal(3, counts.Traps);
-        Assert.Equal(1, counts.Beaten);
         Assert.Equal(2, counts.HintPages);
         Assert.Equal(3, counts.BackgroundTraps);
         Assert.True(counts.HasCredits);

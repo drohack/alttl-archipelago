@@ -19,7 +19,6 @@ public sealed class InventoryCounts
     public int Packs { get; }
     public int Skips { get; }
     public int Traps { get; }
-    public int Beaten { get; }
 
     /// <summary>
     /// Hint Pages received. One opens one page of one puzzle's notepad, and a
@@ -53,7 +52,7 @@ public sealed class InventoryCounts
     public IReadOnlyList<string> Abilities { get; }
 
     private InventoryCounts(
-        int packs, int skips, int traps, int beaten, int hintPages,
+        int packs, int skips, int traps, int hintPages,
         int backgrounds, int resets,
         bool credits, IReadOnlyList<string> abilities)
     {
@@ -62,7 +61,6 @@ public sealed class InventoryCounts
         Packs = packs;
         Skips = skips;
         Traps = traps;
-        Beaten = beaten;
         HintPages = hintPages;
         HasCredits = credits;
         Abilities = abilities;
@@ -80,7 +78,7 @@ public sealed class InventoryCounts
     public static InventoryCounts From(
         IEnumerable<string> received, Func<string, bool>? isAbility = null)
     {
-        int packs = 0, skips = 0, traps = 0, beaten = 0, hintPages = 0;
+        int packs = 0, skips = 0, traps = 0, hintPages = 0;
         int backgrounds = 0, resets = 0;
         var credits = false;
         var abilities = new List<string>();
@@ -96,7 +94,9 @@ public sealed class InventoryCounts
             else if (name == ItemNames.Credits) credits = true;
             else if (name == ItemNames.Skip) skips++;
             else if (name == ItemNames.CatTrap) traps++;
-            else if (name == ItemNames.BeatenToken) beaten++;
+            // Recognised so it never reaches the ability check; nothing
+            // counts it, the credits gate reads the server's own tally.
+            else if (name == ItemNames.BeatenToken) continue;
             else if (name == ItemNames.HintPage) hintPages++;
             else if (name == ItemNames.BackgroundTrap) backgrounds++;
             else if (name == ItemNames.BackgroundReset) resets++;
@@ -104,7 +104,7 @@ public sealed class InventoryCounts
         }
 
         return new InventoryCounts(
-            packs, skips, traps, beaten, hintPages,
+            packs, skips, traps, hintPages,
             backgrounds, resets, credits, abilities);
     }
 }

@@ -63,10 +63,8 @@ runs at the next launch, so empty it after a freeze. While a sweep runs, only
 
 | Setting | Default | Effect |
 |---|---|---|
-| `[Window] TargetVirtualDesktop` | 0 | Move the game and the BepInEx console to this Windows virtual desktop at startup, 1-based; 0 leaves them alone |
 | `[Window] IgnoreInputWhenUnfocused` | true | Stop the game reading keyboard and mouse while unfocused (it keeps running) |
 | `[Window] KeepRunningWhenUnfocused` | false | Skip the game's own pause when its window loses focus; a paused game holds every solve. The harnesses set it and put it back |
-| `[Window] RaiseWindowAtStartup` | false | Bring the game to the foreground at startup. Off, because it steals focus from whatever is being worked on |
 | `[Debug] MuteAudio` | false | Hold `AudioListener.volume` at zero. The automated harnesses set it for their run and put it back; the hand-test tools write it false, so a game droha plays has sound |
 | `[Debug] WatchEvents` | false | Write every ObjectControllerSolved, SolutionChanged, LevelComplete and ObjectPlaced event to `alttl-watch.log`. ObjectPlaced fires hundreds of times per load |
 
@@ -107,7 +105,6 @@ Files it writes, all in `<game>/BepInEx/`:
 | `alttl-layout-<tag>.tsv` | `layout:` | by hand, to diff |
 | `<file>` (any path) | `objects:` | `tools/probe-lock-roundtrip.py` |
 | `alttl-watch.log` | `WatchEvents` | by hand |
-| `alttl-why.txt` | `why:` | the mod, only with `[Diagnostics] BadgeWhyProbe = true` |
 
 ## Help
 
@@ -162,7 +159,7 @@ Files it writes, all in `<game>/BepInEx/`:
 | `scrolltrack:<position>` | Scroll the level select to that track position and log how its icon is drawn: the game's unlocked flag and which art (default or unlocked) is showing |
 | `sections` | Log the level-select sections (title, start, colour) and every track icon's lock state, and whether the track read is the one on screen |
 | `iconinfo:<position>` | One card's child tree, with components, sizes and sibling order, and `isOn` for a Toggle - a card's solution stars are Toggles |
-| `why:<position>` | Ask the mod to explain the badge on the card at that track position - which locations it counts and which it thinks are blocked. **The mod only answers with `[Diagnostics] BadgeWhyProbe = true`** in its config; otherwise the request sits unread in `alttl-why.txt` |
+| `why:<position>` | Ask the mod to explain the badge on the card at that track position - which locations it counts and which it thinks are blocked. Calls the mod's `Badges.Explain` by name; the answer is the mod's `why:` lines in the log |
 | `creditscard` | The credits card's unlock state and the names of its own locked and unlocked sprites. The card on the track - the seed's finale, a DLC's credits included - or, with no track up, the base game's |
 | `starcalls` | How many times the game's own card-star methods (`LevelIcon.SetCompletionStars`, `InitIconSolutionStars`) ran since the last `starcalls`; then zero the counts |
 | `skiptip` | Force the level-select skip prompt on screen and report what it reads |

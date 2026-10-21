@@ -81,10 +81,6 @@ public static class SaveNames
         return $"{Prefix}{slot}_{room}";
     }
 
-    /// <summary>Whether a save name is one of ours rather than the game's.</summary>
-    public static bool IsArchipelago(string? name)
-        => name != null && name.StartsWith(Prefix, StringComparison.Ordinal);
-
     /// <summary>
     /// Reduce arbitrary text to something safe in a filename on every platform.
     ///

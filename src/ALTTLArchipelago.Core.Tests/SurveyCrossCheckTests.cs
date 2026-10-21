@@ -334,9 +334,9 @@ public class SurveyCrossCheckTests
             if (!survey.TryGetValue(level.LevelId, out var rows)) continue;
 
             var implied = rows
-                .Where(r => Abilities.IsPuzzleController(new ControllerInfo { Type = r.Type }))
-                .Select(r => Abilities.ForClass(r.Type))
-                .Where(a => a != null && !Abilities.Baseline.Contains(a!))
+                .Where(r => AbilityClasses.IsPuzzleController(new ControllerInfo { Type = r.Type }))
+                .Select(r => AbilityClasses.ForClass(r.Type))
+                .Where(a => a != null && !AbilityClasses.Baseline.Contains(a!))
                 .Select(a => a!)
                 .ToHashSet(StringComparer.Ordinal);
 

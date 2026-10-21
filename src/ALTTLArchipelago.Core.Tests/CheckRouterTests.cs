@@ -168,7 +168,7 @@ public class CheckRouterTests
         var parts = data.Requirements.Keys
             .Where(n => !n.EndsWith(" - Beaten", StringComparison.Ordinal)
                         && !n.Contains(" - Solution", StringComparison.Ordinal)
-                        && n != LocationNames.Credits)
+                        && n != LocationTable.Credits)
             .ToList();
 
         var orphans = parts.Where(n => !routable.Contains(n)).ToList();

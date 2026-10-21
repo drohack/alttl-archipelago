@@ -89,18 +89,4 @@ public sealed class SlotPicker
         }
         return -1;
     }
-
-    /// <summary>
-    /// Whether any slot other than <paramref name="except"/> is playable: the
-    /// question at a completion, while the finished slot's own check may not
-    /// be filed yet.
-    /// </summary>
-    public bool AnyPlayableBesides(int except)
-    {
-        for (int slot = 0; slot < _track.Slots.Count; slot++)
-        {
-            if (slot != except && IsPlayable(slot)) return true;
-        }
-        return false;
-    }
 }

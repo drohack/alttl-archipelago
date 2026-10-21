@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ALTTLArchipelago.Core;
+namespace ALTTLArchipelago.DataTools;
 
 /// <summary>
 /// One ObjectController as the game registers it at runtime.
@@ -16,7 +16,6 @@ public sealed class ControllerInfo
 {
     [JsonPropertyName("name")] public string Name { get; set; } = "";
     [JsonPropertyName("type")] public string Type { get; set; } = "";
-    [JsonPropertyName("objects")] public int Objects { get; set; }
 
     /// <summary>Names of controllers that must be solved before this one.</summary>
     [JsonPropertyName("dependsOn")] public List<string> DependsOn { get; set; } = new();
@@ -28,55 +27,6 @@ public sealed class ControllerInfo
     /// Drawers: the level ends before both drawers can be shut).
     /// </summary>
     [JsonPropertyName("notALocation")] public bool NotALocation { get; set; }
-}
-
-/// <summary>
-/// One drawer or cupboard, and what it gates.
-///
-/// WHY THIS IS NOT JUST ANOTHER dependsOn EDGE. A drawer's contents are not an
-/// ObjectController.dependencies relationship - the game authors them on the
-/// Drawer component instead, as UnlockOnSolvedControllers and
-/// OpenOnSolvedControllers. The sweep has always harvested that, and
-/// tools/merge-levels.py threw it away as a field "nothing downstream reads".
-/// It was not read because it was never kept, and the cost was a dead run on
-/// 2026-09-21: every group inside every drawer was recorded as needing
-/// nothing, so the generator put a Progressive Puzzle Pack behind a shut
-/// drawer.
-///
-/// Empty on a level with no drawers, and empty on a row swept before this
-/// field existed - so absent means "not measured", not "no drawers".
-/// </summary>
-public sealed class DrawerInfo
-{
-    [JsonPropertyName("name")] public string Name { get; set; } = "";
-
-    /// <summary>How many objects sit inside. A count, for sanity-checking
-    /// <see cref="ContainsControllers"/> against.</summary>
-    [JsonPropertyName("contains")] public int Contains { get; set; }
-
-    /// <summary>
-    /// The controllers whose objects are inside this drawer.
-    ///
-    /// Resolved from instance ids to names inside DevTools, while both lists
-    /// are live - see DataTable.ContainedControllersOf. Ids would not survive
-    /// the trip out of the process.
-    /// </summary>
-    [JsonPropertyName("containsControllers")]
-    public List<string> ContainsControllers { get; set; } = new();
-
-    /// <summary>
-    /// Solve these and the drawer unlocks, as "controller#solutionId".
-    ///
-    /// The solution id is part of it: a multi-solution controller can open a
-    /// drawer on one arrangement and not another, so the name alone would lose
-    /// that. Anything wanting the controller takes the part before the '#'.
-    /// </summary>
-    [JsonPropertyName("unlockOn")] public List<string> UnlockOn { get; set; } = new();
-
-    /// <summary>Solve these and the drawer opens. Plain controller names.</summary>
-    [JsonPropertyName("openOn")] public List<string> OpenOn { get; set; } = new();
-
-    [JsonPropertyName("subDrawers")] public int SubDrawers { get; set; }
 }
 
 public sealed class LevelInfo
@@ -107,8 +57,6 @@ public sealed class LevelInfo
     [JsonPropertyName("dlc")] public string Dlc { get; set; } = "";
 
     [JsonPropertyName("solutionCount")] public int SolutionCount { get; set; }
-    [JsonPropertyName("isRandomizable")] public bool IsRandomizable { get; set; }
-    [JsonPropertyName("isArchived")] public bool IsArchived { get; set; }
 
     /// <summary>In the game's everyday daily-tidy rotation. 16 levels.</summary>
     [JsonPropertyName("isDailyTidy")] public bool IsDailyTidy { get; set; }
@@ -140,17 +88,6 @@ public sealed class LevelInfo
     public bool Repeatable => Source == "generator" && !LevelTable.FixedLayout.Contains(LevelId);
 
     /// <summary>
-    /// The game's own C# class for this level - "Level" for the ordinary ones,
-    /// "RadialDanceParty", "TupperwareNestingLevel", "PawPrintsPhaseLevel" and
-    /// so on for the bespoke ones.
-    ///
-    /// One string that names every unusual level for free. Nothing recorded it
-    /// until 2026-09-09, which is why "is this level phased" was answered three
-    /// times by counting controllers and guessing.
-    /// </summary>
-    [JsonPropertyName("levelClass")] public string LevelClass { get; set; } = "Level";
-
-    /// <summary>
     /// The controllers this level reveals in order, as the game declares them.
     ///
     /// Empty for all but three levels in the game. Read from
@@ -162,16 +99,6 @@ public sealed class LevelInfo
     [JsonPropertyName("phases")] public List<string> Phases { get; set; } = new();
 
     [JsonPropertyName("controllers")] public List<ControllerInfo> Controllers { get; set; } = new();
-
-    /// <summary>
-    /// The level's drawers and cupboards, and what each one gates.
-    ///
-    /// See <see cref="DrawerInfo"/>. An empty list means either "no drawers"
-    /// or "swept before this was kept", and the two are not distinguishable
-    /// from here - which is why what a drawer holds is settled by a hand test
-    /// (apworld/alttl/data/proven-requirements.json), not by this list.
-    /// </summary>
-    [JsonPropertyName("drawers")] public List<DrawerInfo> Drawers { get; set; } = new();
 
     /// <summary>
     /// Abilities the level needs that its REGISTERED controllers do not reveal.
@@ -205,7 +132,7 @@ public sealed class LevelInfo
     /// <summary>
     /// The level's endings as LevelComplete reports them, one per solution;
     /// null for one nobody has seen yet. Absent on a generated puzzle, whose
-    /// endings change with its layout. See Endings.
+    /// endings change with its layout. See EndingTable.
     /// </summary>
     [JsonPropertyName("endings")] public List<string?>? Endings { get; set; }
 
@@ -245,8 +172,6 @@ public sealed class LevelTable
             "DLC2 Bread Crusts",
         };
 
-    [JsonPropertyName("gameVersion")] public string GameVersion { get; set; } = "";
-    [JsonPropertyName("sweepSeed")] public int SweepSeed { get; set; }
     [JsonPropertyName("levels")] public List<LevelInfo> Levels { get; set; } = new();
 
     public static LevelTable FromJson(string json)

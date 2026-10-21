@@ -30,16 +30,24 @@ public partial class DevToolsBehaviour
     /// settle it is to list the locations the card holds and say, for each,
     /// whether it is collected and whether it is reachable.
     ///
-    /// Read out of the mod through a file it writes, so the dev tools do not
-    /// need to reference it. THE MOD ONLY READS THAT FILE WITH [Diagnostics]
-    /// BadgeWhyProbe = true in its config; otherwise this writes a request
-    /// nobody answers.
+    /// Answered by the mod's Badges.Explain, called by name: it logs the
+    /// lines itself, and runs only when this asks.
     /// </summary>
     private static void WhyBadge(string arg)
     {
-        var path = Path.Combine(GameDir, "BepInEx", "alttl-why.txt");
-        File.WriteAllText(path, arg.Trim());
-        DevToolsPlugin.Log.LogInfo($"why: asked the mod about track position {arg.Trim()}");
+        if (!int.TryParse(arg.Trim(), out var position))
+        {
+            DevToolsPlugin.Log.LogWarning($"why: '{arg.Trim()}' is not a track position");
+            return;
+        }
+        try
+        {
+            CallMod("Badges", "Explain", position);
+        }
+        catch (Exception e)
+        {
+            DevToolsPlugin.Log.LogWarning($"why: failed: {(e.InnerException ?? e).Message}");
+        }
     }
 
     /// <summary>

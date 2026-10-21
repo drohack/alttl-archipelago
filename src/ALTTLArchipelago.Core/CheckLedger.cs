@@ -163,11 +163,4 @@ public sealed class CheckLedger
         list.Sort(StringComparer.Ordinal);
         return list;
     }
-
-    public void Clear()
-    {
-        _collected.Clear();
-        _owed.Clear();
-        _local.Clear();
-    }
 }

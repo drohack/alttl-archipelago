@@ -85,11 +85,4 @@ internal static class DlcState
             return null;
         }
     }
-
-    /// <summary>Forget the answer, so a reload asks the game again.</summary>
-    internal static void Reset()
-    {
-        Installed = null;
-        _next = 0f;
-    }
 }

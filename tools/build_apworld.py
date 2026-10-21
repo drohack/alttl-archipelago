@@ -83,7 +83,10 @@ ALWAYS_EXCLUDED = {".apignore"}
 
 
 def _apignore_excludes() -> set:
-    """Top-level names .apignore says to leave out of the archive.
+    """Paths .apignore says to leave out of the archive, relative to the
+    world: a top-level name ("test/", "player.yaml") or a deeper path
+    ("data/proven-requirements.json"). Plain paths only - Archipelago reads
+    the file as git-ignore patterns, and a plain path means the same to both.
 
     READ, NOT DUPLICATED. This list used to live only here, as a Python set,
     which meant Archipelago's own "Build APWorlds" component - the one its
@@ -176,9 +179,10 @@ def _manifest_bytes(source_manifest: bytes, ap: pathlib.Path) -> bytes:
 
 def _wanted(path: pathlib.Path) -> bool:
     rel = path.relative_to(SOURCE)
-    excluded = _apignore_excludes() | ALWAYS_EXCLUDED
-    if rel.parts and rel.parts[0] in excluded:
-        return False
+    posix = rel.as_posix()
+    for name in _apignore_excludes() | ALWAYS_EXCLUDED:
+        if posix == name or posix.startswith(name + "/"):
+            return False
     if any(part in EXCLUDE_DIRS for part in rel.parts):
         return False
     return path.suffix not in EXCLUDE_SUFFIXES

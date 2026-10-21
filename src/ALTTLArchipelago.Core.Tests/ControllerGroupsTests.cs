@@ -135,7 +135,7 @@ public class ControllerGroupsTests
         var level = Level("Future", 1, C("Mystery", "SomethingNewController"));
 
         Assert.Empty(Assert.Single(ControllerGroups.For(level)).Abilities);
-        Assert.Null(Abilities.ForClass("SomethingNewController"));
+        Assert.Null(AbilityClasses.ForClass("SomethingNewController"));
     }
 
     [Fact]

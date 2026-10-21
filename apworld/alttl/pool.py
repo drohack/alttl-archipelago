@@ -279,12 +279,10 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
     # "then what's the point of enabling them?"): all 17 were seen firing in a
     # run on 2026-09-28, each needs its puzzle's every mechanic, and a Skip
     # sends them, so a hard one never has to block a run.
-    world.achievement_locations = frozenset()
     if achievements:
-        awarded = [name for slot in world.plan
-                   for name in locations.achievement_names_for(slot.level, slot.instance)]
-        world.location_names_in_use += awarded
-        world.achievement_locations = frozenset(awarded)
+        world.location_names_in_use += [
+            name for slot in world.plan
+            for name in locations.achievement_names_for(slot.level, slot.instance)]
 
 
 def create_items(world) -> None:

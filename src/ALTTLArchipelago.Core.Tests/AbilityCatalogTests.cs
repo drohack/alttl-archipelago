@@ -46,7 +46,7 @@ public class AbilityCatalogTests
         {
             Assert.Equal(
                 classes.OrderBy(c => c, StringComparer.Ordinal),
-                Abilities.ClassesFor(ability).OrderBy(c => c, StringComparer.Ordinal));
+                AbilityClasses.ClassesFor(ability).OrderBy(c => c, StringComparer.Ordinal));
         }
     }
 
@@ -77,7 +77,7 @@ public class AbilityCatalogTests
             {
                 Assert.Equal(
                     classes.OrderBy(c => c, StringComparer.Ordinal),
-                    Abilities.ClassesFor(ability)
+                    AbilityClasses.ClassesFor(ability)
                              .OrderBy(c => c, StringComparer.Ordinal));
             }
         }
@@ -123,10 +123,10 @@ public class AbilityCatalogTests
 
         Assert.Equal(
             json.baseline.OrderBy(c => c, StringComparer.Ordinal),
-            Abilities.Baseline.OrderBy(c => c, StringComparer.Ordinal));
+            AbilityClasses.Baseline.OrderBy(c => c, StringComparer.Ordinal));
         Assert.Equal(
             json.notPuzzles.OrderBy(c => c, StringComparer.Ordinal),
-            Abilities.NotPuzzles.OrderBy(c => c, StringComparer.Ordinal));
+            AbilityClasses.NotPuzzles.OrderBy(c => c, StringComparer.Ordinal));
     }
 
     [Fact]

@@ -21,7 +21,8 @@ namespace ALTTLArchipelago.Core;
 /// A generator can occupy several slots in one run with different seeds, and
 /// those are genuinely different puzzles, so repeats are numbered: the first
 /// instance is unsuffixed, later ones get " #2", " #3". That caps how often a
-/// generator may repeat - see MaxGeneratorInstances.
+/// generator may repeat - see DataTools' LocationTable.MaxGeneratorInstances,
+/// which builds the full name table into names.json.
 ///
 /// The game shows no level name anywhere, so the mod adds a label under each
 /// card using the same DisplayNames strings. Without that these names would be
@@ -29,16 +30,6 @@ namespace ALTTLArchipelago.Core;
 /// </summary>
 public static class LocationNames
 {
-    /// <summary>
-    /// How many times one generator may appear in a run. The static name table
-    /// has to cover every instance up front, so this is a hard cap the slot
-    /// draw must respect, not a preference.
-    /// </summary>
-    public const int MaxGeneratorInstances = 8;
-
-    /// <summary>The finale. Always drawn last, whenever its unlock arrives.</summary>
-    public const string Credits = "Credits";
-
     /// <summary>"Books (Randomized)" for the first, "Books (Randomized) #2" after.</summary>
     public static string Instance(string levelId, int instance)
     {
@@ -76,80 +67,7 @@ public static class LocationNames
     public static string Achievement(string levelId, int instance, string display)
         => $"{Instance(levelId, instance)} - Achievement: {display}";
 
-    /// <summary>
-    /// The locations one instance of a level contributes.
-    ///
-    /// One per distinct solution, always. Plus one per controller group, but
-    /// ONLY when the level has more than one - on a single-group level the
-    /// group check and the first solution check are the same event, and
-    /// minting both would double count.
-    /// </summary>
-    public static IReadOnlyList<string> ForInstance(LevelInfo level, int instance)
-    {
-        var names = new List<string>();
-
-        // One per ending (Endings): "Spoons - Solution: Stacked", or numbered
-        // on a generated puzzle.
-        foreach (var ending in Endings.For(level))
-        {
-            names.Add(Ending(level.LevelId, instance, ending.Suffix));
-        }
-
-        // A group that is an ending of its own is not a part as well: solving
-        // it IS that ending (droha, 2026-09-28: "No reason to give an ending 2
-        // locations"). Nor is a group done only as part of the Solution
-        // (LevelInfo.SolutionOnlyParts) - it still counts as a group here, so
-        // Mirror keeps its "Still Life" check.
-        var groups = ControllerGroups.For(level);
-        if (groups.Count > 1)
-        {
-            var endingGroups = Endings.EndingGroups(level);
-            foreach (var g in groups)
-            {
-                if (endingGroups.Contains(g.Name) || level.SolutionOnlyParts.Contains(g.DisplayName)) continue;
-                names.Add(Part(level.LevelId, instance, g.DisplayName));
-            }
-        }
-
-        return names;
-    }
-
     /// <summary>An ending's location: the level's instance name and the ending's suffix.</summary>
     public static string Ending(string levelId, int instance, string suffix)
         => $"{Instance(levelId, instance)} - {suffix}";
-
-    /// <summary>
-    /// Every location name the game can ever have, in a stable order. This is
-    /// the datapackage: it must not depend on options or on the seed. A level
-    /// that can only appear once contributes one instance; a repeatable
-    /// generator (LevelInfo.Repeatable) contributes MaxGeneratorInstances. Names for instances a given seed
-    /// never uses simply become no locations.
-    /// </summary>
-    public static IReadOnlyList<string> AllPossible(LevelTable table)
-    {
-        var names = new List<string>();
-        foreach (var level in table.Levels.OrderBy(l => l.LevelIndex))
-        {
-            int instances = level.Repeatable ? MaxGeneratorInstances : 1;
-            for (int i = 1; i <= instances; i++)
-            {
-                names.AddRange(ForInstance(level, i));
-                names.Add(Beaten(level.LevelId, i));
-            }
-        }
-        names.Add(Credits);
-
-        // Appended after everything else, so turning them on moved no id.
-        foreach (var level in table.Levels.OrderBy(l => l.LevelIndex))
-        {
-            var awarded = AchievementChecks.For(level.LevelId);
-            if (awarded.Count == 0) continue;
-            int instances = level.Repeatable ? MaxGeneratorInstances : 1;
-            for (int i = 1; i <= instances; i++)
-            {
-                foreach (var entry in awarded) names.Add(Achievement(level.LevelId, i, entry.Display));
-            }
-        }
-        return names;
-    }
 }

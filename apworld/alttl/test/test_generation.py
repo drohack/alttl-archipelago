@@ -161,7 +161,7 @@ class TestDefaults(bases.ALTTLTestBase):
         Asserted on the derived requirements rather than on levels.json, because
         the edge only matters once it has propagated through names.json into the
         part locations. If this fails with the JSON already fixed, names.json
-        needs regenerating: ALTTL_WRITE_GOLDEN=1 dotnet test.
+        needs regenerating: dotnet run --project src/ALTTLArchipelago.DataTools -- names.
         """
         # The groups whose objects live IN the drawer.
         #
@@ -600,7 +600,6 @@ class TestAchievements(bases.ALTTLTestBase):
                 for slot in world.plan for _id, display in slot.level.achievements]
         self.assertTrue(want, "the run drew no puzzle with an achievement")
         self.assertEqual(sorted(want), sorted(awarded))
-        self.assertEqual(frozenset(awarded), world.achievement_locations)
 
     def test_an_achievement_needs_its_whole_level(self):
         """level.abilities, before bypasses: the widest set, never less than

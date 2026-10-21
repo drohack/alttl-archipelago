@@ -25,7 +25,6 @@ from . import data
 BASE_ID = 4_050_000
 LOCATION_BASE_ID = BASE_ID + 1000
 
-SOLUTION = "Solution"
 BEATEN = "Beaten"
 ACHIEVEMENT = "Achievement"
 
@@ -33,10 +32,6 @@ ACHIEVEMENT = "Achievement"
 def instance_tag(level: data.Level, instance: int) -> str:
     """"Books (Randomized)" for the first, "Books (Randomized) #2" after."""
     return level.display if instance <= 1 else f"{level.display} #{instance}"
-
-
-def solution_name(level: data.Level, instance: int, number: int) -> str:
-    return f"{instance_tag(level, instance)} - {SOLUTION} {number}"
 
 
 def part_name(level: data.Level, instance: int, part: str) -> str:
@@ -179,11 +174,3 @@ def _source_group_names(source: str) -> List[str]:
 
 LOCATION_NAME_GROUPS: Dict[str, Set[str]] = _name_groups()
 
-#: Event locations carry no address, so they are deliberately absent from the
-#: id table. One per level instance, granting a Level Beaten token towards the
-#: credits requirement.
-EVENT_NAMES: List[str] = [
-    beaten_name(level, instance)
-    for level in sorted(data.LEVELS, key=lambda l: l.level_index)
-    for instance in range(1, level.max_instances + 1)
-]

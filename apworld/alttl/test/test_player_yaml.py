@@ -19,6 +19,8 @@ import unittest
 
 from Options import PerGameCommonOptions
 
+from . import bases
+
 from ..options import ALTTLOptions
 
 YAML = pathlib.Path(__file__).resolve().parent.parent / "player.yaml"
@@ -154,7 +156,7 @@ class TestPlayerYaml(unittest.TestCase):
         c, s = CupboardsWeight.default, StarsWeight.default
 
         def pct(weights):
-            return {k: round(v) for k, v in slots.roll_shares(weights).items()}
+            return {k: round(v) for k, v in bases.roll_shares(weights).items()}
 
         none = pct(slots.source_weights(g, a, b))
         one = pct(slots.source_weights(g, a, b, dlc1=c))

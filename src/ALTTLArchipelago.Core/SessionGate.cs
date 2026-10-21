@@ -41,12 +41,6 @@ public sealed class SessionGate<TItem>
         _dispatch = dispatch;
     }
 
-    /// <summary>True once the login was accepted and Ready has been queued.</summary>
-    public bool IsOpen
-    {
-        get { lock (_lock) return _open; }
-    }
-
     /// <summary>Items from the server: held until open, then delivered.</summary>
     public void Items(IReadOnlyList<TItem> items, Action<TItem> deliver)
     {

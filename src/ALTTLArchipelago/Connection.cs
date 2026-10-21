@@ -44,10 +44,6 @@ internal sealed class Connection
     /// say so rather than back off and try again.
     /// </summary>
     internal bool Terminal { get; private set; }
-    internal SlotData? Slot { get; private set; }
-
-    /// <summary>The slot this session logged in as, for display and naming.</summary>
-    internal string SlotName { get; private set; } = "";
 
     /// <summary>
     /// The room's seed string, read LIVE rather than cached at login.
@@ -76,21 +72,12 @@ internal sealed class Connection
     /// <summary>Raised on the MAIN thread once slot_data has been parsed.</summary>
     internal event Action<SlotData>? Ready;
 
-    /// <summary>One item, with what the text client would need to colour it.</summary>
+    /// <summary>One item received. The toast naming it comes from ItemMessage.</summary>
     internal readonly struct ReceivedItem
     {
-        internal ReceivedItem(string name, ApPalette.ItemFlags flags, string from, bool fromSelf)
-        {
-            Name = name;
-            Flags = flags;
-            From = from;
-            FromSelf = fromSelf;
-        }
+        internal ReceivedItem(string name) => Name = name;
 
         internal string Name { get; }
-        internal ApPalette.ItemFlags Flags { get; }
-        internal string From { get; }
-        internal bool FromSelf { get; }
     }
 
     /// <summary>Raised on the MAIN thread for each item, oldest first.</summary>
@@ -251,9 +238,7 @@ internal sealed class Connection
             }
 
             Connected = true;
-            SlotName = slotName;
             LastError = "";
-            Slot = slot;
 
             _gate.Open(item => ItemReceived?.Invoke(item),
                        () => Ready?.Invoke(slot),
@@ -475,29 +460,7 @@ internal sealed class Connection
         while (helper.Any())
         {
             var item = helper.DequeueItem();
-
-            // Flags and sender come off the item itself. Reading them here
-            // rather than passing a bare name is what lets a toast colour an
-            // item the way the text client does - and "progression" versus
-            // "filler" is meaning, not decoration.
-            var flags = ApPalette.ItemFlags.None;
-            var from = "";
-            var fromSelf = true;
-            try
-            {
-                flags = (ApPalette.ItemFlags)(int)item.Flags;
-                fromSelf = _session != null
-                    && item.Player.Slot == _session.ConnectionInfo.Slot;
-                // Alias first: it is what the player chose to be called.
-                from = item.Player.Alias ?? item.Player.Name ?? "";
-            }
-            catch (Exception e)
-            {
-                Plugin.Logger.LogWarning($"item: could not read its details: {e.Message}");
-            }
-
-            items.Add(new ReceivedItem(
-                item.ItemName ?? item.ItemId.ToString(), flags, from, fromSelf));
+            items.Add(new ReceivedItem(item.ItemName ?? item.ItemId.ToString()));
         }
 
         _gate.Items(items, item => ItemReceived?.Invoke(item));

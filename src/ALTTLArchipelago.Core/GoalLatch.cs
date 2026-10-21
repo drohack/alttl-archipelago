@@ -58,12 +58,6 @@ public sealed class GoalLatch
     /// <summary>Have the credits been played?</summary>
     public bool Played => _played;
 
-    /// <summary>Has the server been told, successfully?</summary>
-    public bool Reported => _reported;
-
-    /// <summary>Has the player been told?</summary>
-    public bool Announced => _announced;
-
     /// <summary>
     /// Should the player be told the credits are open, right now? True at most
     /// once per latch, and never once they have been played: "play them to

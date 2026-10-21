@@ -72,7 +72,7 @@ class TestTheIdTablesNeverMoved(unittest.TestCase):
 
     def test_every_pre_dlc_event_name_still_exists(self):
         """Events carry no address, but the mod matches them by name."""
-        now = set(locations.EVENT_NAMES)
+        now = set(bases.event_names())
         missing = [n for n in self.golden["eventNames"] if n not in now]
         self.assertFalse(missing, "event names that disappeared:\n"
                          + "\n".join(f"  {n}" for n in missing))

@@ -16,10 +16,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ALTTLArchipelago.Core\ALTTLArchipelago.Core.csproj" />
+    <!-- The level table and the names.json export, which only these tests and
+         the developer build step use - so they stay out of the shipped Core. -->
+    <ProjectReference Include="..\ALTTLArchipelago.DataTools\ALTTLArchipelago.DataTools.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="ALTTLArchipelago.DataTools" />
   </ItemGroup>
 
   <!-- The shipped data table, so tests can assert against the real thing and

@@ -33,7 +33,7 @@ public class SaveNamesTests
             {
                 var name = SaveNames.ForSession(slot, seed);
                 Assert.NotEqual(SaveNames.Vanilla, name);
-                Assert.True(SaveNames.IsArchipelago(name), name);
+                Assert.StartsWith(SaveNames.Prefix, name);
             }
         }
     }
@@ -79,7 +79,7 @@ public class SaveNamesTests
             Assert.True(char.IsLetterOrDigit(c) || c == '-' || c == '_',
                 $"{name} contains {c}"));
         Assert.DoesNotContain("..", name);
-        Assert.True(SaveNames.IsArchipelago(name));
+        Assert.StartsWith(SaveNames.Prefix, name);
     }
 
     [Fact]
@@ -117,15 +117,7 @@ public class SaveNamesTests
         var a = SaveNames.ForSession("\u3042\u3044\u3046", "seed");
         var b = SaveNames.ForSession("\u3048\u304a\u304b", "seed");
         Assert.NotEqual(a, b);
-        Assert.True(SaveNames.IsArchipelago(a));
-        Assert.True(SaveNames.IsArchipelago(b));
-    }
-
-    [Fact]
-    public void TheVanillaSaveIsNotMistakenForOurs()
-    {
-        Assert.False(SaveNames.IsArchipelago(SaveNames.Vanilla));
-        Assert.False(SaveNames.IsArchipelago(null));
-        Assert.False(SaveNames.IsArchipelago(""));
+        Assert.StartsWith(SaveNames.Prefix, a);
+        Assert.StartsWith(SaveNames.Prefix, b);
     }
 }

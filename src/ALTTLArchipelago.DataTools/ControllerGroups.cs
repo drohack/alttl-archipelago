@@ -1,4 +1,6 @@
-namespace ALTTLArchipelago.Core;
+using ALTTLArchipelago.Core;
+
+namespace ALTTLArchipelago.DataTools;
 
 /// <summary>
 /// One checkable unit of a level: either a lone controller, or several
@@ -61,7 +63,7 @@ public static class ControllerGroups
 {
     public static IReadOnlyList<ControllerGroup> For(LevelInfo level)
     {
-        var gating = level.Controllers.Where(Abilities.IsPuzzleController).ToList();
+        var gating = level.Controllers.Where(AbilityClasses.IsPuzzleController).ToList();
 
         // A notALocation controller is no group of its own, but its ability
         // still reaches whatever depends on it (see gatingByName below).
@@ -118,7 +120,7 @@ public static class ControllerGroups
         // Abilities a single named controller needs, ignoring dependencies.
         IEnumerable<string> Own(string name)
             => gatingByName[name]
-                .Select(c => Abilities.ForClass(c.Type))
+                .Select(c => AbilityClasses.ForClass(c.Type))
                 .Where(a => a != null)!
                 .Cast<string>();
 
@@ -253,8 +255,8 @@ public static class ControllerGroups
         // what is inside). Dropping it here would understate the level.
         foreach (var c in level.Controllers)
         {
-            if (!c.NotALocation || !Abilities.IsPuzzleController(c)) continue;
-            var a = Abilities.ForClass(c.Type);
+            if (!c.NotALocation || !AbilityClasses.IsPuzzleController(c)) continue;
+            var a = AbilityClasses.ForClass(c.Type);
             if (a != null) all.Add(a);
         }
         return all;

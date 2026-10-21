@@ -134,9 +134,9 @@ public class AchievementChecksTests
     [Fact]
     public void TheirIdsComeAfterEveryOtherLocation()
     {
-        var all = LocationNames.AllPossible(Table());
+        var all = LocationTable.AllPossible(Table());
         var first = all.ToList().FindIndex(n => n.Contains(" - Achievement: "));
-        Assert.True(first > all.ToList().IndexOf(LocationNames.Credits));
+        Assert.True(first > all.ToList().IndexOf(LocationTable.Credits));
         Assert.All(all.Skip(first), n => Assert.Contains(" - Achievement: ", n));
         Assert.Equal(all.Count, all.Distinct(StringComparer.Ordinal).Count());
         // 7 base, 5 Cupboards and Drawers, 5 Seeing Stars; none of their

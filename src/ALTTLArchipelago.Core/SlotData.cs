@@ -193,16 +193,12 @@ public sealed class SlotData
     [JsonPropertyName("not_locations")]
     public Dictionary<string, List<string>> NotLocations { get; set; } = new();
 
-    /// <summary>Percentage of filler that is the cat knocking things over.</summary>
-    [JsonPropertyName("cat_trap_chance")]
-    public int CatTrapChance { get; set; } = 15;   // CatTrapChance.default
-
     /// <summary>
     /// Whether this seed contains Cupboards and Drawers puzzles.
     ///
     /// Named after its yaml option rather than after the DLC key, like every
-    /// other field here - pack_size is PackSize, cat_trap_chance is
-    /// CatTrapChance. check-slot-defaults.py pairs the two BY NAME, so a field
+    /// other field here - pack_size is PackSize, ability_locks is
+    /// AbilityLocks. check-slot-defaults.py pairs the two BY NAME, so a field
     /// called dlc1 would be a default that nothing compares.
     /// </summary>
     [JsonPropertyName("cupboards_and_drawers")]
@@ -453,17 +449,6 @@ public sealed class SlotEntry
     /// <summary>generator | archive | base | dlc1 | dlc2.</summary>
     [JsonPropertyName("source")]
     public string Source { get; set; } = "";
-
-    /// <summary>
-    /// The DLC this level needs ("DLC1", "DLC2"), or empty for base content.
-    ///
-    /// NOT derivable from Source: four DLC levels carry the game's own
-    /// randomizer flag, so their source is "generator" while they still need
-    /// the DLC installed. Empty by default, so a payload generated before
-    /// this field existed reads as base content - which is what it was.
-    /// </summary>
-    [JsonPropertyName("dlc")]
-    public string Dlc { get; set; } = "";
 
     /// <summary>
     /// Procedural seed for a generator slot, or -1 for a fixed level.

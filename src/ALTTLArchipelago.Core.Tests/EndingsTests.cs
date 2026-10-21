@@ -15,13 +15,13 @@ public class EndingsTests
 
     private static LevelInfo Level(string id) => Table().ById(id)!;
 
-    private static List<string> Suffixes(string id) => Endings.For(Level(id)).Select(e => e.Suffix).ToList();
+    private static List<string> Suffixes(string id) => EndingTable.For(Level(id)).Select(e => e.Suffix).ToList();
 
     [Fact]
     public void AnEndingMadeOfOneGroupIsNamedForItAndThatGroupIsNoPart()
     {
         Assert.Equal(new[] { "Solution: Size (Elastic)", "Solution: Stacked" }, Suffixes("Spoons"));
-        var names = LocationNames.ForInstance(Level("Spoons"), 1);
+        var names = LocationTable.ForInstance(Level("Spoons"), 1);
         Assert.Equal(new[] { "Spoons - Solution: Size (Elastic)", "Spoons - Solution: Stacked" }, names);
     }
 
@@ -40,9 +40,9 @@ public class EndingsTests
         // ending, so none is dropped and the requirement stays the level's.
         var radial = Level("Radial Dance Party");
         Assert.Equal(new[] { "Solution" }, Suffixes("Radial Dance Party"));
-        Assert.Null(Endings.For(radial)[0].Group);
-        Assert.Empty(Endings.EndingGroups(radial));
-        Assert.Equal(11, LocationNames.ForInstance(radial, 1).Count);
+        Assert.Null(EndingTable.For(radial)[0].Group);
+        Assert.Empty(EndingTable.EndingGroups(radial));
+        Assert.Equal(11, LocationTable.ForInstance(radial, 1).Count);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class EndingsTests
         // droha: "don't generated puzzles still have fixed solutions?" The seed
         // picks which sorting rules count; the ids stay _0 and _1.
         Assert.Equal(new[] { "Solution: Ordered 1", "Solution: Ordered 2" }, Suffixes("Pencils (Randomized)"));
-        Assert.Equal(new[] { "Ordered_0", "Ordered_1" }, Endings.For(Level("Pencils (Randomized)")).Select(e => e.Id));
+        Assert.Equal(new[] { "Ordered_0", "Ordered_1" }, EndingTable.For(Level("Pencils (Randomized)")).Select(e => e.Id));
         Assert.Equal(new[] { "Solution" }, Suffixes("Stamps (Randomized)"));
     }
 
@@ -64,7 +64,7 @@ public class EndingsTests
         // seed is generated? so we can set the solution names/ids correctly?"
         Assert.Equal(new[] { "Solution: Shuffle 1", "Solution: Shuffle 2" }, Suffixes("Books (Randomized)"));
         Assert.Equal(new[] { "Shuffle_1", "Draggables_0" },
-            Endings.Alternatives(Endings.For(Level("Books (Randomized)"))[1].Id));
+            Endings.Alternatives(EndingTable.For(Level("Books (Randomized)"))[1].Id));
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class EndingsTests
         var level = Level("DLC2 Bookshelf");
         level.Endings = new List<string?> { "Shuffle---Top-Left_0", null, null };
         Assert.Equal(new[] { "Solution: Shuffle - Top Left", "Solution: Other 1", "Solution: Other 2" },
-            Endings.For(level).Select(e => e.Suffix));
+            EndingTable.For(level).Select(e => e.Suffix));
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public class EndingsTests
     [Fact]
     public void MedicineCabinetIsCheckedPerColour()
     {
-        var parts = LocationNames.ForInstance(Level("MedicineCabinet"), 1).Skip(1).ToList();
+        var parts = LocationTable.ForInstance(Level("MedicineCabinet"), 1).Skip(1).ToList();
         Assert.Contains("Medicine Cabinet - Red Items", parts);
         Assert.Equal(6, parts.Count);
         var red = ControllerGroups.For(Level("MedicineCabinet")).Single(g => g.DisplayName == "Red Items");
@@ -215,7 +215,7 @@ public class EndingsTests
         Assert.Equal(5, big.Members.Count);
         Assert.Contains("Books + Box StackablesY ", big.Members);
         Assert.Equal(3, groups.Single(g => g.DisplayName == "Little Things").Members.Count);
-        Assert.Equal(new[] { "Mirror - Solution", "Mirror - Still Life" }, LocationNames.ForInstance(Level("Mirror"), 1));
+        Assert.Equal(new[] { "Mirror - Solution", "Mirror - Still Life" }, LocationTable.ForInstance(Level("Mirror"), 1));
     }
 
     [Fact]
@@ -223,9 +223,9 @@ public class EndingsTests
     {
         foreach (var level in Table().Levels)
         {
-            var names = LocationNames.ForInstance(level, 1);
+            var names = LocationTable.ForInstance(level, 1);
             Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
-            Assert.Equal(level.SolutionCount, Endings.For(level).Count);
+            Assert.Equal(level.SolutionCount, EndingTable.For(level).Count);
         }
     }
 

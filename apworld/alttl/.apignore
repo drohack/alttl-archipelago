@@ -23,3 +23,7 @@ test/
 # separately, not something the world imports. It lives in the package so a
 # test can hold it in step with ALTTLOptions.
 player.yaml
+
+# Dated hand-test evidence. test_requirements and the hand-test tools read it;
+# the world never loads it, so a player's install has no use for it.
+data/proven-requirements.json

@@ -75,12 +75,6 @@ CLICK_POINTS = [(960, 540), (700, 400), (1300, 700), (200, 900)]
 #: any conclusion drawn from a run without this control is worth very little.
 NO_TRAP = "--no-trap" in sys.argv
 
-#: Which virtual desktop to run the game on. This script deliberately breaks
-#: the game, and droha watching it thrash with no idea whether the harness or
-#: the mod is at fault is not a thing to put in front of someone.
-#: harness_env restores the setting on the way out.
-DESKTOP = 1
-
 
 def say(what):
     print(f"-- {what}", flush=True)
@@ -350,9 +344,7 @@ def main():
         with Environment("repro-trap-freeze") as env:
             env.configure(Host="localhost", Port=str(PORT),
                           SlotName=SLOT, AutoConnect="true")
-            env.configure_devtools(MuteAudio="true",
-                                   TargetVirtualDesktop=str(DESKTOP),
-                                   RaiseWindowAtStartup="false")
+            env.configure_devtools(MuteAudio="true")
             say(f"server on {PORT}, launching")
             ensure_no_steam_relaunch()
             log = Log()

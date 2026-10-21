@@ -111,7 +111,6 @@ public class SlotDataTests
         Assert.Equal(50, sparse.LevelsToBeat);
         Assert.Equal(65, sparse.StarsToCollect);
         Assert.True(sparse.AbilityLocks);
-        Assert.Equal(15, sparse.CatTrapChance);
         Assert.Empty(sparse.StartingAbilities);
         // A 0.4.3 seed names no finale: the mod ends it on the base game's.
         Assert.Equal("", sparse.Credits);
@@ -196,7 +195,7 @@ public class SlotDataTests
             Assert.NotEmpty(classes);
             foreach (var cls in classes)
             {
-                Assert.Equal(ability, Abilities.ForClass(cls));
+                Assert.Equal(ability, AbilityClasses.ForClass(cls));
             }
         }
     }

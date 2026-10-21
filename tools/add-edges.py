@@ -17,7 +17,7 @@ hand edit, on purpose, so that it cannot happen in a batch.
 
 After writing, regenerate the exported names:
 
-    ALTTL_WRITE_GOLDEN=1 dotnet test src/ALTTLArchipelago.Core.Tests
+    dotnet run --project src/ALTTLArchipelago.DataTools -- names
 """
 import io
 import json
@@ -104,7 +104,7 @@ def main():
         fh.write("\n")
     print("", flush=True)
     print(f"Done: wrote {len(added)} edge(s). Now regenerate names.json: "
-          f"ALTTL_WRITE_GOLDEN=1 dotnet test src/ALTTLArchipelago.Core.Tests",
+          f"dotnet run --project src/ALTTLArchipelago.DataTools -- names",
           flush=True)
     return 0
 

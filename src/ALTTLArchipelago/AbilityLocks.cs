@@ -237,9 +237,6 @@ internal static class AbilityLocks
     // The IL2CPP side holds these weakly; rooting them here keeps them firing.
     private static readonly List<Il2CppSystem.Action<GameEventManager.GameEventData>> KeepAlive = new();
 
-    /// <summary>How often each re-dim event fired on the current level.</summary>
-    private static readonly SortedDictionary<string, int> _eventCounts = new(StringComparer.Ordinal);
-
     private static void Redim<T>(string label, Func<bool>? only = null) where T : GameEventManager.GameEvent
     {
         Il2CppSystem.Action<GameEventManager.GameEventData> action =
@@ -247,7 +244,6 @@ internal static class AbilityLocks
             {
                 try
                 {
-                    _eventCounts[label] = _eventCounts.TryGetValue(label, out var n) ? n + 1 : 1;
                     var state = Inventory.Abilities;
                     if (state == null || !state.LocksEnabled) return;
                     if (only != null && !only()) return;
@@ -281,25 +277,16 @@ internal static class AbilityLocks
     }
 
     /// <summary>
-    /// One line per level: which re-dim events fired and how often. Called
-    /// when the level ends, so it is evidence, not noise.
+    /// At the level's end, say if a lock pass re-entered itself: evidence for
+    /// the Fruit Stickers stack overflow, since it means one of our own writes
+    /// raised a re-dim event synchronously. Silent otherwise.
     /// </summary>
     private static void ReportEvents(string levelId)
     {
-        if (_reentered > 0)
-        {
-            // Evidence for the Fruit Stickers stack overflow: a pass that
-            // re-entered itself means one of our own writes raised a re-dim
-            // event synchronously.
-            Plugin.Logger.LogWarning(
-                $"abilities: a lock pass re-entered itself {_reentered} time(s) on {levelId}");
-            _reentered = 0;
-        }
-        if (_eventCounts.Count == 0) return;
-        var parts = new List<string>();
-        foreach (var pair in _eventCounts) parts.Add($"{pair.Key}={pair.Value}");
-        Plugin.Logger.LogInfo($"abilities: re-dim events on {levelId}: {string.Join(", ", parts)}");
-        _eventCounts.Clear();
+        if (_reentered == 0) return;
+        Plugin.Logger.LogWarning(
+            $"abilities: a lock pass re-entered itself {_reentered} time(s) on {levelId}");
+        _reentered = 0;
     }
 
     /// <summary>

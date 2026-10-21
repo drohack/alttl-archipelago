@@ -12,7 +12,8 @@ server - are in the repo's `CLAUDE.md`.
 | `src/ALTTLArchipelago/` | The BepInEx mod that plays a seed. Deliberately thin: the Unity and Archipelago-client glue, and nothing decidable without them |
 | `src/ALTTLArchipelago.Core/` | The mod's rules and state as pure C#, unit-tested. Must never reference Unity, BepInEx or the game's interop assemblies; CI builds it on a runner with no game. Ordinary .NET packages only by exception, each with its reason in the csproj |
 | `src/ALTTLArchipelago.Core.Tests/` | Those tests (xUnit), including tests against the shipped `levels.json` and the fixtures |
-| `src/ALTTLModKit/` | Pieces that know nothing about Archipelago or this game: toasts, a typing guard, a main-thread dispatch queue, a virtual-desktop helper. A separate project so a reference back into the mod cannot compile |
+| `src/ALTTLArchipelago.DataTools/` | Developer build tool, never shipped: reads `levels.json` and writes `names.json` (`dotnet run --project src/ALTTLArchipelago.DataTools -- names`). Holds the level table, controller groups, part and ending naming that only the export and the tests use |
+| `src/ALTTLModKit/` | Pieces that know nothing about Archipelago or this game: toasts, a typing guard, a main-thread dispatch queue. A separate project so a reference back into the mod cannot compile |
 | `src/ALTTLDevTools/` | The research plugin: commands dropped into a file, answered in the log. Never shipped. Reference: `devtools.md` |
 | `apworld/alttl/` | The Archipelago world (Python): options, items, locations, the draw, rules, slot_data |
 | `apworld/alttl/data/` | The level table and its companions; how to maintain it: `level-data.md` |

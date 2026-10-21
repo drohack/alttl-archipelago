@@ -22,6 +22,7 @@ These need no multiworld and no fill. They run in milliseconds.
 import random
 import unittest
 
+from . import bases
 from .. import data, items, locations, rules, slots
 
 
@@ -259,7 +260,7 @@ class TestTheBypassSubtraction(unittest.TestCase):
             # DLC2 Combs lost its Drawer part on 2026-09-23 (solved at load,
             # so notALocation) and has one group left: no part checks. A level
             # whose groups are its endings is still tested, through those.
-            if len(level.parts) <= 1:
+            if len(bases.parts_of(level)) <= 1:
                 continue
             exposed = {p for p, a in level.part_abilities.items()
                        if set(a) & bypassed}
@@ -621,8 +622,8 @@ class TestNotALocation(unittest.TestCase):
                 self.assertFalse(level.not_locations & set(level.controller_group))
         kitchen = data.BY_ID["DLC1 Kitchen Utensils Drawers"]
         self.assertEqual({"Drawers"}, set(kitchen.not_locations))
-        self.assertEqual({"Top Drawer", "Bottom Drawer"}, set(kitchen.parts))
-        for part in kitchen.parts:
+        self.assertEqual({"Top Drawer", "Bottom Drawer"}, set(bases.parts_of(kitchen)))
+        for part in bases.parts_of(kitchen):
             self.assertIn("Drawer", kitchen.enforced_part_abilities[part])
 
     def test_slot_data_names_them_for_the_run(self):

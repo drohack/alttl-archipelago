@@ -1007,13 +1007,70 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Make the Archipelago mod treat these abilities as NOT held - its real
     /// lock, not a DevTools freeze - so one seed holding every ability can
-    /// stand in for any held set in a hand test. `revoke:none` gives them all
-    /// back. Answered by the mod's DebugHooks.Revoke.
+    /// stand in for any held set in a hand test (droha, 2026-09-26: "can't you
+    /// just devtools it? why do you always go back to making a seed?").
+    /// `revoke:none` gives them all back.
+    ///
+    /// The withheld set lives on the session's AbilityState, which every
+    /// connect rebuilds, so it never outlasts the session it was set in. The
+    /// re-dim, repaint and re-check that follow are the mod's own, called by
+    /// name.
     /// </summary>
-    private static void Revoke(string csv) => CallModHook("Revoke", csv, "revoke");
+    private static void Revoke(string csv)
+    {
+        try
+        {
+            var state = ModStatic("Inventory", "Abilities");
+            if (state == null)
+            {
+                DevToolsPlugin.Log.LogInfo("revoke: no run is active");
+                return;
+            }
 
-    /// <summary>traps:off / traps:on, answered by the mod's DebugHooks.Traps.</summary>
-    private static void Traps(string arg) => CallModHook("Traps", arg, "traps");
+            var names = new List<string>();
+            foreach (var n in (csv ?? "").Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!n.Equals("none", StringComparison.OrdinalIgnoreCase)) names.Add(n);
+            }
+
+            CallOn(state, "Withhold", names);
+            CallMod("AbilityLocks", "AbilitiesChanged");
+            CallMod("Badges", "RepaintSoon");
+            CallMod("Checks", "NoteAbilitiesChanged");
+
+            var withheld = new List<string>((IEnumerable<string>)GetOn(state, "Withheld")!);
+            DevToolsPlugin.Log.LogInfo(
+                $"revoke: now revoked {(withheld.Count == 0 ? "none" : string.Join(", ", withheld))}");
+        }
+        catch (Exception e)
+        {
+            DevToolsPlugin.Log.LogWarning($"revoke: failed: {(e.InnerException ?? e).Message}");
+        }
+    }
+
+    /// <summary>
+    /// "off": the mod counts no Background Change Traps for the rest of this
+    /// game session, so every level loads in its own colour; "on" counts them
+    /// again (droha, 2026-09-26: "can you turn off traps while we're
+    /// testing"). A level already on screen keeps the colour it was painted
+    /// with until it is loaded again.
+    /// </summary>
+    private static void Traps(string arg)
+    {
+        try
+        {
+            var off = (arg ?? "").Trim().Equals("off", StringComparison.OrdinalIgnoreCase);
+            SetModStatic("Inventory", "BackgroundTrapsOffForTesting", off);
+            CallMod("Inventory", "Apply");
+            DevToolsPlugin.Log.LogInfo(
+                $"traps: background traps {(off ? "off" : "on")}, "
+                + $"{ModStatic("Inventory", "BackgroundTraps")} counted - reload the level to repaint it");
+        }
+        catch (Exception e)
+        {
+            DevToolsPlugin.Log.LogWarning($"traps: failed: {(e.InnerException ?? e).Message}");
+        }
+    }
 
     /// <summary>Has this object any SpriteRenderer the dimmer could paint?</summary>
     private static bool HasAnyRenderer(LevelObject obj)

@@ -19,7 +19,7 @@ public class AbilityStateTests
     }
 
     /// <summary>
-    /// DevTools `withhold:` - one seed holding everything stands in for any
+    /// DevTools `revoke:` - one seed holding everything stands in for any
     /// held set in a hand test (droha, 2026-09-26: "can't you just devtools
     /// it?"). A starting ability can be withheld too.
     /// </summary>
@@ -27,7 +27,7 @@ public class AbilityStateTests
     public void AWithheldAbilityLocksItsClassUntilReleased()
     {
         var state = new AbilityState(Seed(true, "Ordering"));
-        state.Grant("Stacking");
+        state.SetHeld(new[] { "Stacking" });
         Assert.False(state.IsClassLocked("Stackables"));
         Assert.False(state.IsClassLocked("DraggablesOrdered"));
 
@@ -52,7 +52,7 @@ public class AbilityStateTests
         var state = new AbilityState(Seed());
         Assert.True(state.IsClassLocked("Stackables"));
 
-        state.Grant("Stacking");
+        state.SetHeld(new[] { "Stacking" });
         Assert.False(state.IsClassLocked("Stackables"));
     }
 
@@ -69,11 +69,10 @@ public class AbilityStateTests
         Assert.NotEqual(start, afterFirst);
 
         state.SetHeld(new[] { "Stacking" });                 // the replay
-        state.Grant("Stacking");                              // already held
         state.SetHeld(new[] { "Stacking", "", "Stacking" });
         Assert.Equal(afterFirst, state.Version);
 
-        state.Grant("Ordering");
+        state.SetHeld(new[] { "Stacking", "Ordering" });
         Assert.NotEqual(afterFirst, state.Version);
 
         var beforeLoss = state.Version;
@@ -86,7 +85,7 @@ public class AbilityStateTests
     public void OneAbilityUnlocksEveryClassItCovers()
     {
         var state = new AbilityState(Seed());
-        state.Grant("Ordering");
+        state.SetHeld(new[] { "Ordering" });
 
         Assert.False(state.IsClassLocked("DraggablesOrdered"));
         Assert.False(state.IsClassLocked("Pencils"));
@@ -128,7 +127,7 @@ public class AbilityStateTests
         // Archipelago replays every item on reconnect. Absolute assignment
         // means a replay cannot leave the state disagreeing with the server.
         var state = new AbilityState(Seed());
-        state.Grant("Stacking");
+        state.SetHeld(new[] { "Stacking" });
         state.SetHeld(new[] { "Ordering" });
 
         Assert.False(state.Has("Stacking"));
@@ -156,7 +155,6 @@ public class AbilityStateTests
         state.SetHeld(Array.Empty<string>());
 
         Assert.True(state.Has("Stacking"));
-        Assert.Contains("Stacking", state.Held);
     }
 
     [Fact]
@@ -166,7 +164,7 @@ public class AbilityStateTests
         Assert.True(state.HasAll(Array.Empty<string>()));
         Assert.False(state.HasAll(new[] { "Stacking" }));
 
-        state.Grant("Stacking");
+        state.SetHeld(new[] { "Stacking" });
         Assert.True(state.HasAll(new[] { "Stacking" }));
         Assert.False(state.HasAll(new[] { "Stacking", "Ordering" }));
     }

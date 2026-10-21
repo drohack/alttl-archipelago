@@ -141,7 +141,7 @@ public class LevelTableTests
         // RadialDance, so twelve controller entries collapse to ten groups.
         Assert.Equal(10, ControllerGroups.For(radial).Count);
         Assert.Equal(1, radial.SolutionCount);
-        Assert.Equal(11, LocationNames.ForInstance(radial, 1).Count);
+        Assert.Equal(11, LocationTable.ForInstance(radial, 1).Count);
 
         // The order the game declares, which is also the dependency chain.
         Assert.Equal(10, radial.Phases.Count);
@@ -171,9 +171,9 @@ public class LevelTableTests
             .SelectMany(l => l.Controllers)
             .Select(c => c.Type)
             .Distinct()
-            .Where(t => Abilities.ForClass(t) == null
-                        && !Abilities.Baseline.Contains(t)
-                        && !Abilities.NotPuzzles.Contains(t))
+            .Where(t => AbilityClasses.ForClass(t) == null
+                        && !AbilityClasses.Baseline.Contains(t)
+                        && !AbilityClasses.NotPuzzles.Contains(t))
             .OrderBy(t => t)
             .ToList();
 

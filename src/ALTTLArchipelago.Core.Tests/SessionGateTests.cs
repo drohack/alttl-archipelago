@@ -33,7 +33,6 @@ public class SessionGateTests
         Drain();
 
         Assert.Empty(_seen);
-        Assert.False(gate.IsOpen);
     }
 
     [Fact]

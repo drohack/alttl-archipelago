@@ -38,7 +38,7 @@ public class LocationNamesTests
     {
         // Anything positional would differ between seeds and break the
         // datapackage, since slot 7 holds a different puzzle every time.
-        foreach (var n in LocationNames.AllPossible(Table()))
+        foreach (var n in LocationTable.AllPossible(Table()))
         {
             Assert.DoesNotContain("Slot ", n, StringComparison.Ordinal);
             Assert.DoesNotContain("Chapter ", n, StringComparison.Ordinal);
@@ -48,25 +48,25 @@ public class LocationNamesTests
     [Fact]
     public void TheStaticTableIsUniqueAndCoversTheCredits()
     {
-        var all = LocationNames.AllPossible(Table());
+        var all = LocationTable.AllPossible(Table());
 
         Assert.Equal(all.Count, all.Distinct().Count());
-        Assert.Contains(LocationNames.Credits, all);
+        Assert.Contains(LocationTable.Credits, all);
     }
 
     [Fact]
     public void EveryLocationAnySeedCanProduceIsInTheStaticTable()
     {
         var table = Table();
-        var all = LocationNames.AllPossible(table).ToHashSet();
+        var all = LocationTable.AllPossible(table).ToHashSet();
 
         foreach (var level in table.Levels)
         {
             int instances = level.Repeatable
-                ? LocationNames.MaxGeneratorInstances : 1;
+                ? LocationTable.MaxGeneratorInstances : 1;
             for (int i = 1; i <= instances; i++)
             {
-                foreach (var n in LocationNames.ForInstance(level, i)) Assert.Contains(n, all);
+                foreach (var n in LocationTable.ForInstance(level, i)) Assert.Contains(n, all);
                 Assert.Contains(LocationNames.Beaten(level.LevelId, i), all);
             }
         }
@@ -78,7 +78,7 @@ public class LocationNamesTests
         var level = Level("SpiderWeb", 1, C("Draggables", "Draggables"));
 
         Assert.Equal(new[] { "Spider Web - Solution 1" },
-            LocationNames.ForInstance(level, 1));
+            LocationTable.ForInstance(level, 1));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class LocationNamesTests
             "Breadtags - Solution 1",
             "Breadtags - Crumbs",
             "Breadtags - Interlocking",
-        }, LocationNames.ForInstance(level, 1));
+        }, LocationTable.ForInstance(level, 1));
     }
 
     [Fact]
@@ -109,13 +109,13 @@ public class LocationNamesTests
         {
             "Spice Jars - Solution 1",
             "Spice Jars - Solution 2",
-        }, LocationNames.ForInstance(level, 1));
+        }, LocationTable.ForInstance(level, 1));
     }
 
     [Fact]
     public void TheTableIsBigEnoughToBeInterestingAndSmallEnoughToShip()
     {
-        var count = LocationNames.AllPossible(Table()).Count;
+        var count = LocationTable.AllPossible(Table()).Count;
 
         // Sanity bounds rather than an exact pin: the exact number moves with
         // MaxGeneratorInstances, which is a tuning decision.
