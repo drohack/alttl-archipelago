@@ -548,7 +548,7 @@ class TestSlotDataCarriesTheDlc(unittest.TestCase):
         self.assertIs(True, self.data["seeing_stars"])
 
     def test_every_slot_is_a_dlc_puzzle(self):
-        got = {slot["dlc"] for slot in self.data["slots"]}
+        got = {data.BY_ID[slot["levelId"]].dlc for slot in self.data["slots"]}
         self.assertTrue(got <= {"DLC1", "DLC2"},
                         f"a base-game level reached a DLC-only run: {got}")
         self.assertTrue(got, "no slots at all")

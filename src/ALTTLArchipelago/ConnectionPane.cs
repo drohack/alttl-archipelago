@@ -14,23 +14,13 @@ namespace ALTTLArchipelago;
 /// Built on the game's OWN modal rather than a bespoke canvas. UIModalContent
 /// takes an arbitrary `contentGameobject` for its body plus confirm and decline
 /// events, so the chrome, styling, buttons and animation all come for free and
-/// the only thing we build is three text fields.
+/// the only things we build are the body: three text fields, the auto-connect
+/// toggle and a status line.
 ///
-/// TWO THINGS HERE ARE UNPROVEN, and both are called out because they are the
-/// likely failure points:
-///
-/// 1. The game contains no text input of its own - nothing in its UI uses
-///    TMP_InputField. So there is no in-game example to copy and no guarantee
-///    the game's setup cooperates with one.
-/// 2. Input goes through Rewired, not Unity's input manager. TMP_InputField
-///    reads the IMGUI event queue in OnUpdateSelected, which should be
-///    independent of that, but Rewired may also act on the same keystrokes.
-///    UIModal.SetCurrentMenuActive(false) is expected to deal with it by
-///    disabling the menu behind the modal.
-///
-/// If typed entry cannot be made to work, the fallback is this same pane
-/// showing the settings read-only with Connect/Disconnect buttons and leaving
-/// editing to the config file.
+/// The game has no text input of its own (nothing in its UI uses
+/// TMP_InputField), and its input goes through Rewired, which acts on the same
+/// keystrokes the fields read. ModKit's TypingGuard is what keeps the two
+/// apart while a field has focus; see it for the details.
 /// </summary>
 internal static class ConnectionPane
 {
@@ -44,6 +34,18 @@ internal static class ConnectionPane
     private static TMP_InputField? _password;
     private static TextMeshProUGUI? _status;
     private static GameObject? _confirm;
+
+    /// <summary>
+    /// What the last open left in the scene: the UIModalContent holder, the
+    /// fields we built (ShowModal instantiates them rather than taking them),
+    /// and the modal's copy of those fields. Nothing else destroys any of the
+    /// three, so each open used to add another set. They are destroyed when
+    /// the pane opens again rather than on close, because the modal may still
+    /// read its content while it animates out.
+    /// </summary>
+    private static GameObject? _lastHolder;
+    private static GameObject? _lastOriginal;
+    private static GameObject? _lastCopy;
 
     /// <summary>
     /// How to put the game's own modal back the way we found it.
@@ -60,8 +62,8 @@ internal static class ConnectionPane
     /// UIModal.Confirm, for the rest of the session. It looked intermittent
     /// only because it depended on having visited the pane.
     ///
-    /// Note the class comment above already comes close to this: "REPLACING the
-    /// event object, not calling RemoveAllListeners()" is what makes our wiring
+    /// Note the comment in AddMenuButton below already comes close to this:
+    /// "REPLACING the event object, not calling RemoveAllListeners()" is what makes our wiring
     /// stick past the game's persistent listeners. That property is exactly
     /// what makes not restoring it a bug.
     /// </summary>
@@ -229,9 +231,12 @@ internal static class ConnectionPane
             var modal = menus.modalWindow;
             if (modal == null) { Plugin.Logger.LogWarning("pane: no modal window"); return; }
 
+            DestroyLastOpen();
+
             // UIModalContent is a MonoBehaviour, not a ScriptableObject, so it
             // needs a GameObject to live on rather than CreateInstance.
             var holder = new GameObject("ApModalContent");
+            _lastHolder = holder;
             var content = holder.AddComponent<UIModalContent>();
             if (content == null) { Plugin.Logger.LogWarning("pane: no content"); return; }
             content.title = "Archipelago";
@@ -251,6 +256,7 @@ internal static class ConnectionPane
             content.modalPreferredWidth = 620;
 
             content.contentGameobject = BuildFields();
+            _lastOriginal = content.contentGameobject;
 
             // ALL THREE events, not just the one we use. The game invokes
             // whichever the player triggers, and a null UnityEvent throws.
@@ -437,6 +443,7 @@ internal static class ConnectionPane
             _address = fields[0];
             _slot = fields[1];
             _password = fields[2];
+            _lastCopy = CopyRoot(_address);
             Plugin.Logger.LogInfo(
                 $"pane: bound to the live fields ({all.Length} found, {live.Count} live)");
         }
@@ -457,6 +464,8 @@ internal static class ConnectionPane
         // AddListener calls across Instantiate, so the handlers built a moment
         // ago belong to the discarded original - the row would look right and
         // do nothing, which is exactly how the first version behaved.
+        //
+        // The live pill wins over a stale one, as with the fields above.
         _pillOff = null;
         _pillOn = null;
         foreach (var candidate in modal.GetComponentsInChildren<Button>(true))
@@ -468,7 +477,12 @@ internal static class ConnectionPane
             else if (owner == "AutoConnectOff") value = false;
             else continue;
 
-            if (value) _pillOn = candidate.gameObject; else _pillOff = candidate.gameObject;
+            var pill = candidate.gameObject;
+            var held = value ? _pillOn : _pillOff;
+            if (held == null || (!held.activeInHierarchy && pill.activeInHierarchy))
+            {
+                if (value) _pillOn = pill; else _pillOff = pill;
+            }
 
             var setting = value;
             candidate.onClick = new Button.ButtonClickedEvent();
@@ -487,6 +501,31 @@ internal static class ConnectionPane
             $"pane: bound to the modal's copies ({fields.Length} fields, "
             + $"status={(_status == null ? "missing" : "ok")})");
         RefreshStatus();
+    }
+
+    /// <summary>Destroy what the previous open left behind (see _lastHolder).</summary>
+    private static void DestroyLastOpen()
+    {
+        foreach (var leftover in new[] { _lastCopy, _lastOriginal, _lastHolder })
+        {
+            if (leftover != null) UnityEngine.Object.Destroy(leftover);
+        }
+        _lastCopy = null;
+        _lastOriginal = null;
+        _lastHolder = null;
+    }
+
+    /// <summary>The modal's copy of ApConnectionFields that holds this field.</summary>
+    private static GameObject? CopyRoot(TMP_InputField? field)
+    {
+        var at = field == null ? null : field.transform;
+        while (at != null)
+        {
+            if (at.name.StartsWith("ApConnectionFields", StringComparison.Ordinal))
+                return at.gameObject;
+            at = at.parent;
+        }
+        return null;
     }
 
     private static GameObject BuildFields()
@@ -519,11 +558,13 @@ internal static class ConnectionPane
 
         var font = FindFont();
 
-        _address = AddField(root, font, "Server", CurrentAddress(), false);
-        _slot = AddField(root, font, "Slot name", Plugin.SlotNameSetting, false);
-        _password = AddField(root, font, "Password", Plugin.PasswordSetting, true);
+        // Not kept: these are the originals the modal copies, and
+        // RebindToLiveCopies binds the copies.
+        AddField(root, font, "Server", CurrentAddress(), false);
+        AddField(root, font, "Slot name", Plugin.SlotNameSetting, false);
+        AddField(root, font, "Password", Plugin.PasswordSetting, true);
         AddAutoToggle(root, font);
-        _status = AddStatus(root, font);
+        AddStatus(root, font);
 
         root.SetActive(true);   // now, and only now
         return root;
@@ -635,12 +676,12 @@ internal static class ConnectionPane
         captionText.fontStyle = FontStyles.Normal;
         captionText.raycastTarget = false;
 
-        AddPill(row, font, "AutoConnectOff", "OFF", 0.50f, 0.72f, false);
-        AddPill(row, font, "AutoConnectOn", "ON", 0.74f, 0.96f, true);
+        AddPill(row, font, "AutoConnectOff", "OFF", 0.50f, 0.72f);
+        AddPill(row, font, "AutoConnectOn", "ON", 0.74f, 0.96f);
     }
 
     private static void AddPill(GameObject row, TMP_FontAsset? font, string name,
-                                string label, float from, float to, bool value)
+                                string label, float from, float to)
     {
         var pill = new GameObject(name);
         pill.transform.SetParent(row.transform, false);
@@ -668,13 +709,9 @@ internal static class ConnectionPane
         text.fontStyle = FontStyles.Normal;
         text.raycastTarget = false;
 
-        var button = pill.AddComponent<Button>();
-        button.onClick = new Button.ButtonClickedEvent();
-        button.onClick.AddListener(new Action(() =>
-        {
-            Plugin.SetAutoConnect(value);
-            RefreshStatus();
-        }));
+        // No listener here: this is the original, which nobody can click.
+        // RebindToLiveCopies wires the modal's copy, which is the one shown.
+        pill.AddComponent<Button>();
     }
 
     /// <summary>Highlight whichever pill is the current setting.</summary>
@@ -813,7 +850,7 @@ internal static class ConnectionPane
     }
 
     /// <summary>Called when the pane closes, so nothing stays suppressed.</summary>
-    internal static void Closed()
+    private static void Closed()
     {
         // Hand the shared modal back before dropping our references, newest
         // change first. Without this the game's own dialogs stay hijacked -
@@ -880,8 +917,9 @@ internal static class ConnectionPane
     }
 
     /// <summary>
-    /// The little state tag beside the main-menu entry. Survives the pane
-    /// being closed, so it is looked up rather than cached.
+    /// The little state tag beside the main-menu entry. Kept in _menuIndicator
+    /// past the pane closing (Closed leaves it alone), because it lives on the
+    /// main menu rather than in the dialog.
     /// </summary>
     private static void RefreshMenuIndicator()
     {

@@ -122,7 +122,8 @@ def requirements(plan: List[slots.Slot], pack_size: int,
 
         if level.has_parts:
             for part in level.part_locations:
-                # A controller group's OWN requirement, from Core, not the
+                # A controller group's OWN requirement, from names.json
+                # (written by src/ALTTLArchipelago.DataTools), not the
                 # level's. The difference is large and it is not cosmetic:
                 # across the 200 groups the level-wide set demands up to four
                 # abilities where the widest single group needs two, and 57

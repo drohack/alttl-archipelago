@@ -23,16 +23,18 @@ namespace ALTTLArchipelago;
 /// Architecture, each point a scar from the sibling cw4 project:
 ///
 /// - Everything decidable without Unity lives in ALTTLArchipelago.Core, which
-///   has zero references and is unit-tested in CI on a runner with no game.
+///   references nothing of the game's (only Archipelago.MultiClient.Net) and is
+///   unit-tested in CI on a runner with no game.
 ///   This assembly stays thin.
 /// - Client callbacks arrive on a socket thread and are marshalled to the main
 ///   thread through Hub. Unity is never touched off-thread.
-/// - The MonoBehaviour injected into IL2CPP holds no state and no logic.
+/// - The MonoBehaviour injected into IL2CPP holds no game state: it calls each
+///   feature's tick and keeps one failing step from stopping the rest.
 /// </summary>
 [BepInPlugin(Guid, "A Little To The Left Archipelago", "1.0.1")]
 public sealed class Plugin : BasePlugin
 {
-    internal const string Guid = "droha.alttl.archipelago";
+    private const string Guid = "droha.alttl.archipelago";
 
     /// <summary>
     /// This mod's version, "major.minor.build", read from the assembly.
@@ -218,7 +220,7 @@ public sealed class Plugin : BasePlugin
         // its own misses rather than aborting the class. See DailyGuard.
         try
         {
-            DailyGuard.InstallOptional(harmony);
+            DailyGuard.InstallDailyGuards(harmony);
         }
         catch (Exception e)
         {
@@ -569,7 +571,7 @@ public sealed class Plugin : BasePlugin
     /// pending timer fires a moment later and reconnects the session the
     /// player just asked to leave.
     /// </summary>
-    internal static void DisconnectNow(string why = "unspecified")
+    internal static void DisconnectNow(string why)
     {
         // WHO asked, in the log.
         //
@@ -1072,9 +1074,10 @@ public sealed class Plugin : BasePlugin
 }
 
 /// <summary>
-/// Drains the main-thread queue and counts down retries. Deliberately empty of
-/// everything else - no state, no logic, nothing IL2CPP must marshal beyond
-/// the call itself.
+/// The per-frame driver: Update calls every feature's tick in a fixed order
+/// (the main-thread queue, retries, checks, locks, toasts, badges, traps and
+/// the rest), each through Step so one that throws cannot stop the others.
+/// It holds no game state; the features own theirs.
 /// </summary>
 public sealed class Ticker : MonoBehaviour
 {
@@ -1091,9 +1094,10 @@ public sealed class Ticker : MonoBehaviour
     ///
     /// This list used to be nineteen bare calls in a row with no try anywhere.
     /// One throw took out every step BELOW it, silently and for as long as the
-    /// condition lasted - and the order matters: Toasts.Tick is tenth, so a
-    /// fault in Hub, Checks.TickAudit or AbilityLocks.Tick stopped toasts
-    /// appearing while leaving everything above them working. "The toast
+    /// condition lasted - and the order matters: Toasts.Tick comes after Hub,
+    /// Checks.TickAudit and AbilityLocks.Tick, so a fault in any of them
+    /// stopped toasts appearing while leaving everything above them working.
+    /// "The toast
     /// message doesn't always pop up" is exactly what that looks like from the
     /// outside, with nothing in the log to say why.
     ///
@@ -1150,7 +1154,7 @@ public sealed class Ticker : MonoBehaviour
         Step("item replay", () => Plugin.TickItemReplay(dt));
         Step("check audit", () => Checks.TickAudit(dt));
         Step("empty level watch", () => Checks.TickEmptyLevelWatch(dt));
-        Step("abilities", () => AbilityLocks.Tick(dt));
+        Step("abilities", () => AbilityLocks.Tick());
         Step("toasts", () => Toasts.Tick(dt));
         Step("track integrity", () => Track.TickTrackIntegrity(dt));
         Step("badges", () => Badges.Tick(dt));
@@ -1162,7 +1166,7 @@ public sealed class Ticker : MonoBehaviour
         Step("daily rescue", () => DailyGuard.TickRescue(dt));
         Step("track after title", () => Navigation.TickTrackAfterTitle(dt));
         Step("dlc guard", () => DlcGuard.Tick(dt));
-        Step("skips", () => Skips.Tick(dt));
+        Step("skips", () => Skips.Tick());
         Step("retry panel", () => RetryPanel.Tick(dt));
         Step("cursor guard", () => CursorGuard.Tick());
         Step("prompt memory", () => PromptMemory.Tick(dt));

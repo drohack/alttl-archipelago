@@ -3303,6 +3303,29 @@ class TestTheGateAnswersPromptsLikeAPlayer(unittest.TestCase):
     def test_no_prompt_is_nothing_to_press(self):
         self.assertIsNone(e2e.prompt_button("[Info   :ALTTL Dev Tools] buttons: 0 active\n"))
 
+    # The 2026-10-21 full gate's arrow session: `state` read Gameplay a frame
+    # before Colour Assist went up, so the load loop saw no prompt and moved on.
+    LATE = ("[Info   :ALTTL Dev Tools] command: state\n"
+            "[Message:     Unity] SetGameState: GameplayModal_GameState\n"
+            "[Info   :ALTTL Dev Tools] command: locks\n")
+    NO_PROMPT = ("[Info   :ALTTL Dev Tools] command: state\n"
+                 "[Message:     Unity] SetGameState: Gameplay_GameState\n")
+
+    def test_a_prompt_raised_after_the_look_is_seen(self):
+        self.assertTrue(e2e.prompt_raised(self.LATE))
+
+    def test_a_load_with_no_prompt_is_left_alone(self):
+        self.assertFalse(e2e.prompt_raised(self.NO_PROMPT))
+
+    def test_both_load_loops_answer_a_late_prompt(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "release_e2e.py"), encoding="utf-8") as fh:
+            text = code_only(fh.read())
+        for where in ("def boot_level", "def open_slot"):
+            body = text.split(where, 1)[1].split("\ndef ", 1)[0]
+            self.assertIn("settle_and_answer(", body, where)
+            self.assertNotIn("settle_level(log, sent)", body, where)
+
     def test_the_gate_answers_where_a_player_meets_them(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                "release_e2e.py"), encoding="utf-8") as fh:

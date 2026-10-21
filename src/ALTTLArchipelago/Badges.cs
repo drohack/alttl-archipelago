@@ -1,10 +1,6 @@
 using System;
-using System.Collections.Generic;
-using ALTTLArchipelago.Core;
-using ALTTLModKit;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace ALTTLArchipelago;
 
@@ -23,8 +19,8 @@ namespace ALTTLArchipelago;
 /// tracker that rewrote it to "[LOCKED] Books 3" was rejected, and rightly: the
 /// badge carries the state and the name carries the name.
 ///
-/// The drawing below is ported from the marker probe that was checked by eye in
-/// game. What is new is where the state comes from - SlotProgress, reading the
+/// The drawing (Badges.Cards.cs) is ported from the marker probe that was
+/// checked by eye in game. What is new is where the state comes from - SlotProgress, reading the
 /// generator's own requirements table.
 /// </summary>
 internal static partial class Badges
@@ -43,6 +39,7 @@ internal static partial class Badges
         _repeatedBuilt = false;
 
         _dotsReported = false;
+        _fitReported = null;
 
         if (_tag != null)
         {
@@ -94,11 +91,9 @@ internal static partial class Badges
     /// <summary>
     /// A right-aligned label in the overlay's top-right corner.
     ///
-    /// Factored out when the counter arrived: the tag and the counter are
-    /// the same object bar a position, and a third one is coming for the
-    /// ability pills. Six sites in this file open-code the same
-    /// GameObject / RectTransform / graphic dance, and this is the first
-    /// two of them collapsed.
+    /// Factored out when the counter arrived: the connected tag and the goal
+    /// counter are the same object bar a position, so both are built here.
+    /// The ability pills are laid out their own way (Badges.AbilityPills.cs).
     /// </summary>
     private static TextMeshProUGUI? MakeCorner(string name, Transform root,
                                                Vector2 at)

@@ -70,7 +70,6 @@
     ]
   },
   "ability_locks": true,
-  "cat_trap_chance": 15,
   "controller_groups": {
     "Batteries (Randomized)": {
       "Controller": "Controller"
@@ -1654,564 +1653,424 @@
   "seeing_stars": false,
   "slots": [
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Post-It Notes (Randomized)",
       "levelIndex": 998,
-      "seed": 1588230135,
-      "source": "generator"
+      "seed": 1588230135
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Microscope",
       "levelIndex": 69,
-      "seed": 1784403647,
-      "source": "generator"
+      "seed": 1784403647
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Microscope",
       "levelIndex": 69,
-      "seed": 156932882,
-      "source": "generator"
+      "seed": 156932882
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Telescope",
       "levelIndex": 75,
-      "seed": 141440132,
-      "source": "generator"
+      "seed": 141440132
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Telescope",
       "levelIndex": 75,
-      "seed": 1336013988,
-      "source": "generator"
+      "seed": 1336013988
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "TupperwareTower",
       "levelIndex": 83,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "TrickOrTidy_Bones",
       "levelIndex": 1011,
-      "seed": -1,
-      "source": "archive"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Clover",
       "levelIndex": 68,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "MerryMess_CandyCanes",
       "levelIndex": 1015,
-      "seed": -1,
-      "source": "archive"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "NeatStreak_Tool Drawer",
       "levelIndex": 1021,
-      "seed": -1,
-      "source": "archive"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Fridge Inside",
       "levelIndex": 36,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Pencils (Randomized)",
       "levelIndex": 999,
-      "seed": 1669558946,
-      "source": "generator"
+      "seed": 1669558946
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Trim Plant",
       "levelIndex": 58,
-      "seed": 1565037147,
-      "source": "generator"
+      "seed": 1565037147
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Desktop Computer",
       "levelIndex": 76,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "PawPrints",
       "levelIndex": 57,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Shells",
       "levelIndex": 62,
-      "seed": 1868706487,
-      "source": "generator"
+      "seed": 1868706487
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Fruit Stickers",
       "levelIndex": 29,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Books (Randomized)",
       "levelIndex": 995,
-      "seed": 821477757,
-      "source": "generator"
+      "seed": 821477757
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "SpiderWeb",
       "levelIndex": 70,
-      "seed": 1617466317,
-      "source": "generator"
+      "seed": 1617466317
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Clock",
       "levelIndex": 73,
-      "seed": 64731734,
-      "source": "generator"
+      "seed": 64731734
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Post-It Notes Scribble #1 (Simple Line)",
       "levelIndex": 4,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Stamps (Randomized)",
       "levelIndex": 997,
-      "seed": 1842573225,
-      "source": "generator"
+      "seed": 1842573225
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Plate",
       "levelIndex": 33,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Breadtags",
       "levelIndex": 28,
-      "seed": 97713144,
-      "source": "generator"
+      "seed": 97713144
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "NeatStreak_Paper Plane Supplies",
       "levelIndex": 1020,
-      "seed": -1,
-      "source": "archive"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Batteries (Randomized)",
       "levelIndex": 996,
-      "seed": 126521876,
-      "source": "generator"
+      "seed": 126521876
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Spice Jars",
       "levelIndex": 26,
-      "seed": 578628319,
-      "source": "generator"
+      "seed": 578628319
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Procedural Grid Puzzle",
       "levelIndex": 1000,
-      "seed": 1309644765,
-      "source": "generator"
+      "seed": 1309644765
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Buttons",
       "levelIndex": 46,
-      "seed": 938400710,
-      "source": "generator"
+      "seed": 938400710
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Calendar",
       "levelIndex": 12,
-      "seed": 1491231263,
-      "source": "generator"
+      "seed": 1491231263
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Stacked Papers",
       "levelIndex": 6,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Books (Randomized)",
       "levelIndex": 995,
-      "seed": 801020528,
-      "source": "generator"
+      "seed": 801020528
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Post-It Notes (Randomized)",
       "levelIndex": 998,
-      "seed": 244427680,
-      "source": "generator"
+      "seed": 244427680
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Trim Plant",
       "levelIndex": 58,
-      "seed": 372077113,
-      "source": "generator"
+      "seed": 372077113
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Pencils (Randomized)",
       "levelIndex": 999,
-      "seed": 53052368,
-      "source": "generator"
+      "seed": 53052368
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Stamps (Randomized)",
       "levelIndex": 997,
-      "seed": 132080446,
-      "source": "generator"
+      "seed": 132080446
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Procedural Grid Puzzle",
       "levelIndex": 1000,
-      "seed": 1097929813,
-      "source": "generator"
+      "seed": 1097929813
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Buttons",
       "levelIndex": 46,
-      "seed": 657205417,
-      "source": "generator"
+      "seed": 657205417
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Shells",
       "levelIndex": 62,
-      "seed": 1752307163,
-      "source": "generator"
+      "seed": 1752307163
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Breadtags",
       "levelIndex": 28,
-      "seed": 1025898556,
-      "source": "generator"
+      "seed": 1025898556
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "SpiderWeb",
       "levelIndex": 70,
-      "seed": 1026710196,
-      "source": "generator"
+      "seed": 1026710196
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Calendar",
       "levelIndex": 12,
-      "seed": 1333410844,
-      "source": "generator"
+      "seed": 1333410844
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Telescope",
       "levelIndex": 75,
-      "seed": 1960797210,
-      "source": "generator"
+      "seed": 1960797210
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Batteries (Randomized)",
       "levelIndex": 996,
-      "seed": 1586743755,
-      "source": "generator"
+      "seed": 1586743755
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "TupperwareNesting",
       "levelIndex": 82,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Spice Jars",
       "levelIndex": 26,
-      "seed": 999917323,
-      "source": "generator"
+      "seed": 999917323
     },
     {
-      "dlc": "",
       "instance": 2,
       "levelId": "Clock",
       "levelIndex": 73,
-      "seed": 458339823,
-      "source": "generator"
+      "seed": 458339823
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Clock",
       "levelIndex": 73,
-      "seed": 210237163,
-      "source": "generator"
+      "seed": 210237163
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Post-It Notes (Randomized)",
       "levelIndex": 998,
-      "seed": 1925261338,
-      "source": "generator"
+      "seed": 1925261338
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "SnackPack Pretzels",
       "levelIndex": 1008,
-      "seed": -1,
-      "source": "archive"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Batteries (Randomized)",
       "levelIndex": 996,
-      "seed": 209103794,
-      "source": "generator"
+      "seed": 209103794
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Microscope",
       "levelIndex": 69,
-      "seed": 1983254252,
-      "source": "generator"
+      "seed": 1983254252
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Calendar",
       "levelIndex": 12,
-      "seed": 1463681741,
-      "source": "generator"
+      "seed": 1463681741
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "MedicineCabinet",
       "levelIndex": 49,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 1,
       "levelId": "Cat Toys",
       "levelIndex": 2,
-      "seed": -1,
-      "source": "base"
+      "seed": -1
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Procedural Grid Puzzle",
       "levelIndex": 1000,
-      "seed": 67399379,
-      "source": "generator"
+      "seed": 67399379
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "SpiderWeb",
       "levelIndex": 70,
-      "seed": 1526661554,
-      "source": "generator"
+      "seed": 1526661554
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Buttons",
       "levelIndex": 46,
-      "seed": 1642038993,
-      "source": "generator"
+      "seed": 1642038993
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Trim Plant",
       "levelIndex": 58,
-      "seed": 485894269,
-      "source": "generator"
+      "seed": 485894269
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Spice Jars",
       "levelIndex": 26,
-      "seed": 246646520,
-      "source": "generator"
+      "seed": 246646520
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Stamps (Randomized)",
       "levelIndex": 997,
-      "seed": 847444038,
-      "source": "generator"
+      "seed": 847444038
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Shells",
       "levelIndex": 62,
-      "seed": 133279632,
-      "source": "generator"
+      "seed": 133279632
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Books (Randomized)",
       "levelIndex": 995,
-      "seed": 367008399,
-      "source": "generator"
+      "seed": 367008399
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Breadtags",
       "levelIndex": 28,
-      "seed": 234198450,
-      "source": "generator"
+      "seed": 234198450
     },
     {
-      "dlc": "",
       "instance": 3,
       "levelId": "Pencils (Randomized)",
       "levelIndex": 999,
-      "seed": 1946410962,
-      "source": "generator"
+      "seed": 1946410962
     },
     {
-      "dlc": "",
       "instance": 4,
       "levelId": "Clock",
       "levelIndex": 73,
-      "seed": 1188046721,
-      "source": "generator"
+      "seed": 1188046721
     },
     {
-      "dlc": "",
       "instance": 4,
       "levelId": "Batteries (Randomized)",
       "levelIndex": 996,
-      "seed": 737076333,
-      "source": "generator"
+      "seed": 737076333
     },
     {
-      "dlc": "",
       "instance": 4,
       "levelId": "Post-It Notes (Randomized)",
       "levelIndex": 998,
-      "seed": 303763623,
-      "source": "generator"
+      "seed": 303763623
     },
     {
-      "dlc": "",
       "instance": 4,
       "levelId": "Stamps (Randomized)",
       "levelIndex": 997,
-      "seed": 1078290104,
-      "source": "generator"
+      "seed": 1078290104
     },
     {
-      "dlc": "",
       "instance": 4,
       "levelId": "Telescope",
       "levelIndex": 75,
-      "seed": 927116610,
-      "source": "generator"
+      "seed": 927116610
     }
   ],
   "stars_to_collect": 65,

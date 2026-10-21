@@ -58,8 +58,9 @@ def _free_checks(plan_slice, held) -> int:
     deliberately the DRAW view, not the enforced one.
 
     THE DOCSTRING USED TO SAY "mirrors what rules.requirements will say" AND
-    IT DOES NOT. rules.py:49 and :71 read enforced_abilities and
-    enforced_part_abilities, which have bypassedAbilities subtracted; the two
+    IT DOES NOT. rules.requirements (through rules.ending_abilities) reads
+    enforced_abilities and enforced_part_abilities, which have
+    bypassedAbilities subtracted; the two
     lines below read level.abilities and level.part_abilities, which do not.
     They disagree on the 8 levels carrying a bypass (Books 3, Workbench,
     TrickOrTidy_ChocolateBars, NeatStreak_Bathroom Drawer, both DLC1 Kitchen
@@ -116,12 +117,11 @@ def decide(world) -> None:
     puzzle_count = o.puzzle_count.value
     pack_size = min(o.pack_size.value, puzzle_count)
 
-    # Clamped rather than rejected: a yaml asking to beat more puzzles than
-    # exist should still generate, just with the goal it can actually offer.
-    # Both counts are clamped even though only one is in use, so slot_data
-    # never carries a number the run cannot honour.
-    world.levels_to_beat = min(o.levels_to_beat.value, puzzle_count)
-    world.stars_to_collect = o.stars_to_collect.value   # clamped once drawn
+    # Both goal counts are set in _draw, clamped to what was actually drawn
+    # rather than rejected: a yaml asking to beat more puzzles than exist
+    # should still generate, just with the goal it can actually offer. Both
+    # are clamped even though only one is in use, so slot_data never carries
+    # a number the run cannot honour.
     world.goal_is_stars = o.goal.value == o.goal.option_collect_stars
     world.credits_level = pick_finale(world)
 
@@ -366,7 +366,7 @@ def available_hint_pages(world) -> int:
     return sum(slot.level.hint_images for slot in world.plan)
 
 
-def filler_sequence(world, count: int) -> List[str]:
+def filler_sequence(count: int) -> List[str]:
     """Filler for Archipelago to hand out beyond this world's own pool (item
     links, plando): Background Reset Tokens, which are never wasted."""
     if count <= 0:
@@ -416,12 +416,6 @@ def slot_data(world) -> Mapping[str, Any]:
                 "levelId": slot.level.level_id,
                 "levelIndex": slot.level.level_index,
                 "instance": slot.instance,
-                "source": slot.level.source,
-                # Which DLC the level needs, "" for base content. Separate
-                # from source because the four randomizable DLC levels are
-                # sourced "generator" and would otherwise look like base
-                # content to the mod.
-                "dlc": slot.level.dlc,
                 "seed": slot.seed,
             }
             for slot in world.plan
@@ -430,9 +424,10 @@ def slot_data(world) -> Mapping[str, Any]:
         "pack_total": world.pack_total,
         # Cumulative puzzles open after each pack, sent rather than recomputed.
         #
-        # The mod needs to know which slots a pack reveals, and the ramp that
-        # decides that is not trivial - a gentlest-fit acceleration under a
-        # cap proportional to run length. Reimplementing it in C# would be two
+        # The mod needs to know which slots a pack reveals, and the rule that
+        # decides that is not trivial - one pack size for every pack, widened
+        # until the packs fit under a cap proportional to run length
+        # (items.pack_boundaries). Reimplementing it in C# would be two
         # implementations of one rule, and the moment they disagreed the game
         # would unlock a different set of puzzles than the logic assumed
         # reachable. Sending it keeps one source of truth.
@@ -449,7 +444,6 @@ def slot_data(world) -> Mapping[str, Any]:
         "abilities": {a: data.classes_for(a) for a in world.live_abilities},
         "starting_abilities": sorted(world.starting_abilities),
         "requirements": world.requirements,
-        "cat_trap_chance": world.options.cat_trap_chance.value,
         # Which DLCs this seed was built for. The mod checks these against
         # what the player actually has installed and refuses to connect on a
         # mismatch, because a DLC level that is not installed does not throw -

@@ -7,7 +7,8 @@ public class AfterPuzzleTests
     [Fact]
     public void SolutionsLeftShowThePanel()
     {
-        Assert.Equal(AfterPuzzle.Panel, AfterPuzzleRoute.For(solutionsLeft: true));
+        Assert.Equal(AfterPuzzle.Panel,
+            AfterPuzzleRoute.For(solutionsLeft: true, skipping: false, gameShowsPanel: true));
     }
 
     [Fact]
@@ -18,7 +19,8 @@ public class AfterPuzzleTests
         // generator finish in the second player's 0.4.2 playtest (105 times). One ending
         // for every level now (droha, 2026-10-01: "a set ending sequence for
         // all levels so we are in control").
-        Assert.Equal(AfterPuzzle.MoveOn, AfterPuzzleRoute.For(solutionsLeft: false));
+        Assert.Equal(AfterPuzzle.MoveOn,
+            AfterPuzzleRoute.For(solutionsLeft: false, skipping: false, gameShowsPanel: true));
     }
 
     [Fact]

@@ -6,7 +6,7 @@ namespace ALTTLArchipelago.Core;
 /// <summary>
 /// The little that has to outlive the process but does not belong to the game.
 ///
-/// Four things so far:
+/// What it holds:
 ///
 /// - checks earned but not yet accepted by the server. Without them, playing
 ///   offline and quitting loses everything earned in that session: the ledger
@@ -18,6 +18,11 @@ namespace ALTTLArchipelago.Core;
 /// - which hint pages have been paid for, and which puzzles are beaten.
 /// - whether the credits have been played, which is what lets a run finished
 ///   offline still report its goal.
+/// - how many Cat Traps have already gone off, so a reconnect does not replay
+///   them.
+/// - checks withheld for abilities the run did not have, and what each needs.
+/// - how many Background Reset Tokens have been spent, and the trap count at
+///   the last reset.
 ///
 /// THE DECISIONS, NOT THE DISK. <c>RunState</c> in the plugin owns the path,
 /// the atomic write and the logging; everything about what this file CONTAINS

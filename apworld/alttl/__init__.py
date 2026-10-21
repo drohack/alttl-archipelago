@@ -107,7 +107,7 @@ class ALTTLWorld(World):
         return ALTTLLocation(self.player, name, address, region)
 
     def get_filler_item_name(self) -> str:
-        return pool.filler_sequence(self, 1)[0]
+        return pool.filler_sequence(1)[0]
 
     def extend_hint_information(self, hint_data: Dict[int, Dict[int, str]]) -> None:
         pool.hint_information(self, hint_data)

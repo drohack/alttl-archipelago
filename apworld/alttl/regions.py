@@ -34,7 +34,7 @@ def create_regions(world) -> None:
         tidy.locations.append(loc)
 
     # Under Collect Stars, one more per solution, granting a Star token.
-    for name in getattr(world, "star_event_names", []):
+    for name in world.star_event_names:
         loc = world.create_location(name, None, tidy)
         loc.place_locked_item(world.create_event(items.STAR_TOKEN))
         tidy.locations.append(loc)

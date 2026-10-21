@@ -255,7 +255,7 @@ internal static class Backgrounds
         => BackgroundResets.Available(Inventory.BackgroundResetsHeld, RunState.BackgroundResetsUsed);
 
     /// <summary>What the puzzle backdrop should be, or null to leave it alone.</summary>
-    internal static Color? ForLevel()
+    private static Color? ForLevel()
     {
         var count = EffectiveTraps;
         var wanted = ColourFor(count);

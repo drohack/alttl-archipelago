@@ -63,7 +63,7 @@ internal static class Track
     /// slot is where a player is actually working - see FarthestPlayableSlot,
     /// which skips slots whose remaining checks are all blocked.
     /// </summary>
-    internal static int PositionToOpenOn()
+    private static int PositionToOpenOn()
     {
         var slot = FarthestPlayableSlot();
         if (slot < 0) return -1;
@@ -86,7 +86,7 @@ internal static class Track
             : NotASlot;
 
     /// <summary>Sentinel for a card that is not one of the run's puzzles.</summary>
-    internal const int NotASlot = -1;
+    private const int NotASlot = -1;
 
     /// <summary>Not a slot: a divider between packs.</summary>
     private const int Divider = -1;
@@ -402,7 +402,7 @@ internal static class Track
     /// ability or a pack is skipped, because sending someone to a puzzle they
     /// cannot progress is worse than sending them nowhere.
     /// </summary>
-    internal static int FarthestPlayableSlot() => Picker()?.Farthest() ?? -1;
+    private static int FarthestPlayableSlot() => Picker()?.Farthest() ?? -1;
 
     // Track.LaunchSlot USED TO LIVE HERE AND IS DELETED ON PURPOSE.
     //
@@ -1289,7 +1289,7 @@ internal static class Track
     }
 
     /// <summary>Whether a level belongs to a DLC rather than the base game.</summary>
-    internal static bool IsDlcLevel(LevelInterface level)
+    private static bool IsDlcLevel(LevelInterface level)
     {
         try
         {

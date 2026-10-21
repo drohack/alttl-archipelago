@@ -866,9 +866,10 @@ internal static class Navigation
     ///
     /// This used to redirect to GoToTrack, because vanilla routes by the
     /// level's KIND and a daily-pool level sent the player to the Daily Tidy
-    /// page instead of the run. DailyGuard now answers false to IsDailyTidy
-    /// while a run is active, so that reason is gone - the game's own routing
-    /// lands on the campaign track, which is what the run has replaced.
+    /// page instead of the run. That routing is now answered where the game
+    /// decides it (DailyDecision; DailyGuard's IsDailyTidy answer alone did not
+    /// reach it), so that reason is gone - the game's own routing lands on the
+    /// campaign track, which is what the run has replaced.
     ///
     /// Why it matters that the game opens it: GoToLevelSelectForLevel produces
     /// a level select WITHOUT its own Close button - measured, "no active
@@ -880,7 +881,7 @@ internal static class Navigation
     /// The pause menu's LevelSelect keeps its redirect: it fires mid-level,
     /// where there is no completion to route from and the kind-based routing
     /// never applied.
-///
+    ///
     /// KNOWN GAP, MEASURED 2026-09-17: a DLC puzzle lands on THAT DLC's own
     /// level select, because the game routes by the level. A run made of
     /// Seeing Stars puzzles drops the player into the Seeing Stars menu after

@@ -340,12 +340,11 @@ public sealed class CheckRouter
     /// <summary>
     /// The location for the Nth distinct solution found on this slot, 1-based.
     ///
-    /// Ordinal rather than keyed by the game's solution id: the ids are
-    /// internal strings the generator never sees, so the Nth solution found is
-    /// the only thing both sides can agree on. It does mean two players can
-    /// check "Solution 1" by finding different solutions, which is the correct
-    /// behaviour - the location is "you solved it once", not "you found this
-    /// particular arrangement".
+    /// Ordinal, for the levels ForEnding has no ending table for: a generated
+    /// puzzle's endings change with its layout, so its ids cannot be measured
+    /// ahead of time. There two players can check "Solution 1" by finding
+    /// different solutions, which is the correct behaviour - the location is
+    /// "you solved it once", not "you found this particular arrangement".
     /// </summary>
     public string? ForSolution(int slotIndex, int solutionNumber)
     {

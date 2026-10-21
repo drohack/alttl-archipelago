@@ -11,7 +11,8 @@
        The game references cannot be satisfied on a CI runner with no game
        installed, which is why the build that matters in CI is
        ALTTLArchipelago.Core: it holds everything decidable without Unity and
-       has zero references, so a runner can compile and test it. Keep logic
+       references nothing of the game's (only Archipelago.MultiClient.Net), so
+       a runner can compile and test it. Keep logic
        there and keep this project thin. -->
 
   <Import Project="..\GameDir.props" Condition="Exists('..\GameDir.props')" />
@@ -35,7 +36,6 @@
          now fails the build instead. -->
     <Version>1.0.1</Version>
     <LangVersion>latest</LangVersion>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>annotations</Nullable>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -87,10 +87,6 @@
       <HintPath>$(GameDir)\BepInEx\interop\Il2Cppmscorlib.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="Il2CppSystem.Core">
-      <HintPath>$(GameDir)\BepInEx\interop\Il2CppSystem.Core.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
     <Reference Include="Assembly-CSharp">
       <HintPath>$(GameDir)\BepInEx\interop\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
@@ -123,41 +119,19 @@
       <HintPath>$(GameDir)\BepInEx\interop\Unity.TextMeshPro.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="UnityEngine.TextRenderingModule">
-      <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <!-- Canvas and RenderMode live here, not in CoreModule or UnityEngine.UI.
-         The toast overlay is our own canvas, so this is needed to build it. -->
     <!-- AudioClip and AudioSource, for the cat trap noise. -->
     <Reference Include="UnityEngine.AudioModule">
       <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.AudioModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.UIModule">
-      <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.UIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
       <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <!-- ReInput, for switching the game's input maps off while a text box
-         has focus: typing otherwise moved the mouse cursor. -->
     <!-- Steamworks.SteamUserStats, to keep achievements and stats off while
          the mod is loaded (SteamAchievements). -->
     <Reference Include="com.rlabrecque.steamworks.net">
       <HintPath>$(GameDir)\BepInEx\interop\com.rlabrecque.steamworks.net.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Rewired_Core">
-      <HintPath>$(GameDir)\BepInEx\interop\Rewired_Core.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <!-- UnityEngine.Input, for reading Tab directly. Rewired is disabled at
-         that moment, so it cannot report the key itself. -->
-    <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.Localization">
@@ -175,9 +149,7 @@
       <DeployFiles Include="$(TargetDir)ALTTLArchipelago.Core.dll" />
       <DeployFiles Include="$(TargetDir)ALTTLModKit.dll" />
       <DeployFiles Include="$(TargetDir)Archipelago.MultiClient.Net.dll" />
-      <DeployFiles Include="$(TargetDir)Newtonsoft.Json.dll" Condition="Exists('$(TargetDir)Newtonsoft.Json.dll')" />
-      <DeployFiles Include="$(TargetDir)websocket-sharp*.dll" />
-      <DeployFiles Include="$(TargetDir)System.Net.WebSockets*.dll" />
+      <DeployFiles Include="$(TargetDir)Newtonsoft.Json.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(GameDir)\BepInEx\plugins\ALTTLArchipelago" />
     <Message Importance="high" Text="Deployed ALTTLArchipelago to $(GameDir)\BepInEx\plugins\ALTTLArchipelago" />

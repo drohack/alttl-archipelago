@@ -26,7 +26,7 @@ namespace ALTTLArchipelago;
 /// </summary>
 internal static class Credits
 {
-    private static GoalLatch _latch = new();
+    private static GoalLatch _latch = new(creditsAlreadyPlayed: false);
     private static float _sinceCheck;
 
     /// <summary>

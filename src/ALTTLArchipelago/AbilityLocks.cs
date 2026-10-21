@@ -28,11 +28,12 @@ namespace ALTTLArchipelago;
 /// nothing on screen to explain why.
 ///
 /// NOT CALLED Abilities, which is what it was. That name is taken by
-/// ALTTLArchipelago.Core.Abilities - the twelve-ability CATALOGUE - and this
-/// file imports that namespace, so the local name won every unqualified
-/// mention inside this assembly. Badges.cs, the one place that wants the
-/// catalogue, was forced to write it out in full to get past the shadow. This
-/// is a dimmer, not a catalogue, and the name now says so.
+/// ALTTLArchipelago.Core.Abilities - the ability CATALOGUE, twelve base
+/// abilities plus the DLC's Distributing - and this file imports that
+/// namespace, so the local name won every unqualified mention inside this
+/// assembly. The badges (now Badges.AbilityPills.cs, the one place that wants
+/// the catalogue) had to write it out in full to get past the shadow. This is
+/// a dimmer, not a catalogue, and the name now says so.
 /// </summary>
 [HarmonyPatch]
 internal static class AbilityLocks
@@ -175,7 +176,7 @@ internal static class AbilityLocks
     /// when AbilityState.Version moves) and the game rebuilding objects under
     /// us (the listeners in AttachGameEvents).
     /// </summary>
-    internal static void Tick(float dt)
+    internal static void Tick()
     {
         if (Time.unscaledTime >= _holdUntil) return;
 
@@ -333,6 +334,9 @@ internal static class AbilityLocks
     /// </summary>
     private static float _holdUntil;
 
+    /// <summary>How long HoldDim keeps the per-frame passes going.</summary>
+    private const float HoldSeconds = 0.5f;
+
     /// <summary>
     /// Keep re-dimming for a short while, not just once.
     ///
@@ -350,9 +354,9 @@ internal static class AbilityLocks
     /// Half a second of per-frame passes covers the rebuild without pinning
     /// the cost on the normal path, where nothing is changing the colours.
     /// </summary>
-    internal static void HoldDim(float seconds = 0.5f)
+    internal static void HoldDim()
     {
-        _holdUntil = Time.unscaledTime + seconds;
+        _holdUntil = Time.unscaledTime + HoldSeconds;
         ApplyNow();
     }
 
@@ -1036,7 +1040,7 @@ internal static class AbilityLocks
     /// cover keeps its body too, and only the flags and the tint lock it;
     /// whether the flags hold it shut is a hand test per cover class.
     /// </summary>
-    private static void Freeze(LevelObject obj, bool isLocked, bool solid = false, bool inDrawer = false)
+    private static void Freeze(LevelObject obj, bool isLocked, bool solid, bool inDrawer)
     {
         var col = obj.collider;
         var rb = obj.rigidbody;
@@ -1335,10 +1339,10 @@ internal static class AbilityLocks
     ///
     /// Cached per CLASS. Most classes shadow nothing and cost one lookup ever.
     /// </summary>
-    private static void SetFlagsOnOwnClass(LevelObject obj, bool isLocked, int depth = 0)
+    private static void SetFlagsOnOwnClass(LevelObject obj, bool isLocked)
     {
-        var (concrete, gates, nested) = Shadowed(obj);
-        if (gates.Count == 0 && nested.Length == 0) return;
+        var (concrete, gates) = Shadowed(obj);
+        if (gates.Count == 0) return;
 
         var self = Recast(obj, concrete);
         if (self == null) return;
@@ -1374,8 +1378,6 @@ internal static class AbilityLocks
         // nothing on screen to explain why. The reference graph does not
         // respect the group boundaries the gate is defined in terms of, so it
         // is not something to walk.
-        _ = nested;
-        _ = depth;
     }
 
     /// <summary>
@@ -1393,17 +1395,16 @@ internal static class AbilityLocks
     /// true, Interactable and Selectable false - so it is carried alongside
     /// the member rather than assumed.
     /// </summary>
-    private static (Type?, List<(MemberInfo, bool)>, PropertyInfo[]) Shadowed(LevelObject obj)
+    private static (Type?, List<(MemberInfo, bool)>) Shadowed(LevelObject obj)
     {
         string cls;
         try { cls = obj.GetIl2CppType()?.Name ?? ""; }
-        catch { return (null, NoGates, NoNested); }
+        catch { return (null, NoGates); }
 
         if (_shadowed.TryGetValue(cls, out var known)) return known;
 
         Type? concrete = null;
         var gates = new List<(MemberInfo, bool)>();
-        var nested = new List<PropertyInfo>();
         try
         {
             concrete = WrapperFor(cls, typeof(LevelObject));
@@ -1424,14 +1425,6 @@ internal static class AbilityLocks
 
                     var call = concrete.GetMethod("Set" + name, Declared, null, oneBool, null);
                     if (call != null) gates.Add((call, whenLocked));
-                }
-
-                foreach (var prop in concrete.GetProperties(Declared))
-                {
-                    if (prop.GetIndexParameters().Length > 0) continue;
-                    if (!prop.CanRead) continue;
-                    if (!typeof(LevelObject).IsAssignableFrom(prop.PropertyType)) continue;
-                    nested.Add(prop);
                 }
             }
         }
@@ -1460,15 +1453,7 @@ internal static class AbilityLocks
                 + (concrete == null ? " (no wrapper type found)" : ""));
         }
 
-        if (nested.Count > 0)
-        {
-            var held = new List<string>();
-            foreach (var prop in nested) held.Add(prop.Name);
-            Plugin.Logger.LogInfo(
-                $"abilities: {cls} holds its own LevelObject(s): {string.Join(", ", held)}");
-        }
-
-        var answer = (concrete, gates, nested.ToArray());
+        var answer = (concrete, gates);
         _shadowed[cls] = answer;
         return answer;
     }
@@ -1485,9 +1470,8 @@ internal static class AbilityLocks
     };
 
     private static readonly List<(MemberInfo, bool)> NoGates = new();
-    private static readonly PropertyInfo[] NoNested = new PropertyInfo[0];
 
-    private static readonly Dictionary<string, (Type?, List<(MemberInfo, bool)>, PropertyInfo[])> _shadowed = new();
+    private static readonly Dictionary<string, (Type?, List<(MemberInfo, bool)>)> _shadowed = new();
 
     /// <summary>
     /// Apply the settled state, once per object. Returns how many were touched.

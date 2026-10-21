@@ -335,10 +335,7 @@ public static class Toasts
         }
     }
 
-    /// <summary>
-    /// Borrow a font from whatever the game already has on screen, the same
-    /// trick the connection pane uses. Loading our own would mean shipping one.
-    /// </summary>
+    /// <summary>The font FindFont borrowed, once found.</summary>
     private static TMP_FontAsset? _font;
 
     /// <summary>

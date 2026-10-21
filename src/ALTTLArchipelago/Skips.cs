@@ -149,7 +149,7 @@ internal static class Skips
     /// will not skip: release the slot, charge, and leave by the pause menu's
     /// route to the run's track. The mod forces no controllers.
     /// </summary>
-    internal static void Tick(float dt)
+    internal static void Tick()
     {
         if (_fallbackSlot < 0) return;
         var slot = _fallbackSlot;

@@ -16,7 +16,7 @@ public class CachedSessionTests
 
     private static CachedSession Sample(params string[] items)
         => CachedSession.Of("droha", "abc12345", Example(), items,
-                            new DateTime(2026, 9, 6, 1, 2, 3));
+                            new DateTime(2026, 9, 6, 1, 2, 3), Array.Empty<string>());
 
     [Fact]
     public void ARoundTripKeepsTheDrawAndTheItems()
@@ -100,7 +100,8 @@ public class CachedSessionTests
                                                    string expected)
     {
         var cache = CachedSession.Of(slot, seed, Example(),
-                                     Array.Empty<string>(), DateTime.UnixEpoch);
+                                     Array.Empty<string>(), DateTime.UnixEpoch,
+                                     Array.Empty<string>());
 
         Assert.Contains(expected, cache.Problems());
     }
@@ -113,7 +114,8 @@ public class CachedSessionTests
     public void ABrokenDrawIsAProblemWithTheCache()
     {
         var cache = CachedSession.Of("droha", "abc12345", new SlotData(),
-                                     Array.Empty<string>(), DateTime.UnixEpoch);
+                                     Array.Empty<string>(), DateTime.UnixEpoch,
+                                     Array.Empty<string>());
 
         Assert.NotEmpty(cache.Problems());
         Assert.Contains("no slots", cache.Problems());
@@ -230,7 +232,7 @@ public class CachedSessionTests
         var live = new List<string> { ItemNames.Pack };
 
         var cache = CachedSession.Of("droha", "abc12345", Example(), live,
-                                     DateTime.UnixEpoch);
+                                     DateTime.UnixEpoch, Array.Empty<string>());
         live.Add(ItemNames.Pack);
         live.Add(ItemNames.Skip);
 

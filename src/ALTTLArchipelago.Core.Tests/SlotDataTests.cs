@@ -14,6 +14,9 @@ namespace ALTTLArchipelago.Core.Tests;
 /// </summary>
 public class SlotDataTests
 {
+    private static LevelTable Levels() => LevelTable.FromJson(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "levels.json")));
+
     private static SlotData Example() => ExampleSeed.Load();
 
     [Fact]
@@ -41,7 +44,7 @@ public class SlotDataTests
         {
             Assert.False(string.IsNullOrWhiteSpace(slot.LevelId));
             Assert.True(slot.LevelIndex >= 0, $"{slot.LevelId} kept the -1 default");
-            Assert.Contains(slot.Source, new[] { "generator", "archive", "base" });
+            Assert.NotNull(Levels().ById(slot.LevelId));
             Assert.True(slot.Instance >= 1);
         });
 
@@ -49,12 +52,17 @@ public class SlotDataTests
             Assert.True(entry.Value.Packs >= 0, entry.Key));
     }
 
+    /// <summary>
+    /// Which levels are generators comes from the level data, not the
+    /// payload: slot_data no longer says, because the mod never asked.
+    /// </summary>
     [Fact]
     public void GeneratorSlotsCarryASeedAndFixedLevelsDoNot()
     {
+        var levels = Levels();
         foreach (var slot in Example().Slots)
         {
-            if (slot.IsGenerator)
+            if (levels.ById(slot.LevelId)!.Source == "generator")
             {
                 Assert.True(slot.Seed > 0, $"{slot.LevelId} is a generator with no seed");
             }

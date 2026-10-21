@@ -42,11 +42,9 @@ namespace ALTTLArchipelago;
 /// it cannot produce a state the level does not understand. Losing progress is
 /// the trap; making a puzzle unsolvable is a bug.
 ///
-/// What it deliberately does NOT touch:
-///
-/// - objects whose controller is ability-locked. They are dimmed and the player
-///   cannot put them back, so moving them would be permanent.
-/// - anything at all when no level is running.
+/// Ability-locked objects are reset with the rest: ResetLevel puts every object
+/// back in its opening state, and AbilityLocks.HoldDim re-dims the locked ones
+/// while the game repaints. Nothing at all is touched when no level is running.
 /// </summary>
 internal static class Traps
 {
@@ -385,9 +383,15 @@ internal static class Traps
 
     private static void CancelTweens(GameObject? go)
     {
-        var seen = new HashSet<int>();
-        var cancelled = 0;
-        Cancel(go, seen, ref cancelled);
+        if (go == null) return;
+        try
+        {
+            LeanTween.cancel(go);
+        }
+        catch
+        {
+            // A cat arm refusing is not a reason to skip the reset.
+        }
     }
 
     /// <summary>The reset itself, after whichever cat went through.</summary>
@@ -430,9 +434,9 @@ internal static class Traps
             manager.ResetLevel();
 
             // The reset puts every object back to its own colour, including
-            // the ones an ability lock had dimmed. Waiting for the once-a-
-            // second pass to re-dim them shows the player a puzzle they
-            // cannot actually touch, fully lit, for up to a second.
+            // the ones an ability lock had dimmed, and nothing else would
+            // re-dim them until the next game event. HoldDim does it at once
+            // and keeps doing it while the reset settles.
             AbilityLocks.HoldDim();
 
             Plugin.Logger.LogInfo($"trap: {cats} cat(s) reset the puzzle{after}");
@@ -581,7 +585,6 @@ internal static class Traps
     }
 
     private static AudioClip? _catSound;
-    private static bool _catSoundSearched;
 
     /// <summary>
     /// The game's own cat noise, if this level happens to have one.
@@ -605,16 +608,12 @@ internal static class Traps
             // levels carrying a CatSwipe are campaign levels and campaign
             // levels almost never appeared in a run. With base_weight they do.
             //
-            // Still latched once found: the clip is shared, so a successful
-            // search never needs repeating.
-            if (!_catSoundSearched || _catSound == null)
+            // Kept once found: the clip is shared, so a successful search
+            // never needs repeating.
+            if (_catSound == null)
             {
                 var swipe = UnityEngine.Object.FindObjectOfType<CatSwipe>();
-                if (swipe != null)
-                {
-                    _catSound = swipe.catSound;
-                    _catSoundSearched = true;
-                }
+                if (swipe != null) _catSound = swipe.catSound;
             }
 
             if (_catSound == null) return;
@@ -651,7 +650,7 @@ internal static class Traps
     /// on it showed nothing at all on the level where it fired. The point is to
     /// SEE something go through, not to reproduce the original animation.
     /// </summary>
-    internal static void SweepPaw()
+    private static void SweepPaw()
     {
         try
         {

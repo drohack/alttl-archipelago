@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using ALTTLArchipelago.Core;
 using ALTTLModKit;
 using TMPro;
@@ -30,9 +29,10 @@ internal static partial class Badges
     /// quietly measuring the wrong thing on half the seeds -
     /// Checks.GoalProgress owns that choice so this does not have to.
     ///
-    /// Everything structural here is copied from TickConnectedTag above and
-    /// for the same reasons: the toast overlay as parent because the track
-    /// scrolls and is rebuilt, the same visibility gate so it cannot float
+    /// Everything structural here is copied from TickConnectedTag
+    /// (Badges.ConnectedTag.cs) and for the same reasons: the toast overlay as
+    /// parent because the track scrolls and is rebuilt, the same visibility
+    /// gate so it cannot float
     /// over a puzzle, and a place in RepaintSoon so it does not pop in a
     /// second after the screen has settled.
     /// </summary>

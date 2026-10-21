@@ -17,7 +17,6 @@ ladder in the repo's `CLAUDE.md`.
 | `check-patches.py` | Every Harmony class is patched and every tick is called by the plugin |
 | `check-slot-defaults.py` | SlotData's defaults match the yaml option defaults |
 | `check-version.py` | The version agrees in its three files; `--set X.Y.Z` writes all three |
-| `check-release-assets.py` | The three shipped files, not their sources |
 
 ## Build and release
 
@@ -27,6 +26,7 @@ ladder in the repo's `CLAUDE.md`.
 | `ap-sync.ps1` | no | Copy `apworld/alttl` into the local `Archipelago/` clone for tests |
 | `build_apworld.py` | no | Package the world as `alttl.apworld` |
 | `package-release.py` | no | Build all three release assets and refuse if their versions disagree; also the Thunderstore zip (`<out>/thunderstore/`, from `thunderstore/`, with only this version's CHANGELOG section: Thunderstore takes at most 100000 characters), refused if Thunderstore would refuse it |
+| `check-release-assets.py` | no | The three shipped files, not their sources. Run by `package-release.py` after its build and by `release_e2e.py`; CI does not run it |
 | `test_package_release.py` | no | The Thunderstore package's rules (name, description, version, 256x256 icon, root files, text length, the changelog section) |
 
 ## The release gate and its paper tests

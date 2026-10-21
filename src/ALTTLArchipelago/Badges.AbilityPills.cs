@@ -9,8 +9,9 @@ using UnityEngine.UI;
 namespace ALTTLArchipelago;
 
 /// <summary>
-/// The ability strip above the track: twelve pills, each an icon the mod
-/// ships plus a three-letter caption, dimmed until the mechanic is held.
+/// The ability strip above the track: a pill for each of the seed's mechanics
+/// (up to thirteen with the DLC's Distributing), each an icon the mod ships
+/// plus a three-letter caption, dimmed until the mechanic is held.
 /// </summary>
 internal static partial class Badges
 {

@@ -1,15 +1,11 @@
-using System;
-using System.Collections.Generic;
-using ALTTLArchipelago.Core;
 using ALTTLModKit;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace ALTTLArchipelago;
 
 /// <summary>
-/// The connection state, written into the main menu's own Archipelago label.
+/// The connection state as a tag in the level select's top-right corner.
 /// </summary>
 internal static partial class Badges
 {

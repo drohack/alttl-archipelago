@@ -25,13 +25,13 @@ namespace ALTTLArchipelago;
 ///     still entered seven times in a full run afterwards. Whatever
 ///     GoToLevelSelectForLevel asks, it is not that.
 ///
-/// WHAT WORKS IS REFUSING THE STATE, which is what DailyGuard does for the
-/// Daily Tidy page - the same shape of problem, solved the same way. The
-/// transition is declined and the campaign level select is opened instead,
-/// via the generic SetGameState rather than GoToLevelSelectForLevel, so the
-/// half-built menu never exists.
+/// WHAT WORKS IS WATCHING THE STATE, as DailyGuard's TickRescue does for the
+/// Daily Tidy page. Tick sees the game arrive in the DLC's level select and
+/// then opens the run's track through the game's own navigation, handing
+/// GoToLevelSelectForLevel a campaign level (see Open). Nothing refuses the
+/// transition: there is no SetGameState patch here (see the note on Tick).
 ///
-/// DEFERRED, NOT IMMEDIATE. Switching state from inside a SetGameState prefix
+/// DEFERRED, NOT IMMEDIATE. Switching state while the game is still switching
 /// is re-entrancy, and DailyGuard's comment is blunt about what that has cost
 /// this project before. The switch is armed and happens on a later frame.
 ///
@@ -77,16 +77,13 @@ internal static class DlcGuard
     // directly, ever ran. Measured 2026-09-18 by adding it to that list.
     //
     // Adding it there then produced "PATCH FAILED, dlc guard IS DISABLED: IL
-    // Compile Error" and took the whole class down with it - which is exactly
-    // why DailyGuard installs its own SetGameState patch by NAME through
-    // InstallOptional rather than by attribute. Since this prefix has never
-    // once run, and the routing redirect above stops the DLC level select
-    // being built at all, it is deleted rather than reinstated. Tick remains
-    // as the backstop for anything that still reaches the state.
+    // Compile Error" and took the whole class down with it. Since this prefix
+    // had never once run, it was deleted rather than reinstated, and Tick is
+    // the whole guard: it watches for the state and leaves it.
 
     /// <summary>
-    /// Open the run's track a moment after a refusal, and catch the generic
-    /// route that no prefix can see.
+    /// Notice the game in the DLC's level select, and open the run's track a
+    /// moment later.
     /// </summary>
     internal static void Tick(float dt)
     {
@@ -107,8 +104,8 @@ internal static class DlcGuard
             _lastState = state;
         }
 
-        // The backstop: SetGameState<T> bypasses the prefix entirely, so the
-        // only way to know is to look at where the game ended up.
+        // Every route there, generic SetGameState<T> included, ends in this
+        // state, so looking at where the game ended up covers all of them.
         if (_openIn < 0f && state == DlcState) Arm();
 
         if (_openIn < 0f) return;

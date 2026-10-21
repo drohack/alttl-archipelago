@@ -80,7 +80,7 @@ namespace ALTTLArchipelago;
 /// entry points was tried and does not generalise: GameManager.SetGameState
 /// has a non-generic overload this class does prefix, but SetGameState&lt;T&gt;
 /// is a separate native function that the prefix never sees, and it cannot be
-/// patched - see the note above InstallOptional for how trying deadlocked the
+/// patched - see the DO NOT PATCH note above InstallDailyGuards for how trying deadlocked the
 /// game. Watching where the game ENDED UP needs no list of routes and cannot
 /// be defeated by a new one. The run then starts its own next puzzle, which is
 /// what the player was asking for when they pressed the arrow.
@@ -215,8 +215,8 @@ internal static class DailyGuard
     /// This catches the non-generic entry ONLY. SetGameState&lt;T&gt; is a
     /// separate native function and this prefix never sees it - proved by
     /// driving the generic and watching this stay silent while the state
-    /// changed anyway. It cannot be patched; see the note above
-    /// InstallOptional. TickRescue is what covers that route.
+    /// changed anyway. It cannot be patched; see the DO NOT PATCH note above
+    /// InstallDailyGuards. TickRescue is what covers that route.
     /// </summary>
     [HarmonyPatch(typeof(GameManager), nameof(GameManager.SetGameState),
                   new[] { typeof(Il2CppSystem.Type), typeof(GameStateData), typeof(bool) })]
@@ -227,7 +227,8 @@ internal static class DailyGuard
         {
             if (!Track.Active) return true;                   // vanilla behaviour
             if (t == null || t.Name != DailyState) return true;
-            return RefuseDailyState();
+            RefuseDailyState();
+            return false;
         }
         catch (Exception e)
         {
@@ -238,18 +239,15 @@ internal static class DailyGuard
     }
 
     /// <summary>
-    /// Refuse, and arrange for the run to go somewhere useful instead.
-    /// Shared by both SetGameState entry points.
+    /// Refuse, and arrange for the run to go somewhere useful instead. The
+    /// caller has already checked that a run owns the game.
     /// </summary>
-    private static bool RefuseDailyState()
+    private static void RefuseDailyState()
     {
-        if (!Track.Active) return true;
-
         Plugin.Logger.LogInfo(
             "daily guard: refused a transition to the Daily Tidy page; "
             + "the run will open its own next puzzle");
         ArmRescue();
-        return false;
     }
 
     private static void ArmRescue()
@@ -387,48 +385,37 @@ internal static class DailyGuard
         }
     }
 
+    // DO NOT PATCH SetGameState<T>. It cannot be made to discriminate, and
+    // trying deadlocks the game.
+    //
+    // The reasoning that led here was sound and the conclusion was still
+    // wrong, so the whole chain is written down.
+    //
+    // IL2CPP compiles a generic method once per type argument, so
+    // SetGameState<DailyTidy_GameState> looked like a different native
+    // function from SetGameState(Type, ...) - and it measurably is: with only
+    // the non-generic patched, driving the generic put the game on the Daily
+    // page while the prefix never logged a thing. The obvious next step was to
+    // patch the closed generic through MakeGenericMethod.
+    //
+    // That step is the trap. IL2CPP shares ONE native implementation between
+    // every reference-type instantiation of a generic method, so patching
+    // SetGameState<DailyTidy_GameState> patches SetGameState<T> for
+    // every T. The prefix cannot recover T from shared code, so it refuses
+    // every state transition in the game - including the rescue's own
+    // SetGameState<Gameplay_GameState>. The result was a game frozen on
+    // the Daily page refusing its way out, with the log alternating "opening
+    // slot 2 instead" and "refused a transition" as the guard fought itself.
+    //
+    // So the generic route is covered by TickRescue instead. A watchdog on the
+    // STATE needs no list of routes and cannot be defeated by a new one, which
+    // is what "never go to this page" actually requires.
+
     /// <summary>
     /// Patch the daily bookkeeping by name, reporting what was and was not
     /// found. Called after PatchAll so a miss costs only these guards.
     /// </summary>
-    internal static void InstallOptional(Harmony harmony)
-    {
-        InstallDailyGuards(harmony);
-    }
-
-    /// <summary>
-    /// DO NOT PATCH SetGameState&lt;T&gt;. It cannot be made to discriminate, and
-    /// trying deadlocks the game.
-    ///
-    /// The reasoning that led here was sound and the conclusion was still
-    /// wrong, so the whole chain is written down.
-    ///
-    /// IL2CPP compiles a generic method once per type argument, so
-    /// SetGameState&lt;DailyTidy_GameState&gt; looked like a different native
-    /// function from SetGameState(Type, ...) - and it measurably is: with only
-    /// the non-generic patched, driving the generic put the game on the Daily
-    /// page while the prefix never logged a thing. The obvious next step was to
-    /// patch the closed generic through MakeGenericMethod.
-    ///
-    /// That step is the trap. IL2CPP shares ONE native implementation between
-    /// every reference-type instantiation of a generic method, so patching
-    /// SetGameState&lt;DailyTidy_GameState&gt; patches SetGameState&lt;T&gt; for
-    /// every T. The prefix cannot recover T from shared code, so it refuses
-    /// every state transition in the game - including the rescue's own
-    /// SetGameState&lt;Gameplay_GameState&gt;. The result was a game frozen on
-    /// the Daily page refusing its way out, with the log alternating "opening
-    /// slot 2 instead" and "refused a transition" as the guard fought itself.
-    ///
-    /// So the generic route is covered by TickRescue instead. A watchdog on the
-    /// STATE needs no list of routes and cannot be defeated by a new one, which
-    /// is what "never go to this page" actually requires.
-    /// </summary>
-
-    /// <summary>
-    /// Patch the daily bookkeeping by name, reporting what was and was not
-    /// found. A miss here costs only these guards.
-    /// </summary>
-    private static void InstallDailyGuards(Harmony harmony)
+    internal static void InstallDailyGuards(Harmony harmony)
     {
         var skip = new HarmonyMethod(
             typeof(DailyGuard).GetMethod(nameof(SkipWhileRunning),

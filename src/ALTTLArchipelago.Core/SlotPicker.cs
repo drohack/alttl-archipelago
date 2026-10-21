@@ -39,7 +39,7 @@ public sealed class SlotPicker
     /// not. The same predicate the card badge colours by: true exactly when
     /// the card is green or green over red.
     /// </summary>
-    public bool HasPlayableWork(int slot)
+    private bool HasPlayableWork(int slot)
     {
         if (_progress == null || _abilities == null) return true;
         foreach (var name in _router.ForSlot(slot))
@@ -51,7 +51,7 @@ public sealed class SlotPicker
     }
 
     /// <summary>Open, and holding work the run can do now.</summary>
-    public bool IsPlayable(int slot) => _track.IsOpen(slot) && HasPlayableWork(slot);
+    private bool IsPlayable(int slot) => _track.IsOpen(slot) && HasPlayableWork(slot);
 
     /// <summary>
     /// The next playable slot after <paramref name="current"/>, in track

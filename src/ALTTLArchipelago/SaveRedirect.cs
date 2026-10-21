@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using ALTTLArchipelago.Core;
+using ALTTLModKit;
 using HarmonyLib;
 
 namespace ALTTLArchipelago;
@@ -387,7 +388,7 @@ internal static class SaveRedirect
     /// treating it as one produced ".../save1.json/save1.json" and a backup
     /// that silently wrote nothing.
     /// </summary>
-    internal static string? GameDirectory()
+    private static string? GameDirectory()
     {
         try
         {
@@ -518,12 +519,19 @@ internal static class SaveRedirect
         }
         catch (Exception e)
         {
-            // Leaving __result alone means writing to the campaign save, which
-            // is the one outcome this class exists to prevent - so it is loud.
+            // Leaving __result alone means THIS save goes to the campaign save,
+            // the one outcome this class exists to prevent - so it is loud, and
+            // the run ends so no later save can follow it there.
+            //
+            // Queued, not called: DisconnectNow ends the redirect, which
+            // reloads the save, and this is running inside the game's own
+            // GetSavePath. _active is cleared now so the frames before the
+            // disconnect lands do not redirect half the save calls.
             Plugin.Logger.LogError(
-                $"COULD NOT REDIRECT THE SAVE PATH, disconnecting to protect "
+                $"COULD NOT REDIRECT THE SAVE PATH, ending the run to protect "
                 + $"the campaign save: {e.Message}");
             _active = null;
+            Hub.OnMainThread(() => Plugin.DisconnectNow("save redirect failed"));
         }
     }
 
@@ -538,6 +546,27 @@ internal static class SaveRedirect
         if (_active != null) __result = _active;
     }
 
+    /// <summary>The one object MirrorSettingsToCampaign copies across.</summary>
+    private const string PrefsKey = "playerPrefs";
+
+    /// <summary>
+    /// A solution reached the run's save: Checks reads it on the next frame
+    /// (Checks.NoteSaveWritten). Both the record and the write, as the Seeing
+    /// Stars Boss's phases are recorded during play with no completion.
+    /// </summary>
+    [HarmonyPatch(typeof(SaveData), nameof(SaveData.SaveLevelData))]
+    [HarmonyPostfix]
+    private static void AfterSaveLevelData()
+    {
+        if (_active != null) Checks.NoteSaveWritten();
+    }
+
+    [HarmonyPatch(typeof(SaveSystem), nameof(SaveSystem.SaveGame))]
+    [HarmonyPostfix]
+    private static void AfterSaveGame()
+    {
+        if (_active != null) Checks.NoteSaveWritten();
+    }
 
     /// <summary>
     /// Copy the player's SETTINGS back to the campaign save after every save.
@@ -560,27 +589,6 @@ internal static class SaveRedirect
     /// single named object: playerPrefs in, nothing else touched, progress
     /// read straight back out of the file and written again unchanged.
     /// </summary>
-    private const string PrefsKey = "playerPrefs";
-
-    /// <summary>
-    /// A solution reached the run's save: Checks reads it on the next frame
-    /// (Checks.NoteSaveWritten). Both the record and the write, as the Seeing
-    /// Stars Boss's phases are recorded during play with no completion.
-    /// </summary>
-    [HarmonyPatch(typeof(SaveData), nameof(SaveData.SaveLevelData))]
-    [HarmonyPostfix]
-    private static void AfterSaveLevelData()
-    {
-        if (_active != null) Checks.NoteSaveWritten();
-    }
-
-    [HarmonyPatch(typeof(SaveSystem), nameof(SaveSystem.SaveGame))]
-    [HarmonyPostfix]
-    private static void AfterSaveGame()
-    {
-        if (_active != null) Checks.NoteSaveWritten();
-    }
-
     [HarmonyPatch(typeof(SaveSystem), nameof(SaveSystem.SaveGame))]
     [HarmonyPostfix]
     private static void MirrorSettingsToCampaign()

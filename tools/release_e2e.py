@@ -224,7 +224,7 @@ MAX_ROUNDS = 60
 
 QUICK = False
 
-#: --steady: cat traps off, so a run is repeatable. See the flag's help.
+#: --steady: cat traps off, the run without trap resets. See the flag's help.
 STEADY = False
 
 #: --dlc plays the same run out of DLC content instead of the base game.
@@ -1574,9 +1574,9 @@ def yaml_text(quick, steady, dlc_on):
     without wiping a directory or spending a minute inside Generate.py.
     --steady was dead code for exactly as long as nothing could read
     this string: STEADY was set by the flag and consulted nowhere, so
-    every run described in a comparison as "repeatable" still had cat
-    traps firing at 25% and every conclusion drawn from two such runs
-    was noise. tools/test_scheduler.py now reads what this returns.
+    every run described in a comparison as "traps off" still had cat
+    traps firing at 25%. tools/test_scheduler.py now reads what this
+    returns.
 
     Positional parameters only. self_test's undefined-name walk binds
     fn.args.args and nothing else, so a keyword-only parameter here is
@@ -1650,16 +1650,23 @@ def yaml_text(quick, steady, dlc_on):
             # correct behaviour and useless feedback when the question is "did
             # my edit break check routing".
             #
-            # cat traps off - a trap resets a puzzle mid-solve, so the same
-            # change can pass one run and fail the next. Deliberately ON in the
-            # full run, because a run where the cat never interferes is not the
+            # cat traps off - a reset puzzle is solved twice, which only
+            # makes the run longer. NOT because traps vary: each one is an
+            # item at a fixed location, paper_run reads from the spoiler
+            # which visit it resets, and four traps-on gates on one seed
+            # (2026-10-20 and 21) logged the same 13 trap outcomes and the
+            # same 43 checks in the same order. They once made the gate a
+            # coin flip only because a reset spent one of a level's five
+            # passes; the pass is refunded now. Deliberately ON in the full
+            # run, because a run where the cat never interferes is not the
             # run players get.
             #
             # STEADY turns the traps off WITHOUT touching ability locks,
             # which is the whole difference between it and --quick: a
-            # steady run still faces every gate, it just faces them the
-            # same way twice. This line read `0 if QUICK else 25` while
-            # --steady printed "cat traps off" and changed nothing.
+            # steady run still faces every gate, just without the cat.
+            # Both a steady run and a full run repeat on their fixed seed.
+            # This line read `0 if QUICK else 25` while --steady printed
+            # "cat traps off" and changed nothing.
             f"  ability_locks: {'false' if quick else 'true'}\n"
             f"  starting_abilities: {6 if quick else 1}\n"
             f"  cat_trap_chance: {0 if quick or steady else 25}\n"
@@ -3421,7 +3428,7 @@ def solve_level(log, refuse=frozenset(), wait=None):
     #
     # The trap is an item at a FIXED location in the seed, so the spoiler
     # says exactly which check sends it and which level it knocks over (see
-    # planned_passes). This comment used to call it unpredictable, which it
+    # paper_run). This comment used to call it unpredictable, which it
     # never was. What it does is knock the puzzle over mid-solve,
     # and a fixed budget of five passes then runs out on exactly the levels
     # that were unluckiest rather than the ones that are actually stuck.
@@ -3901,7 +3908,7 @@ def boot_level(log, index):
                 continue
             if any(level_is_up(line, index) for line in out.splitlines()
                    if "state: gameState" in line):
-                return True, text + settle_level(log, sent)
+                return True, text + settle_and_answer(log, sent, out)
             time.sleep(0.5)
     return False, text
 
@@ -3941,6 +3948,29 @@ def settle_level(log, since, least=2.5, quiet=1.2, most=8.0):
             break
         time.sleep(0.1)
     return text
+
+
+def prompt_raised(text):
+    """Whether the game raised a modal prompt in this stretch of log. Pure.
+
+    The load loops look for a prompt with one `state` and move on once the
+    level is up, and Colour Assist on Spice Jars can go up a frame after that
+    look: in the 2026-10-21 full gate's arrow session `state` read Gameplay,
+    then the game logged SetGameState: GameplayModal_GameState, the puzzle was
+    solved under the prompt, and declining it after the completion put the
+    game back in Gameplay instead of on the retry panel the arrow check needs.
+    """
+    return "SetGameState: GameplayModal_GameState" in text
+
+
+def settle_and_answer(log, since, last):
+    """settle_level, then answer a prompt that went up after the last `state`
+    look (`last`, that look's output) or during the settle. Costs nothing on
+    a load with no prompt: it only reads log text already collected."""
+    settled = settle_level(log, since)
+    if prompt_raised(last + settled):
+        settled += answer_prompts(log)[1]
+    return settled
 
 
 def post_level_phase(state_line, menus_text):
@@ -4269,7 +4299,7 @@ def open_slot(log, slots, slot, index, most=45.0):
                 continue
             if any(level_is_up(line, index) for line in out.splitlines()
                    if "state: gameState" in line):
-                return True, text + settle_level(log, sent)
+                return True, text + settle_and_answer(log, sent, out)
             time.sleep(0.5)
     return False, text
 
@@ -5179,9 +5209,11 @@ def main():
     parser.add_argument("--assets", default="release-test")
     parser.add_argument("--clean-only", action="store_true")
     parser.add_argument("--steady", action="store_true",
-                        help="Turn cat traps off. The seed is already fixed, "
-                             "so this makes a run fully repeatable - for "
-                             "comparing harness changes. NOT for a release: "
+                        help="Turn cat traps off: the same gate without "
+                             "trap resets, shorter and with nothing in the log "
+                             "that is the cat's doing. Not needed to repeat a "
+                             "run - traps sit at fixed locations, so a full run "
+                             "on the fixed seed repeats too. NOT for a release: "
                              "cat traps are real and the gate must face them.")
     parser.add_argument("--only-arrow", action="store_true",
                         help="steps 1-5 only: install, pick the seed, run the "
@@ -5231,9 +5263,9 @@ def main():
     if args.steady:
         STEADY = True
         print("STEADY MODE: cat traps off. The seed walk is deterministic "
-              f"(from {GATE_SEED}), so this run is repeatable and two runs can "
-              "be compared. Use it to test a harness change; run WITHOUT it "
-              "before a release, because cat traps are real.", flush=True)
+              f"(from {GATE_SEED}), with or without traps, so two runs can be "
+              "compared; this one just has no trap resets in it. Run WITHOUT "
+              "it before a release, because cat traps are real.", flush=True)
     if args.quick:
         QUICK = True
         print("QUICK MODE: no arrow session, ability locks off, no cat traps. "

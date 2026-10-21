@@ -108,18 +108,20 @@ public static class TypingGuard
     private static Rewired.Integration.UnityUI.RewiredStandaloneInputModule? _module;
 
     /// <summary>
-    /// Look Rewired up at startup rather than on the first keystroke.
+    /// Look Rewired up when the caller's text entry opens rather than on the
+    /// first keystroke (the mod's connection pane calls this as it opens).
     ///
-    /// Resolving lazily meant a failure only showed after someone had already
-    /// hit the bug, and the absence of the log line was the only clue. Now the
-    /// log says on every launch whether the mouse-drift fix can work at all.
+    /// Resolving on the first keystroke meant a failure only showed after
+    /// someone had already hit the bug, and the absence of the log line was
+    /// the only clue. Now the log says, each time the pane opens and before
+    /// anyone types, whether the mouse-drift fix can work at all.
     /// </summary>
     public static void Probe()
     {
         if (!_mapsLookedUp) ResolveMapHelper();
     }
 
-    public static void Suppress()
+    private static void Suppress()
     {
         if (_suppressed) return;
         _suppressed = true;
@@ -177,14 +179,15 @@ public static class TypingGuard
 
     /// <summary>
     /// Every player's map helper, with its SetAllMapsEnabled - that is,
-    /// ReInput.controllers.maps.SetAllMapsEnabled, reached by reflection.
+    /// ReInput.players.GetPlayer(n).controllers.maps.SetAllMapsEnabled, per
+    /// player (see ResolveMapHelper), reached by reflection.
     ///
     /// Il2CppInterop renames members unpredictably - the assembly exports
     /// get_controllers, get_Controllers and get_maps, so the generated
     /// property names cannot be relied on at compile time and binding to the
     /// wrong one is a build error rather than something that degrades.
     ///
-    /// Resolved lazily and retried until it works - see SetRewiredMapsEnabled.
+    /// Resolved lazily and retried until it works - see SuppressMaps.
     /// Rewired is not initialised at plugin load, so an eager probe that cached
     /// the miss disabled the fix for the whole session. If it can never be
     /// found the pane still works and the mouse just drifts while typing, which
@@ -295,7 +298,7 @@ public static class TypingGuard
         {
             if (!_heldPrecisely)
             {
-                Blanket(true);
+                Blanket();
                 return;
             }
 
@@ -318,7 +321,7 @@ public static class TypingGuard
 
             _held.Clear();
             _heldPrecisely = false;
-            if (restored == 0) Blanket(true);
+            if (restored == 0) Blanket();
         }
         catch (Exception e)
         {
@@ -326,19 +329,20 @@ public static class TypingGuard
             // game would be left unable to take input. So this falls back to
             // the blunt version rather than leaving the keyboard dead.
             Warn($"COULD NOT RE-ENABLE Rewired maps: {e.Message}");
-            try { Blanket(true); } catch { }
+            try { Blanket(); } catch { }
         }
     }
 
     /// <summary>
-    /// SetAllMapsEnabled across every helper. The old behaviour, kept as the
-    /// fallback when there is no typed handle.
+    /// Switch every map back on through SetAllMapsEnabled on every helper: the
+    /// fallback for putting input back when there is no record of each map's
+    /// own state to restore.
     /// </summary>
-    private static void Blanket(bool enabled)
+    private static void Blanket()
     {
         foreach (var (helper, method, keyboardOnly) in _mapHelpers)
         {
-            Invoke(method, helper, keyboardOnly, enabled);
+            Invoke(method, helper, keyboardOnly, true);
         }
     }
 
@@ -467,11 +471,11 @@ public static class TypingGuard
     /// <summary>
     /// Bind the narrowest map switch this build of Rewired offers.
     ///
-    /// SetMapsEnabled(bool, ControllerType) is preferred because switching off
-    /// only the keyboard leaves the mouse source alive for the UI module - see
-    /// the note at the top of this file for what happens when it does not.
-    /// SetAllMapsEnabled is the fallback, and it is worth a warning: it fixes
-    /// the cursor drift and reintroduces the stuck-pointer bug.
+    /// SetAllMapsEnabled(bool, ControllerType) is preferred because switching
+    /// off only the keyboard leaves the mouse source alive for the UI module -
+    /// see the note at the top of this file for what happens when it does not.
+    /// SetAllMapsEnabled(bool) is the fallback, and it is worth a warning: it
+    /// fixes the cursor drift and reintroduces the stuck-pointer bug.
     /// </summary>
     private static bool TryBind(object? candidate)
     {

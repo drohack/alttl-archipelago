@@ -169,9 +169,10 @@ class Level:
         names = _NAMES_RAW["levels"][self.level_id]
         self.display: str = names["display"]
 
-        # Controller groups, in the same order Core produces them, so "the Nth
-        # group" means the same thing on both sides. dict preserves insertion
-        # order, and Core emits them sorted.
+        # Controller groups, in the order names.json lists them (written by
+        # src/ALTTLArchipelago.DataTools), so "the Nth group" means the same
+        # thing on both sides. dict preserves insertion order, and DataTools
+        # emits them sorted.
         parts_raw = names["parts"]
 
         # The groups that are checks of their own: on a level with more than
@@ -185,8 +186,9 @@ class Level:
         ] if len(parts_raw) > 1 else []
 
         # (solution id or None, location suffix, group display or None), one
-        # per ending, from Core's Endings. A generated puzzle has none in the
-        # export and keeps numbered solutions.
+        # per ending, from the ending table DataTools exports into names.json.
+        # A generated puzzle has none in the export and keeps numbered
+        # solutions.
         endings_raw = names.get("endings")
         if endings_raw:
             self.endings: List[Tuple[Optional[str], str, Optional[str]]] = [
@@ -219,8 +221,8 @@ class Level:
         # through the transitive closure, and the phase audit restored eleven
         # groups the sweep had never seen.
         #
-        # Core computes these, including the closure over one-way dependencies,
-        # so the requirement is not re-derived here. Keyed by display name
+        # DataTools computes these, including the closure over one-way
+        # dependencies, so the requirement is not re-derived here. Keyed by display name
         # because that is what the location name is built from; verified unique
         # within a level.
         self.part_abilities: Dict[str, FrozenSet[str]] = {
@@ -231,7 +233,8 @@ class Level:
         # GameObject name. This is what the mod resolves a solved-controller
         # event with: the event carries a GameObject, not a group, and a
         # mutually-dependent pair is two controllers wearing one group.
-        # Exported by Core alongside the names so the two cannot disagree.
+        # Exported by DataTools alongside the names so the two cannot
+        # disagree.
         self.controller_group: Dict[str, str] = {
             member: p["display"]
             for p in parts_raw.values()
@@ -321,8 +324,8 @@ class Level:
         # later phases need. rules.py makes a solution location require this
         # set, so a short union tells the generator a level is finishable
         # without an ability it actually needs. See LevelInfo.ExtraAbilities
-        # in Core for why this is recorded as abilities rather than as extra
-        # controllers.
+        # in src/ALTTLArchipelago.DataTools for why this is recorded as
+        # abilities rather than as extra controllers.
         # BYPASSED ABILITIES ARE SUBTRACTED LAST, after extras are added.
         #
         # extraAbilities exists because the sweep sees too LITTLE - a phased

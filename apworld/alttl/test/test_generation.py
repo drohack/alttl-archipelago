@@ -483,7 +483,7 @@ class TestTheFillerSplit(bases.ALTTLTestBase):
     def test_no_other_filler_is_minted(self):
         from .. import pool
         world = self.multiworld.worlds[self.player]
-        self.assertEqual([items.BACKGROUND_RESET] * 3, pool.filler_sequence(world, 3))
+        self.assertEqual([items.BACKGROUND_RESET] * 3, pool.filler_sequence(3))
 
     def test_pool_is_zero_sum(self):
         self.assertEqual(len(_addressed(self)), len(self.multiworld.itempool))

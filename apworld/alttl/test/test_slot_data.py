@@ -109,7 +109,7 @@ class TestSlotDataShape(unittest.TestCase):
              "slots", "pack_size", "pack_total", "pack_boundaries",
              "goal", "levels_to_beat", "stars_to_collect", "ability_locks",
              "abilities", "starting_abilities", "requirements",
-             "cat_trap_chance", "controller_groups", "endings", "not_locations",
+             "controller_groups", "endings", "not_locations",
              "cupboards_and_drawers", "seeing_stars", "credits"},
             set(self.payload))
 
@@ -118,37 +118,41 @@ class TestSlotDataShape(unittest.TestCase):
         self.assertEqual("Credits", self.payload["credits"])
 
     def test_every_slot_carries_what_the_mod_needs_to_launch_it(self):
+        from .. import data
         for slot in self.payload["slots"]:
-            self.assertEqual({"levelId", "levelIndex", "instance", "source",
-                              "dlc", "seed"}, set(slot))
+            self.assertEqual({"levelId", "levelIndex", "instance", "seed"},
+                             set(slot))
             self.assertIsInstance(slot["levelIndex"], int)
-            self.assertIn(slot["source"],
-                          ("generator", "archive", "base", "dlc1", "dlc2"))
-            self.assertIn(slot["dlc"], ("", "DLC1", "DLC2"))
+            self.assertIn(slot["levelId"], data.BY_ID)
             # -1 means "not a generator, do not force a seed".
             self.assertTrue(slot["seed"] == -1 or slot["seed"] > 0)
 
     def test_no_slot_needs_a_dlc_the_seed_did_not_ask_for(self):
-        """A slot's `dlc` must be one the payload's own flags turned on.
+        """Every slot's level needs only a DLC the payload's own flags turned on.
 
         The check that matters, because source cannot do it: four DLC levels
         are sourced "generator", so a payload could carry DLC2 Bread Crusts
         while dlc2 is false and nothing in the shape would object. The mod
-        would then launch a level the player cannot load.
+        would then launch a level the player cannot load. Which DLC a level
+        needs is read from the level data: slot_data does not carry it,
+        because the mod never read it.
         """
+        from .. import data
         allowed = {""}
         if self.payload["cupboards_and_drawers"]:
             allowed.add("DLC1")
         if self.payload["seeing_stars"]:
             allowed.add("DLC2")
         for slot in self.payload["slots"]:
-            self.assertIn(slot["dlc"], allowed,
-                          f"{slot['levelId']} needs {slot['dlc']}, which this "
+            needs = data.BY_ID[slot["levelId"]].dlc
+            self.assertIn(needs, allowed,
+                          f"{slot['levelId']} needs {needs}, which this "
                           "seed did not enable")
 
     def test_generator_slots_have_a_seed_and_fixed_levels_do_not(self):
+        from .. import data
         for slot in self.payload["slots"]:
-            if slot["source"] == "generator":
+            if data.BY_ID[slot["levelId"]].source == "generator":
                 self.assertGreater(slot["seed"], 0, slot["levelId"])
             else:
                 self.assertEqual(-1, slot["seed"], slot["levelId"])

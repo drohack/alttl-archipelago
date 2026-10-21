@@ -63,9 +63,6 @@ internal sealed class Connection
         }
     }
 
-    /// <summary>Why the last attempt failed, for the connection pane.</summary>
-    internal string LastError { get; private set; } = "";
-
     /// <summary>Raised on the MAIN thread when the socket drops unexpectedly.</summary>
     internal event Action<string>? Dropped;
 
@@ -171,7 +168,6 @@ internal sealed class Connection
         var unreachable = Unreachable(host, port);
         if (unreachable != null)
         {
-            LastError = unreachable;
             return unreachable;
         }
 
@@ -197,7 +193,6 @@ internal sealed class Connection
                 // anything - and the thing it was retrying could never succeed.
                 Terminal = Refusals.IsTerminal(failure.ErrorCodes);
 
-                LastError = why;
                 Plugin.Logger.LogWarning(
                     $"login refused{(Terminal ? " (will not retry)" : "")}: {why}");
 
@@ -228,7 +223,6 @@ internal sealed class Connection
             if (!verdict.Accepted)
             {
                 Plugin.Logger.LogError($"refusing the seed: {verdict.Refusal}");
-                LastError = verdict.Refusal!;
                 Abandon();
                 return verdict.Refusal!;
             }
@@ -238,7 +232,6 @@ internal sealed class Connection
             }
 
             Connected = true;
-            LastError = "";
 
             _gate.Open(item => ItemReceived?.Invoke(item),
                        () => Ready?.Invoke(slot),
@@ -248,7 +241,6 @@ internal sealed class Connection
         }
         catch (Exception e)
         {
-            LastError = e.Message;
             Plugin.Logger.LogError($"connect failed: {e}");
             Abandon();
             return e.Message;
@@ -417,14 +409,13 @@ internal sealed class Connection
         if (!Connected) return;                  // already handled, or never up
 
         Connected = false;
-        LastError = string.IsNullOrEmpty(reason) ? "connection closed" : reason!;
-        Plugin.Logger.LogWarning($"disconnected: {LastError}");
+        var why = string.IsNullOrEmpty(reason) ? "connection closed" : reason!;
+        Plugin.Logger.LogWarning($"disconnected: {why}");
 
         // Only an UNEXPECTED drop should trigger a reconnect. A deliberate
         // Disconnect() clears Connected first, so this stays quiet for it.
         if (_closingDeliberately) return;
 
-        var why = LastError;
         _dispatch(() => Dropped?.Invoke(why));
     }
 

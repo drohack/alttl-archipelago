@@ -3,12 +3,12 @@ using System.Collections.Generic;
 namespace ALTTLArchipelago.Core;
 
 /// <summary>
-/// Which solution number a completion is, per slot.
+/// The distinct solution ids found on each slot, in the order found.
 ///
-/// The game reports a completion with an internal SolutionId - a string the
-/// generator has never seen and cannot be asked about. So solutions are counted
-/// ORDINALLY: the Nth DISTINCT id found on a slot is that slot's Nth solution
-/// location. That mapping is the whole of this class.
+/// This class only keeps that list. Which location an id files is decided by
+/// CheckRouter.ForEnding: a level with a measured ending table files the ending
+/// the id names, and only a generated puzzle, whose endings change with its
+/// layout, falls back to "the Nth distinct id files Solution N".
 ///
 /// Distinct matters. A player can complete the same arrangement repeatedly -
 /// leave the level, come back, solve it the same way - and that is not a new
@@ -61,8 +61,9 @@ public sealed class SolutionOrdinals
     ///
     /// WITHOUT THIS THE ORDINALS RESTART AT 1 EVERY LAUNCH, AND CHECKS ARE LOST.
     ///
-    /// The ordinal is what picks the location: the first new arrangement of a
-    /// slot files "Solution 1", the second "Solution 2". That counter lived
+    /// The order found is what CheckRouter.ForEnding picks the location from
+    /// (on a generated puzzle the first new arrangement files "Solution 1",
+    /// the second "Solution 2"). That list lived
     /// only in memory, so closing the game reset it. droha found all three
     /// arrangements of Snow Globes, the game recorded 3 of 3 - and the server
     /// had exactly one check, because each session re-filed "Solution 1", a

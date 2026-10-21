@@ -38,7 +38,7 @@ public static class ControllerTypes
     /// <summary>
     /// Runtime type names, as GetIl2CppType().Name reports them.
     /// </summary>
-    public static readonly IReadOnlyCollection<string> NeverScored =
+    private static readonly IReadOnlyCollection<string> NeverScored =
         new HashSet<string>(StringComparer.Ordinal) { "Pannables" };
 
     /// <summary>

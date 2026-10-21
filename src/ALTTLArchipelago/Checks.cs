@@ -79,7 +79,7 @@ internal static class Checks
     /// location, so the server never delivers it and counting arrivals gave
     /// zero forever - the credits could never unlock.
     /// </summary>
-    internal static int LevelsBeaten
+    private static int LevelsBeaten
         => _router?.BeatenCount(_ledger.IsCollected) ?? 0;
 
     /// <summary>
@@ -88,7 +88,7 @@ internal static class Checks
     /// cards' hover stars summed (CheckRouter.RunStars), so the counter and
     /// the cards cannot disagree. From the ledger, like LevelsBeaten.
     /// </summary>
-    internal static int StarsCollected
+    private static int StarsCollected
         => _router?.RunStars(_ledger.IsCollected).Lit ?? 0;
 
     /// <summary>
@@ -163,7 +163,7 @@ internal static class Checks
 
         // Any skip in flight belongs to the level we just left. One that never
         // landed is dropped here, uncharged.
-        Skips.Flow.Entered(slotIndex);
+        Skips.Flow.Entered();
 
         // Same reasoning for the hint refusal toast: it is latched so that
         // dragging the eraser does not produce a wall of them, and the latch
@@ -1164,9 +1164,9 @@ internal static class Checks
     /// are exactly the ones that would otherwise be stranded. Not gated by
     /// Earned: a Skip grants the whole card by design.
     /// </summary>
-    internal static int ReleaseSlot(int slot)
+    internal static void ReleaseSlot(int slot)
     {
-        if (_router == null || slot < 0) return 0;
+        if (_router == null || slot < 0) return;
         var sent = 0;
         foreach (var name in _router.ForSlot(slot))
         {
@@ -1176,7 +1176,6 @@ internal static class Checks
         }
         Plugin.Logger.LogInfo($"checks: skipped slot {slot}, sent {sent} remaining location(s)");
         SuccessStars.Refresh(slot);
-        return sent;
     }
 
     /// <summary>

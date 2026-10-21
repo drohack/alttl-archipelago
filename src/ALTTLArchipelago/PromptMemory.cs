@@ -93,7 +93,7 @@ internal static class PromptMemory
         return tail.StartsWith("true", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static void Save(Answered a)
+    private static void Save(Answered a)
     {
         try
         {
@@ -118,7 +118,7 @@ internal static class PromptMemory
     private static string Low(bool b) => b ? "true" : "false";
 
     /// <summary>What the save in memory currently says.</summary>
-    internal static Answered FromSave()
+    private static Answered FromSave()
     {
         try
         {

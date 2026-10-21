@@ -17,12 +17,12 @@ public class SkipFlowTests
         Assert.Equal(SkipRefusal.None, flow.Request(3, available: 1, workLeft: true));
 
         Assert.True(flow.Skipped(3));                        // LevelSkipped: charge
-        Assert.Equal(SkipReturn.Done, flow.Returned(3, skippable: true));
+        Assert.Equal(SkipReturn.Idle, flow.Returned(3, skippable: true));
         Assert.False(flow.Armed);
     }
 
     [Fact]
-    public void ASkipTheGameCompletesInsideIsDoneWhateverItsFlagSays()
+    public void ASkipTheGameCompletesInsideNeedsNothingMoreWhateverItsFlagSays()
     {
         // Radial Dance Party, 2026-09-25: Skippable False, yet the game
         // completed the skip inside SkipLevel and raised LevelSkipped. No
@@ -31,7 +31,7 @@ public class SkipFlowTests
         flow.Request(3, 1, true);
 
         Assert.True(flow.Skipped(3));
-        Assert.Equal(SkipReturn.Done, flow.Returned(3, skippable: false));
+        Assert.Equal(SkipReturn.Idle, flow.Returned(3, skippable: false));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class SkipFlowTests
         flow.Request(3, 1, true);
         flow.Returned(3, skippable: true);
 
-        flow.Entered(4);
+        flow.Entered();
 
         Assert.False(flow.Armed);
         Assert.False(flow.Skipped(3));
@@ -79,7 +79,7 @@ public class SkipFlowTests
         flow.Request(3, 1, true);
         flow.Returned(3, skippable: true);
 
-        flow.Entered(3);                                     // back in, solved for real
+        flow.Entered();                                      // back in, solved for real
 
         Assert.False(flow.Armed);
         Assert.False(flow.Skipped(3));

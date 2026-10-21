@@ -136,10 +136,10 @@ public sealed class SlotData
     /// How much the goal actually wants, whichever goal it is: puzzles
     /// beaten, or stars.
     ///
-    /// Here rather than at each call site because three places used to read
-    /// LevelsToBeat directly - the credits gate, the beaten toast and the
-    /// offline summary - and a fourth would have been written before anyone
-    /// noticed the first three disagreed with the goal.
+    /// Read by the connect summary in the log. The places that compare
+    /// progress against the goal (the credits gate, the goal counter, the
+    /// offline summary) go through Checks.GoalProgress, which pairs this
+    /// choice with the matching count.
     /// </summary>
     [JsonIgnore]
     public int GoalTarget => GoalIsStars ? StarsToCollect : LevelsToBeat;
@@ -446,10 +446,6 @@ public sealed class SlotEntry
     [JsonPropertyName("instance")]
     public int Instance { get; set; } = 1;
 
-    /// <summary>generator | archive | base | dlc1 | dlc2.</summary>
-    [JsonPropertyName("source")]
-    public string Source { get; set; } = "";
-
     /// <summary>
     /// Procedural seed for a generator slot, or -1 for a fixed level.
     ///
@@ -458,9 +454,6 @@ public sealed class SlotEntry
     /// </summary>
     [JsonPropertyName("seed")]
     public long Seed { get; set; } = -1;
-
-    [JsonIgnore]
-    public bool IsGenerator => Source == "generator";
 }
 
 /// <summary>What one location needs, complete.</summary>

@@ -47,7 +47,7 @@ public static class AfterPuzzleRoute
     /// <param name="solutionsLeft">The slot has more than one Solution and not all are in.</param>
     /// <param name="skipping">The game's SkipLevel is finishing the level.</param>
     /// <param name="gameShowsPanel">The level's own ShowRetryMenu, before the mod's answer.</param>
-    public static AfterPuzzle For(bool solutionsLeft, bool skipping = false, bool gameShowsPanel = true)
+    public static AfterPuzzle For(bool solutionsLeft, bool skipping, bool gameShowsPanel)
         => skipping && !gameShowsPanel ? AfterPuzzle.TheGames
             : solutionsLeft ? AfterPuzzle.Panel : AfterPuzzle.MoveOn;
 }

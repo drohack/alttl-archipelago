@@ -34,7 +34,8 @@ def fixture_path(name: str) -> str:
 
 
 def parts_of(level: data.Level) -> List[str]:
-    """A level's controller groups by display name, in Core's order."""
+    """A level's controller groups by display name, in names.json's order
+    (DataTools writes it)."""
     return [p["display"] for p in data._NAMES_RAW["levels"][level.level_id]["parts"].values()]
 
 

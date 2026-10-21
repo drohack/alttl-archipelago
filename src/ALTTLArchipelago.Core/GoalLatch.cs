@@ -50,7 +50,7 @@ public sealed class GoalLatch
     /// earlier session. Without this a reconnect or relaunch lost the fact and
     /// the goal could never be reported - see RunState.CreditsPlayed.
     /// </param>
-    public GoalLatch(bool creditsAlreadyPlayed = false)
+    public GoalLatch(bool creditsAlreadyPlayed)
     {
         _played = creditsAlreadyPlayed;
     }

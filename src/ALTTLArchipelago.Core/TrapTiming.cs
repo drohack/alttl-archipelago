@@ -53,13 +53,6 @@ public enum CatReset
 /// </summary>
 public static class TrapTiming
 {
-    /// <param name="inALevel">A level interface is active (none on the level select).</param>
-    /// <param name="settling">That level is loading or transitioning.</param>
-    /// <param name="hasObjects">Its Level and object list exist.</param>
-    /// <param name="isCredits">It is a credits level.</param>
-    /// <param name="finished">This launch of it has completed and nothing has launched since.</param>
-    /// <param name="secondsSinceCompletion">Since the last completion, or null when none.</param>
-    /// <param name="grace">How long after a completion a trap still counts as too late.</param>
     /// <summary>
     /// How long a reset waits for a level's own cat (CatGrab) at most. Its
     /// grab is gone in 1.6 to 2.3 s on all four levels (DevTools `catevent`,
@@ -97,6 +90,13 @@ public static class TrapTiming
         return CatReset.Reset;
     }
 
+    /// <param name="inALevel">A level interface is active (none on the level select).</param>
+    /// <param name="settling">That level is loading or transitioning.</param>
+    /// <param name="hasObjects">Its Level and object list exist.</param>
+    /// <param name="isCredits">It is a credits level.</param>
+    /// <param name="finished">This launch of it has completed and nothing has launched since.</param>
+    /// <param name="secondsSinceCompletion">Since the last completion, or null when none.</param>
+    /// <param name="grace">How long after a completion a trap still counts as too late.</param>
     public static TrapMoment For(bool inALevel, bool settling, bool hasObjects, bool isCredits,
         bool finished, float? secondsSinceCompletion, float grace)
     {

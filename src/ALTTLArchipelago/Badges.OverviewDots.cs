@@ -1,9 +1,6 @@
 using System;
-using System.Collections.Generic;
 using ALTTLArchipelago.Core;
-using ALTTLModKit;
 using HarmonyLib;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -354,7 +351,8 @@ internal static partial class Badges
             var span = (max - min) + DotAllowance;
             var room = RoomFor(strip);
 
-            // Said out loud ONCE, whatever the verdict. A fit pass that only
+            // Said out loud once per distinct result (ReportFit), whatever the
+            // verdict, and again after Badges.Reset. A fit pass that only
             // logs when it acts is indistinguishable from one that never ran,
             // and that is exactly how the first attempt at this looked.
             ReportFit($"{strip.childCount} dots span {span:0} in {room:0}");

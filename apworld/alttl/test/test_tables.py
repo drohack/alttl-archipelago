@@ -79,8 +79,8 @@ class TestTables(unittest.TestCase):
         self.assertIn("Distributing", data.gap_abilities(with_dlc2))
 
     def test_fixed_layout_matches_the_mod(self):
-        """The mod's Core keeps its own copy (LevelTable.FixedLayout) and
-        exports it in names.json; the two lists must be the same."""
+        """DataTools keeps its own copy (LevelTable.FixedLayout) and exports
+        it in names.json; the two lists must be the same."""
         self.assertEqual(sorted(data.FIXED_LAYOUT),
                          sorted(data._NAMES_RAW["fixedLayout"]))
 

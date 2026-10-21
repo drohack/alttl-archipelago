@@ -12,7 +12,7 @@ public class ObjectLockTests
 {
     private static bool Unlocked(params (string Class, bool Locked)[] owners)
     {
-        var vote = new ObjectLock();
+        var vote = new ObjectLock("");
         foreach (var (cls, locked) in owners) vote.Add(cls, locked);
         return vote.Unlocked;
     }
@@ -86,7 +86,7 @@ public class ObjectLockTests
     [Fact]
     public void ADrawerSetPartIsACoverHeldByADrawerController()
     {
-        var box = new ObjectLock();
+        var box = new ObjectLock("");
         box.Add("DrawerController", true);
         Assert.True(box.IsDrawerSetPart);
 
@@ -95,7 +95,7 @@ public class ObjectLockTests
         Assert.False(cupboardDoor.IsDrawerSetPart);
 
         // Contents held by their own group as well are not the set.
-        var spool = new ObjectLock();
+        var spool = new ObjectLock("");
         spool.Add("Draggables", true);
         spool.Add("DrawerController", true);
         Assert.False(spool.IsDrawerSetPart);
@@ -107,18 +107,18 @@ public class ObjectLockTests
         // Daggers: the Draggables group frees the four drawers, but their
         // drawer controller is locked, and AbilityLocks locks a drawer that
         // slides on that.
-        var drawer = new ObjectLock();
+        var drawer = new ObjectLock("");
         drawer.Add("DrawerExpandableController", true);
         drawer.Add("Draggables", false);
         Assert.True(drawer.Unlocked);
         Assert.True(drawer.DrawerSetLocked);
 
-        var open = new ObjectLock();
+        var open = new ObjectLock("");
         open.Add("DrawerController", false);
         Assert.False(open.DrawerSetLocked);
         Assert.True(open.HeldByDrawerSet);
 
-        var loose = new ObjectLock();
+        var loose = new ObjectLock("");
         loose.Add("DraggablesOrdered", true);
         Assert.False(loose.HeldByDrawerSet);
     }
@@ -130,12 +130,12 @@ public class ObjectLockTests
         door.Add("AnimScrubbables", true);
         Assert.True(door.IsCover);
 
-        var drawer = new ObjectLock();
+        var drawer = new ObjectLock("");
         drawer.Add("DrawerController", true);
         Assert.True(drawer.IsCover);
 
         // Jewelry Box: a watch is held by its group AND the drawer controller.
-        var watch = new ObjectLock();
+        var watch = new ObjectLock("");
         watch.Add("Draggables", true);
         watch.Add("DrawerController", true);
         Assert.False(watch.IsCover);

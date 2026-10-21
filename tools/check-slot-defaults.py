@@ -39,12 +39,11 @@ NO_OPTION = {
     "world_version": "the apworld's own version, not a player setting",
     "slots": "the draw, computed by the generator",
     "pack_total": "derived from puzzle_count and pack_size",
-    "pack_boundaries": "computed ramp, sent rather than recomputed",
+    "pack_boundaries": "computed pack layout, sent rather than recomputed",
     "abilities": "the ability table, not a setting",
     "starting_abilities": "which ones were drawn, not how many",
     "requirements": "generated access rules",
     "controller_groups": "the level table",
-    "dlc": "which DLC a level needs, a property of the level not a setting",
     "credits": "the finale the generator picked among the enabled DLCs'",
 }
 

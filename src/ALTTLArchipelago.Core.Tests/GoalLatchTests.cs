@@ -15,7 +15,7 @@ public class GoalLatchTests
     /// <summary>A latch that has been won and had its credits played.</summary>
     private static GoalLatch Finished()
     {
-        var latch = new GoalLatch();
+        var latch = new GoalLatch(false);
         latch.CreditsPlayed();
         return latch;
     }
@@ -37,7 +37,7 @@ public class GoalLatchTests
         // item ended the run on the spot, with the credits card left on the
         // track as something already pointless. Winning now opens the card and
         // says so; it does not finish the run by itself.
-        var latch = new GoalLatch();
+        var latch = new GoalLatch(false);
 
         Assert.True(latch.ShouldAnnounce(0, true));
         Assert.False(latch.ShouldReport(0, true));
@@ -53,7 +53,7 @@ public class GoalLatchTests
         // fallback. the user needs to click on the credits level to finish".
         // A won run asked a thousand times still does not report, because the
         // only thing that can finish it is the player.
-        var latch = new GoalLatch();
+        var latch = new GoalLatch(false);
 
         for (int i = 0; i < 1000; i++)
         {
@@ -94,7 +94,7 @@ public class GoalLatchTests
     [Fact]
     public void ThePlayerIsToldOnce()
     {
-        var latch = new GoalLatch();
+        var latch = new GoalLatch(false);
 
         Assert.True(latch.ShouldAnnounce(0, true));
         Assert.False(latch.ShouldAnnounce(0, true));
@@ -105,7 +105,7 @@ public class GoalLatchTests
     {
         // Told at once, reported later. The player learns they have won the
         // moment they have, and then goes and watches the ending.
-        var latch = new GoalLatch();
+        var latch = new GoalLatch(false);
 
         Assert.True(latch.ShouldAnnounce(0, true));
         Assert.False(latch.Played);
@@ -114,7 +114,7 @@ public class GoalLatchTests
     [Fact]
     public void PlayingTheCreditsTwiceChangesNothing()
     {
-        var latch = new GoalLatch();
+        var latch = new GoalLatch(false);
         latch.CreditsPlayed();
         latch.CreditsPlayed();
 
@@ -156,7 +156,7 @@ public class GoalLatchTests
     [Fact]
     public void AFreshLatchDoesNotAssumeTheCreditsWerePlayed()
     {
-        var fresh = new GoalLatch();
+        var fresh = new GoalLatch(false);
 
         Assert.False(fresh.Played);
         Assert.False(fresh.ShouldReport(remaining: 0, hasCreditsItem: true));

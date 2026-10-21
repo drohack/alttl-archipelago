@@ -140,14 +140,14 @@ public sealed class CachedSession
     /// </summary>
     public static CachedSession Of(string slotName, string seed, SlotData slot,
                                    IReadOnlyList<string> items, DateTime now,
-                                   IEnumerable<string>? serverChecked = null)
+                                   IEnumerable<string> serverChecked)
         => new()
         {
             SlotName = slotName,
             Seed = seed,
             Slot = slot,
             Items = new List<string>(items),
-            Checked = serverChecked == null ? new List<string>() : new List<string>(serverChecked),
+            Checked = new List<string>(serverChecked),
             SavedAt = now.ToString("yyyy-MM-dd HH:mm:ss"),
         };
 }

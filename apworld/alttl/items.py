@@ -77,10 +77,10 @@ BACKGROUND_RESET = "Background Reset Token"
 #: rather than kept alongside this one, because filler that does nothing
 #: dilutes filler that does.
 #:
-#: A list of one is fine and filler_sequence handles it - random.choice over a
-#: single name is that name. It is a LIST rather than a bare constant because
-#: the shape is the extension point, and because every id after it is
-#: positional in _ALL_NAMES (see the note there).
+#: What this list feeds is the id table: every id after it is positional in
+#: _ALL_NAMES (see the note there), so it stays a LIST even holding one name.
+#: The filler Archipelago asks for beyond the pool is pool.filler_sequence,
+#: which hands out Background Reset Tokens.
 FILLER_ITEMS: List[str] = [
     BACKGROUND_TRAP,
 ]

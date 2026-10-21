@@ -23,7 +23,7 @@ namespace ALTTLArchipelago.Core;
 public sealed class ObjectLock
 {
     /// <summary>Controller classes that enclose objects rather than act on them.</summary>
-    public static readonly IReadOnlySet<string> Enclosures =
+    private static readonly IReadOnlySet<string> Enclosures =
         new HashSet<string>(StringComparer.Ordinal)
         {
             "DrawerController",
@@ -40,7 +40,7 @@ public sealed class ObjectLock
     /// Drawers and cupboards always are. AnimScrubbables only on
     /// <see cref="DoorLevels"/>: on Wilting Flowers it is the puzzle.
     /// </summary>
-    public static bool IsCoverClass(string controllerClass, string levelId)
+    private static bool IsCoverClass(string controllerClass, string levelId)
     {
         if (Enclosures.Contains(controllerClass ?? "")) return true;
         return controllerClass == "AnimScrubbables" && DoorLevels.Contains(levelId ?? "");
@@ -170,7 +170,7 @@ public sealed class ObjectLock
 
     /// <param name="levelId">The running level, which decides whether an
     /// AnimScrubbables holder is a door (<see cref="DoorLevels"/>).</param>
-    public ObjectLock(string levelId = "")
+    public ObjectLock(string levelId)
     {
         _levelId = levelId ?? "";
     }

@@ -21,9 +21,10 @@ on:
 jobs:
   core:
     # The point of this job is the ABSENCE of a game install. Core is pure C#
-    # with no Unity, BepInEx or Archipelago references, and building it alone
-    # on a runner that has none of those is what enforces that. If someone adds
-    # a game reference to Core, this job is what fails.
+    # with no Unity or BepInEx references (its one package is
+    # Archipelago.MultiClient.Net, restored from NuGet), and building it alone
+    # on a runner that has no game is what enforces that. If someone adds a
+    # game reference to Core, this job is what fails.
     #
     # The BepInEx plugin deliberately is NOT built here: it references interop
     # assemblies derived from the game, which a public runner cannot have and

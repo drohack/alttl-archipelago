@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using ALTTLArchipelago.Core;
-using ALTTLModKit;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;

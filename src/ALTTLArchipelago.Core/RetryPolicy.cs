@@ -19,7 +19,7 @@ namespace ALTTLArchipelago.Core;
 public sealed class RetryPolicy
 {
     /// <summary>maxAttempts value meaning "keep going until told to stop".</summary>
-    public const int Unlimited = 0;
+    private const int Unlimited = 0;
 
     public const int DefaultMaxAttempts = Unlimited;
 
