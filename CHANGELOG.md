@@ -9,7 +9,19 @@ refuses to connect to a seed a different apworld generated.
 
 The format is loosely [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.0.1 - 2026-10-21
+
+A smaller download and a stricter release gate; nothing changes in play.
+
+**1.0.0 seeds: finish them on 1.0.0, or regenerate.** No location id moved,
+but the mod refuses a seed made by a different apworld version, as it has
+since 0.3.3.
+
+Not re-run for this release, as nothing they cover changed: the by-hand
+solve of the levels the gate cannot force (no level's abilities or the
+mod's solve routing changed), and the level table against the game
+(`levels.json` and `abilities.json` untouched; `names.json` only in its
+`_comment`).
 
 - **Less in the download, nothing different to play.** Code the mod never runs is gone
   from the three shipped DLLs, and what only tests and developer tools use moved out of
