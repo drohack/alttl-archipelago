@@ -12,8 +12,8 @@ and the mod auto-connected to nothing while the message box filled with
 timeouts. The mod was working perfectly; the rig had repointed it. This
 repo's docs/dev/testing.md, "Harness safety", is the recipe.
 
-It bit here too, smaller: TargetVirtualDesktop was changed in the DevTools
-config to stop the game opening on another desktop, and the player's .run.json
+It bit here too, smaller: a DevTools window setting was changed to stop the
+game opening on another desktop, and the player's .run.json
 was rewritten repeatedly to reset hint pages. Both were announced rather than
 restored, and only because they happened to get mentioned.
 
@@ -184,6 +184,12 @@ SNAPSHOT_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 #: buggy restore to damage it.
 CONFIG_FILES = ("droha.alttl.archipelago.cfg", "droha.alttl.devtools.cfg")
 
+#: The mod's own state beside BepInEx's folders: which one-off prompts the
+#: player has answered (PromptMemory). The release gate removes it to play a
+#: fresh install, so it is snapshotted to give the developer theirs back.
+BEPINEX_DIR = os.path.join(GAME, "BepInEx")
+MOD_STATE_FILES = ("alttl-prompts.json",)
+
 #: Everything the game and the mod persist, in the save folder and in the
 #: mod's subfolder. A glob rather than a list because the set grows -
 #: save1.json (the campaign, which the mod must never touch),
@@ -256,6 +262,10 @@ def _files_to_snapshot():
         path = os.path.join(CONFIG_DIR, name)
         if os.path.isfile(path):
             out.append((path, os.path.join("config", name)))
+    for name in MOD_STATE_FILES:
+        path = os.path.join(BEPINEX_DIR, name)
+        if os.path.isfile(path):
+            out.append((path, os.path.join("bepinex", name)))
     for folder, prefix in _save_folders():
         for path in sorted(glob.glob(os.path.join(folder, SAVE_GLOB))):
             if os.path.isfile(path):
@@ -266,6 +276,8 @@ def _files_to_snapshot():
 def _destination(rel):
     """Map a path inside a snapshot back to where it came from."""
     kind, name = rel.replace("\\", "/").split("/", 1)
+    if kind == "bepinex":
+        return os.path.join(BEPINEX_DIR, name)
     return os.path.join(CONFIG_DIR if kind == "config" else SAVE_DIR, name)
 
 
@@ -433,6 +445,10 @@ def take_snapshot(label):
     # the next offline launch comes up on a slot nobody chose.
     with open(os.path.join(root, "MANIFEST"), "w", encoding="utf-8") as f:
         f.write("\n".join(names) + "\n")
+    # Says this snapshot looked for the mod's state files, so a restore may
+    # remove one it did not find (see restore_snapshot).
+    with open(os.path.join(root, "STATE_FILES"), "w", encoding="utf-8") as f:
+        f.write("\n".join(MOD_STATE_FILES) + "\n")
 
     _prune()
     return root
@@ -489,6 +505,17 @@ def restore_snapshot(root, quiet=False):
     for folder, _prefix in _save_folders():
         for path in glob.glob(os.path.join(folder, SAVE_GLOB)):
             if os.path.normcase(path) not in kept and os.path.isfile(path):
+                os.remove(path)
+                removed += 1
+    # The mod's prompt memory, when the run wrote one the developer did not
+    # have: the gate answers the prompts, and the mod remembers that. Only for
+    # a snapshot that tracked it (its STATE_FILES sidecar) - an older one cannot
+    # tell "absent" from "not looked at", and would delete the developer's.
+    if os.path.isfile(os.path.join(root, "STATE_FILES")):
+        tracked = [r.replace("\\", "/") for r in known]
+        for name in MOD_STATE_FILES:
+            path = os.path.join(BEPINEX_DIR, name)
+            if "bepinex/" + name not in tracked and os.path.isfile(path):
                 os.remove(path)
                 removed += 1
 

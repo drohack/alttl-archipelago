@@ -11,6 +11,29 @@ The format is loosely [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+- **Less in the download, nothing different to play.** Code the mod never runs is gone
+  from the three shipped DLLs, and what only tests and developer tools use moved out of
+  them: Core.dll 83 KB -> 60 KB, ModKit.dll 28 KB -> 22 KB.
+  - Never called: the old item-toast colouring (toasts have used the server's own colours
+    since 2026-09-27), a virtual-desktop helper only DevTools used, and a dozen unused members.
+  - The level table, controller groups and part and ending naming that build `names.json`
+    are a developer tool now, `src/ALTTLArchipelago.DataTools` (`dotnet run --project
+    src/ALTTLArchipelago.DataTools -- names`), never packaged. `names.json` is unchanged
+    but for its `_comment`.
+  - The test hooks DevTools drives (`revoke:`, `traps:`, `why:`) are in DevTools; the mod
+    keeps only the two switches they flip and the badge explainer they call.
+- **Two settings left the mod's config**: `[Input] TypingSuppression` (a bisect switch for
+  an old typing bug; keyboard-only is the one behaviour) and `[Diagnostics] BadgeWhyProbe`
+  (`why:` no longer needs it). BepInEx leaves an old entry in place; it does nothing.
+- **The apworld no longer packs `proven-requirements.json`**, hand-test evidence the
+  generator never reads, and drops a few helpers only its tests used.
+- **The release gate plays a fresh install and no longer allowlists a game error.**
+  - It answers the game's one-off prompts as a new player does (Colour Assist Off; the
+    multiple-solutions tutorial's Okay), with the mod's prompt memory removed first. A
+    dev install that had answered them once hid them, and a fresh one stalled.
+  - TupperwareNesting's "An item with the same key has already been added" was the gate
+    forcing a phase before it had arrived. It now waits for the phase (0 errors, from 3
+    and 4), and the error fails a run again.
 - **The Thunderstore package carries only this release's changelog section**, with a link to
   this file. Thunderstore refused the whole file ("CHANGELOG.md is too long, max: 100000";
   it is over 200000). `package-release.py` builds it that way and refuses a README or

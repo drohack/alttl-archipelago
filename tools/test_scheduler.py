@@ -709,6 +709,37 @@ class TestAPhaseThatAppearsIsNotAWastedPass(unittest.TestCase):
         self.assertIn("if attempt and pass_progress(last_listing, out)", text)
 
 
+class TestAPhaseIsLeftToArrive(unittest.TestCase):
+    """Forcing TupperwareNesting's next controller the moment it registered
+    made the game throw a duplicate key from its phase callback; waiting for
+    the phase first did not (2026-10-20). So a listing with a new controller
+    holds the solve back."""
+
+    FIVE = TestAPhaseThatAppearsIsNotAWastedPass.FIVE
+    SIX = TestAPhaseThatAppearsIsNotAWastedPass.SIX
+
+    def test_a_new_controller_is_a_phase_arriving(self):
+        self.assertTrue(e2e.phase_arrived(self.FIVE, self.SIX))
+
+    def test_one_more_solved_is_not(self):
+        more = self.FIVE.replace("Stack 3 type=StackablesZ solved=False",
+                                 "Stack 3 type=StackablesZ solved=True")
+        self.assertFalse(e2e.phase_arrived(self.FIVE, more))
+
+    def test_the_same_listing_is_not(self):
+        self.assertFalse(e2e.phase_arrived(self.FIVE, self.FIVE))
+
+    def test_the_wait_is_real(self):
+        self.assertGreaterEqual(e2e.PHASE_SETTLE, 3.0)
+
+    def test_solve_level_waits_for_it(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "release_e2e.py"), encoding="utf-8") as fh:
+            text = code_only(fh.read())
+        self.assertIn("if attempt and phase_arrived(last_listing, out):", text)
+        self.assertIn("time.sleep(PHASE_SETTLE)", text)
+
+
 class TestWithLocksOffEveryAbilityCounts(unittest.TestCase):
     """--quick seeds turn ability locks off, and the mod then files every
     check whatever is held (SlotProgress.IsReachable). The paper plan treats
@@ -3137,15 +3168,12 @@ class TestThePlanFilesTheEndingForcingMakes(unittest.TestCase):
         self.assertEqual((1, 1), (need, have))
 
 
-class TestTheForcedTupperwareSolvesAreKnown(unittest.TestCase):
-    """The gate's forced solves on TupperwareNesting make the game throw.
-
-    Forcing a progressive level's controllers solved out of their order makes
-    a tween callback re-add Stack 1, Stack 2 and Tray to a dictionary: seen in
-    both 2026-09-30 full gates, on be.697 (Unity's Player.log only) and on
-    be.755, whose Thunderstore pack sets WriteUnityLog and so puts them in
-    LogOutput.log, failing check 10. A player never forces a solve.
-    """
+class TestTheTupperwareDuplicateKeysFailARun(unittest.TestCase):
+    """TupperwareNesting's "has already been added. Key: Stack 1 / Stack 2 /
+    Tray" came from the gate forcing a phase's controller before the phase
+    had finished arriving, and was allowlisted as harmless. solve_level now
+    waits for the phase (PHASE_SETTLE), so the error is a failure again
+    (droha, 2026-10-20: "nothing in the gate should be an 'old error'")."""
 
     LINES = (
         "[Info   :ALTTL Dev Tools] solve: forcing Tray solved\n"
@@ -3156,10 +3184,10 @@ class TestTheForcedTupperwareSolvesAreKnown(unittest.TestCase):
         "[Error  :     Unity] ArgumentException: An item with the same key has "
         "already been added. Key: Tray (Draggables)\n")
 
-    def test_they_are_explained(self):
+    def test_they_are_not_explained(self):
         errors = e2e.error_census(self.LINES)
         self.assertEqual(3, len(errors))
-        self.assertEqual([], e2e.unexplained(errors))
+        self.assertEqual(3, len(e2e.unexplained(errors)))
 
     def test_another_duplicate_key_is_not(self):
         # The history's DraggablesOrdered case: a real bug, still a failure.
@@ -3241,6 +3269,109 @@ class TestTheBootTeardownNullReferenceIsKnown(unittest.TestCase):
 
     def test_no_player_log_keeps_them_unexplained(self):
         self.assertEqual(1, len(e2e.unexplained(self.errors(""))))
+
+
+class TestTheGateAnswersPromptsLikeAPlayer(unittest.TestCase):
+    """A fresh install meets the game's one-off prompts, and the gate stalled
+    under Colour Assist on its first puzzle (2026-10-20). DevTools `buttons`
+    as it read them on a fresh install (2026-10-21)."""
+
+    COLOUR = ("[Info   :ALTTL Dev Tools]   button 'Decline Button' parent='Footer' "
+              "text='Colour Assist Off'\n"
+              "[Info   :ALTTL Dev Tools]   button 'Confirm Button' parent='Footer' "
+              "text='Colour Assist On'\n"
+              "[Info   :ALTTL Dev Tools] buttons: 2 active\n")
+    TUTORIAL = ("[Info   :ALTTL Dev Tools]   button 'Confirm Button' parent='Footer' "
+                "text='Okay'\n"
+                "[Info   :ALTTL Dev Tools]   button 'Continue Button' parent='Buttons' text=''\n"
+                "[Info   :ALTTL Dev Tools]   button 'Menu Button' parent='Buttons' text=''\n"
+                "[Info   :ALTTL Dev Tools] buttons: 3 active\n")
+    PANE = ("[Info   :ALTTL Dev Tools]   button 'Decline Button' parent='Footer' "
+            "text='Close'\n"
+            "[Info   :ALTTL Dev Tools]   button 'Confirm Button' parent='Footer' "
+            "text='Connect'\n")
+
+    def test_colour_assist_is_turned_off(self):
+        self.assertEqual("Decline Button", e2e.prompt_button(self.COLOUR))
+
+    def test_the_tutorial_is_closed(self):
+        self.assertEqual("Confirm Button", e2e.prompt_button(self.TUTORIAL))
+
+    def test_the_mods_own_pane_is_left_alone(self):
+        self.assertIsNone(e2e.prompt_button(self.PANE))
+
+    def test_no_prompt_is_nothing_to_press(self):
+        self.assertIsNone(e2e.prompt_button("[Info   :ALTTL Dev Tools] buttons: 0 active\n"))
+
+    def test_the_gate_answers_where_a_player_meets_them(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "release_e2e.py"), encoding="utf-8") as fh:
+            text = code_only(fh.read())
+        for where in ("def open_slot", "def boot_level", "def to_track", "def check_arrow"):
+            body = text.split(where, 1)[1].split("\ndef ", 1)[0]
+            self.assertIn("answer_prompts(log)", body, where)
+
+    def test_clean_plays_a_fresh_install(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "release_e2e.py"), encoding="utf-8") as fh:
+            body = code_only(fh.read()).split("def clean():", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("MOD_STATE_FILES", body)
+        self.assertIn("os.remove(path)", body)
+
+
+class TestTheSnapshotKeepsThePromptMemory(unittest.TestCase):
+    """The gate removes BepInEx/alttl-prompts.json to play a fresh install;
+    the snapshot must give the developer theirs back, remove one the run
+    wrote, and leave it alone when restoring a snapshot that never looked."""
+
+    def setUp(self):
+        import tempfile
+        import harness_env as h
+        self.h = h
+        self.tmp = tempfile.mkdtemp()
+        self.saved = {k: getattr(h, k) for k in
+                      ("SNAPSHOT_ROOT", "CONFIG_DIR", "BEPINEX_DIR", "SAVE_DIR",
+                       "MOD_SAVE_DIR", "_screen_values")}
+        for k in ("snaps", "config", "bepinex", "save"):
+            os.makedirs(os.path.join(self.tmp, k))
+        h.SNAPSHOT_ROOT = os.path.join(self.tmp, "snaps")
+        h.CONFIG_DIR = os.path.join(self.tmp, "config")
+        h.BEPINEX_DIR = os.path.join(self.tmp, "bepinex")
+        h.SAVE_DIR = os.path.join(self.tmp, "save")
+        h.MOD_SAVE_DIR = ""
+        h._screen_values = lambda: {}
+        self.prompts = os.path.join(h.BEPINEX_DIR, "alttl-prompts.json")
+
+    def tearDown(self):
+        import shutil
+        for k, v in self.saved.items():
+            setattr(self.h, k, v)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write(self, text):
+        with open(self.prompts, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_the_developers_file_comes_back(self):
+        self.write('{"colourAssist": true}')
+        root = self.h.take_snapshot("t")
+        os.remove(self.prompts)
+        self.h.restore_snapshot(root, quiet=True)
+        with open(self.prompts, encoding="utf-8") as f:
+            self.assertEqual('{"colourAssist": true}', f.read())
+
+    def test_a_file_the_run_wrote_goes(self):
+        root = self.h.take_snapshot("t")
+        self.write('{"colourAssist": true}')
+        self.h.restore_snapshot(root, quiet=True)
+        self.assertFalse(os.path.exists(self.prompts))
+
+    def test_an_older_snapshot_leaves_it_alone(self):
+        root = self.h.take_snapshot("t")
+        os.remove(os.path.join(root, "STATE_FILES"))
+        self.write('{"colourAssist": true}')
+        self.h.restore_snapshot(root, quiet=True)
+        self.assertTrue(os.path.exists(self.prompts))
 
 
 if __name__ == "__main__":

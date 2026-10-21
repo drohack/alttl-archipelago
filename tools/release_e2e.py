@@ -48,8 +48,9 @@ import time
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_env import (CONFIG_DIR, EXE, GAME, SAVE_DIR, SCREEN_KEY,
-                         close_game, ensure_no_steam_relaunch, mod_files,
+from harness_env import (BEPINEX_DIR, CONFIG_DIR, EXE, GAME, MOD_STATE_FILES,
+                         SAVE_DIR, SCREEN_KEY, close_game,
+                         ensure_no_steam_relaunch, mod_files,
                          restore_snapshot, take_snapshot)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -694,14 +695,10 @@ KNOWN_ERRORS = (
     # routine; forcing it to return normally carried on from a state the game
     # never meant to reach and cost seven of eight puzzles.
     "Il2CppInterop: During invoking native->managed trampoline",
-    # The harness's own forced solves on TupperwareNesting (DevTools solve:),
-    # a progressive level: forcing its controllers solved out of order makes
-    # a tween callback re-add them to a dictionary. Both 2026-09-30 full
-    # gates; be.755's Thunderstore pack (WriteUnityLog) is what brought them
-    # into this log. A player never forces a solve, and the level is beaten.
-    # Narrow on purpose: another duplicate key is still a failure.
-    "has already been added. Key: Stack ",
-    "has already been added. Key: Tray (Draggables)",
+    # NOT TupperwareNesting's "has already been added. Key: Stack 1" any
+    # more. That was the gate forcing a phase's controller while the phase
+    # was still coming in, and solve_level now waits for it (PHASE_SETTLE),
+    # so the error is a failure again (2026-10-20).
     # The game's SkipTooltip.ControllerChanged reads
     # menuManager.ActiveMenu.transform out of play, and throws in the moment
     # between one menu and the next when an input device changes. 50 in the
@@ -1233,7 +1230,7 @@ def forcing_groups(level_id, locations):
 
 def need_met(plan, location, held):
     """Whether `held` meets a location's abilities in the seed: its own set,
-    or one of its orAbilities (a shared-piece group, rules.met). A location
+    or one of its orAbilities (a shared-piece group, apworld rules.options). A location
     the seed does not have needs nothing. Pure."""
     held = set(held)
     if set((plan.get("requirements") or {}).get(location) or ()) <= held:
@@ -1372,6 +1369,17 @@ def clean():
         runs += 1
     if runs:
         removed.append(f"{runs} randomized-run file(s)")
+
+    # A FRESH INSTALL HAS NO PROMPT MEMORY, so the run meets the game's
+    # one-off prompts as a new player does and answers them (answer_prompts).
+    # Kept, it hid them: a dev install that had answered Colour Assist once
+    # passed, and a fresh one stalled under the prompt on its first puzzle
+    # (2026-10-20). The snapshot gives the developer's file back.
+    for name in MOD_STATE_FILES:
+        path = os.path.join(BEPINEX_DIR, name)
+        if os.path.isfile(path):
+            os.remove(path)
+            removed.append("the mod's prompt memory")
 
     # The SERVER's memory too, not just the local save.
     #
@@ -3248,6 +3256,22 @@ def pass_progress(before, after):
     return reg_after > reg_before or solved_after > solved_before
 
 
+def phase_arrived(before, after):
+    """Did another controller register between two listings - the next phase
+    of a progressive level coming in? Pure."""
+    return listing_counts(after)[0] > listing_counts(before)[0]
+
+
+#: Seconds to let a phase that just registered finish coming in before any
+#: of it is forced. TupperwareNesting forced at the gate's pace - the next
+#: controller the moment it registered - threw "An item with the same key has
+#: already been added" for Stack 1, Stack 2 and Tray from a LeanTween
+#: callback, 4 times in a run; one at a time with a 3 s quiet wait after each,
+#: 0 (DevTools alone, level 82, 2026-10-20). A player cannot solve a phase
+#: before it has arrived, so this is the gate catching up with one.
+PHASE_SETTLE = 3.0
+
+
 #: Seconds a fully solved level may take to report complete. Measured
 #: 2026-09-24 with DevTools alone: DLC2 Broken Vases raised LevelComplete
 #: 13 s after its Draggables were solved, because its Pannables (Action
@@ -3453,6 +3477,18 @@ def solve_level(log, refuse=frozenset(), wait=None):
             return True, text
         if "no level running" in out:
             return "LevelComplete " in text, text
+
+        # A PHASE THAT JUST REGISTERED IS STILL ARRIVING. Forcing it then made
+        # the game's own phase callback re-add the earlier controllers to a
+        # dictionary and throw (PHASE_SETTLE); so wait, and list again.
+        if attempt and phase_arrived(last_listing, out):
+            time.sleep(PHASE_SETTLE)
+            again = controller_listing(log)
+            text += again
+            if "LevelComplete " in again:
+                return True, text
+            if "controllers: " in again:
+                out = again
 
         todo = unsolved_controllers(out)
         if attempt and pass_progress(last_listing, out) \
@@ -3860,6 +3896,9 @@ def boot_level(log, index):
             dev("state")
             out = log.wait(["state: gameState"], 8, 6, "the level")
             text += out
+            if "gameState=GameplayModal_GameState" in out:
+                text += answer_prompts(log)[1]
+                continue
             if any(level_is_up(line, index) for line in out.splitlines()
                    if "state: gameState" in line):
                 return True, text + settle_level(log, sent)
@@ -4071,6 +4110,52 @@ def press(log, name, settle=1.5):
     return "pointer click handled" in out, out
 
 
+#: The game's one-off prompts, by the label of the button a player presses,
+#: in DevTools `buttons` ("button '<name>' parent='<parent>' text='<label>'").
+#: By label, never by name: the mod's own connection pane borrows the same
+#: modal and its Confirm Button reads Connect or Disconnect. Measured on a
+#: fresh install, 2026-10-21:
+#:   - Colour Assist, on the first puzzle with colour (Spice Jars): Decline
+#:     Button "Colour Assist Off", Confirm Button "Colour Assist On". Off,
+#:     which leaves the puzzles as they are;
+#:   - the multiple-solutions tutorial, on the retry panel after the first
+#:     completion: three pages, each a Confirm Button "Okay".
+PROMPT_ANSWERS = ("Colour Assist Off", "Okay")
+
+
+def prompt_button(buttons_text):
+    """The control to press for a game prompt on screen, or None. Pure."""
+    for label in PROMPT_ANSWERS:
+        m = re.search(r"button '([^']+)' parent='[^']*' text='" + re.escape(label) + "'",
+                      buttons_text)
+        if m:
+            return m.group(1)
+    return None
+
+
+def answer_prompts(log, most=6):
+    """Answer the game's one-off prompts as a player does, until none is up.
+    (pressed, text)."""
+    text, pressed = "", 0
+    for _ in range(most):
+        log.new()
+        dev("buttons", 1.0)
+        out = log.wait(["buttons: "], 4, 6, "the buttons")
+        time.sleep(0.2)
+        out += log.new()
+        text += out
+        name = prompt_button(out)
+        if name is None:
+            break
+        label = re.search(r"button '" + re.escape(name) + r"' parent='[^']*' text='([^']*)'", out)
+        say(6, f"      answering the game's prompt: {label.group(1) if label else name}")
+        log.new()
+        dev(f"press:{name}", 1.5)
+        text += log.new()
+        pressed += 1
+    return pressed, text
+
+
 def track_items(log):
     """(the track is on screen, [(position, level id)], text) from `sections`."""
     log.new()
@@ -4126,6 +4211,13 @@ def to_track(log, finished=False, most=40.0):
     while time.time() < end:
         state, menus, out = menu_state(log)
         text += out
+        # A game prompt over the level or the retry panel is answered first,
+        # as a player must before anything under it takes a click.
+        if state in ("GameplayModal_GameState", "RetryUI_GameState"):
+            pressed, out = answer_prompts(log)
+            text += out
+            if pressed:
+                continue
         step = route_step(state, menus)
         if step == "track":
             live, _items, out = track_items(log)
@@ -4172,6 +4264,9 @@ def open_slot(log, slots, slot, index, most=45.0):
             dev("state")
             out = log.wait(["state: gameState"], 8, 6, "the level")
             text += out
+            if "gameState=GameplayModal_GameState" in out:
+                text += answer_prompts(log)[1]
+                continue
             if any(level_is_up(line, index) for line in out.splitlines()
                    if "state: gameState" in line):
                 return True, text + settle_level(log, sent)
@@ -4277,6 +4372,9 @@ def check_arrow(log, plan):
         # The panel shows: its own Continue, the arrow a player presses,
         # once the panel has come in.
         for _ in range(5):
+            # The multiple-solutions tutorial comes up on this panel after a
+            # fresh install's first completion; a player closes it first.
+            text += answer_prompts(log)[1]
             pressed, out = press(log, "Continue Button", 1.0)
             text += out
             if pressed or any(mark in text for mark in AUTO_MOVE_MARKS):

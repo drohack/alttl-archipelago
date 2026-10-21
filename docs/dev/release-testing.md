@@ -407,6 +407,12 @@ It **cleans first, not after**, so re-running is always valid whatever the
 last run left behind, and it leaves a working install to poke at.
 `--clean-only` puts the install back to vanilla.
 
+The clean removes the mod's prompt memory (`BepInEx/alttl-prompts.json`) too,
+so the run meets the game's one-off prompts as a new player does and answers
+them by their labels (`answer_prompts`): Colour Assist Off on the first colour
+puzzle, and Okay through the three pages of the multiple-solutions tutorial on
+the first retry panel. The harness snapshot puts the developer's file back.
+
 `--assets DIR` says where the three release files are. The default is
 `release-test/`.
 
