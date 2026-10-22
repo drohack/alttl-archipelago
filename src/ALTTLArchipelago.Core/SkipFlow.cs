@@ -30,10 +30,10 @@ public enum SkipReturn
 
 /// <summary>
 /// One Skip, from the press to the charge. Pure: the plugin feeds it the
-/// game's events. droha, 2026-09-25: a Skip must work on every level - the
-/// game's own skip, or for a level it will not skip, release the locations,
-/// use the Skip and go back to the level select - and it is spent exactly
-/// once, only when it did something.
+/// game's events. A Skip works on every level - the game's own skip, or for a
+/// level it will not skip, release the locations, use the Skip and go back to
+/// the level select - and it is spent exactly once, only when it did
+/// something.
 ///
 /// The normal LevelComplete payout always runs; the game's LevelSkipped is
 /// what marks a completion as the skip's (Skipped), so the rest of the slot

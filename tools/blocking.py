@@ -1,7 +1,8 @@
 """Find ability-locked objects sitting on top of free ones.
 
-The question, from the plan's list of things generation could not prove: an
-ability-locked group is dimmed and immovable, so if one of its objects lies
+    py -3.13 tools/blocking.py <alttl-bounds-*.tsv> [HeldAbility ...]
+
+An ability-locked group is dimmed and immovable, so if one of its objects lies
 physically over a FREE group's objects, a part check the logic calls reachable
 might not be. Logic looser than the game is the dangerous direction - it is what
 makes a seed unwinnable rather than merely tedious.
@@ -13,8 +14,7 @@ for any set of abilities without going back into the game.
 
 This reports CANDIDATES, not verdicts. Whether an overlap actually prevents
 solving the free group depends on where its pieces need to travel, and that
-needs a person to try. Printing it as a verdict would be exactly the kind of
-false confidence that made three earlier cat-trap "verifications" worthless.
+needs a person to try.
 """
 import json
 import sys

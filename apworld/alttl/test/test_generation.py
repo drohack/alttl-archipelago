@@ -1,15 +1,15 @@
 """Generation and pool tests, one seed each.
 
-The categories mirror cw4's, chosen because each one caught a real bug there:
-the pool must be zero-sum against the locations, and anything the mod
+The pool must be zero-sum against the locations, and anything the mod
 dispatches on by string must be pinned here.
 
-WHAT THIS FILE DOES NOT PROVE: that a configuration fills. Constructing the
-class does run a fill, so a hard failure surfaces here - but on ONE seed, and
-on 2026-09-02 every class in this file was green while the fill was broken for
-nine configurations including the default. Seed-dependent behaviour belongs in
-test_fill_stress.py, which sweeps the option surface across many seeds. Assert
-seed-independent facts here, and put anything probabilistic there.
+WHAT THIS FILE DOES NOT PROVE: that a configuration fills. Each class that
+sets options also runs WorldTestBase.test_fill (an empty options dict skips
+it), so a hard failure surfaces here - but on ONE seed, and this file can be
+green while the fill is broken for other seeds. Seed-dependent
+behaviour belongs in test_fill_stress.py, which sweeps the option surface
+across many seeds. Assert seed-independent facts here, and put anything
+probabilistic there.
 """
 
 from . import bases
@@ -36,19 +36,15 @@ class TestDefaults(bases.ALTTLTestBase):
     def test_the_run_is_the_default_length(self):
         """The plan holds exactly puzzle_count puzzles.
 
-        Read from the option rather than written here as a number. It was 79
-        as a literal, and when the default moved to 70 this failed while
-        testing nothing that had broken - the name even said "full length",
-        which stopped being what the default meant.
+        Read from the option rather than written here as a number, so a new
+        default does not fail a test that checks nothing about it.
         """
         world = self.multiworld.worlds[self.player]
         self.assertEqual(apoptions.PuzzleCount.default, len(world.plan))
-        # 13, not 70/5 and no longer 14. Packs are UNIFORM now - the ramp that
-        # widened them as the run went on is gone, because a pack that varies
-        # is not the guarantee a pack is supposed to be. At the default 70 the
-        # layout is 5 open free then thirteen packs of 5; the size grows
-        # instead, uniformly, when the cap demands it, which is what turns a
-        # 79-puzzle run into blocks of 6. See items.pack_boundaries.
+        # 13, not 70/5: the first block of 5 is the free opening, then
+        # thirteen packs of 5. Packs are uniform; when the cap demands it the
+        # size grows uniformly instead (a 79-puzzle run is blocks of 6). See
+        # items.pack_boundaries.
         self.assertEqual(13, world.pack_total)
 
         # And uniform means uniform: every pack the same but the remainder.
@@ -82,15 +78,10 @@ class TestDefaults(bases.ALTTLTestBase):
     def test_the_campaign_is_actually_reachable(self):
         """The defaults must be able to draw an ordinary campaign puzzle.
 
-        THIS TEST REPLACES ITS OWN OPPOSITE. It used to assert that a base
-        level appears ONLY when it supplies a gap ability, which was true and
-        was the documented design - and the consequence, uncounted for months,
-        was that 57 of the 69 campaign puzzles could never be drawn at all.
-        Pass 2 fills by source, base was not a source, so the mechanic-coverage
-        reserve was the only door and it only ever opens for four abilities.
-
-        Now base_weight defaults to 10 and this asserts the opposite: at least
-        one campaign puzzle that serves no gap ability is in a default run.
+        At least one campaign puzzle that serves no gap ability is in a default
+        run, so base_weight really reaches pass 2. Without it the mechanic
+        reserve would be the only way in, and most of the campaign could never
+        be drawn.
         """
         world = self.multiworld.worlds[self.player]
         gaps = set(data.gap_abilities(slots._eligible(world.options)))
@@ -131,12 +122,9 @@ class TestDefaults(bases.ALTTLTestBase):
 
         A shared seed would build the same layout twice, which is the one thing
         a repeat is not supposed to be. Drawn without replacement per level in
-        slots.draw, so this is a guarantee rather than a probability.
-
-        Note this is NOT the bug that produced identical envelope levels in the
-        0.3.0 playtest: there the generation was fine and the MOD dropped the
-        baked seed at launch, falling back to the generator's stock layout.
-        Pinning it here keeps the two halves from being confused again.
+        slots.draw, so this is a guarantee rather than a probability. (The mod
+        must also pass the baked seed at launch, or the generator falls back
+        to its stock layout; that half is the mod's.)
         """
         world = self.multiworld.worlds[self.player]
         by_level = {}
@@ -153,42 +141,22 @@ class TestDefaults(bases.ALTTLTestBase):
     def test_a_drawer_cannot_be_emptied_before_it_opens(self):
         """Contents of a drawer must inherit the drawer's ability.
 
-        The 0.3.0 logic said Tool Drawer's 47 draggables needed no items at all,
-        while the game disabled the DrawerController until Drawer arrived -
-        so the card read as playable and the drawer would not open. The sweep
-        had recorded dependsOn: [] on every controller.
+        The game keeps the DrawerController disabled until Drawer arrives, so
+        nothing inside can be reached without it, but the sweep records
+        dependsOn: [] for these groups: the edges are added by hand.
 
         Asserted on the derived requirements rather than on levels.json, because
         the edge only matters once it has propagated through names.json into the
         part locations. If this fails with the JSON already fixed, names.json
         needs regenerating: dotnet run --project src/ALTTLArchipelago.DataTools -- names.
         """
-        # The groups whose objects live IN the drawer.
-        #
-        # THE CHALK JIGSAWS USED TO BE EXCLUDED HERE and the exclusion was
-        # wrong. The comment said they "are assembled on the desk, so
-        # requiring Drawer for them would mark a card blocked when it is
-        # playable" - and nothing was ever observed to support it.
-        # docs/history/verification-log.md records the opposite: "the drawer test
-        # written alongside the fix was wrong... The test was corrected to
-        # match the implementation, not the other way round."
-        #
-        # Settled by play on 2026-09-22, holding Jigsaw with Drawer withheld:
-        #
-        #   "the rest of the chalk pieces are behind the drawer, so i need to
-        #    be able to close it to get to them... the ones i was able to get
-        #    to just happened to be besides or inside the drawer"
-        #
-        # So all seven need Drawer. WHICH ones a player can touch is an
-        # accident of where they sit relative to a drawer frozen open, and the
-        # group cannot be finished either way. The mod reported every chalk
-        # group blocked=0 dimmed=0 while this was true - the gate is
-        # OCCLUSION, which no interactability census can see.
-        #
-        # The principle the old comment got backwards, kept because it is
-        # right: a missing edge makes a seed unwinnable and a spurious one
-        # only makes a card look busier. That argues for sweeping ambiguous
-        # cases IN, not leaving them out.
+        # The groups whose objects live IN the drawer. All seven chalk groups
+        # count: some chalk sits behind the drawer and is reachable only once
+        # the drawer can be closed (hand-tested). Which pieces a player can
+        # touch with the drawer frozen open is an accident of where they sit,
+        # and the gate is OCCLUSION, which no interactability census sees.
+        # When in doubt, sweep a group IN: a missing edge makes a seed
+        # unwinnable, a spurious one only makes a card look busier.
         contents = {
             ("NeatStreak_Tool Drawer", "Draggables"),
             ("NeatStreak_Tool Drawer", "Containables"),
@@ -205,9 +173,6 @@ class TestDefaults(bases.ALTTLTestBase):
             ("NeatStreak_Paper Plane Supplies", "Chalk Purple"),
             ("NeatStreak_Paper Plane Supplies", "Chalk Red"),
             ("NeatStreak_Paper Plane Supplies", "Chalk Yellow"),
-            # ("Workbench", "Draggables For Targets") left on 2026-09-24:
-            # droha played Workbench and that check never fired, so it is
-            # notALocation and has no part requirement left to check.
         }
 
         seen = set()
@@ -248,8 +213,7 @@ class TestDefaults(bases.ALTTLTestBase):
 
         Named the way the level select titles its sections - "Opening", then
         "Pack 1", "Pack 2" - so a hint points at something on the screen. It
-        read "Ch.2 Level 3" from vanilla's chapter sizes until 2026-09-28,
-        which a run's track has never shown.
+        never uses vanilla's chapter sizes, which a run's track does not show.
         """
         bounds = [5, 10, 15, 18]
         self.assertEqual("Opening, puzzle 1", pool._pack_and_position(0, bounds))
@@ -295,8 +259,8 @@ class TestNoArchive(bases.ALTTLTestBase):
 class TestGeneratorsOnly(bases.ALTTLTestBase):
     """The thinnest legal run: no archive, no mechanic coverage."""
 
-    # base_weight too, or the name stops being true - the campaign became a
-    # rollable source in 2026-09-09 and this run is meant to have exactly one.
+    # base_weight too: the campaign is a rollable source, and this run is
+    # meant to have exactly one.
     options = {"mechanic_coverage": 0, "archive_weight": 0, "base_weight": 0,
                "archive_packs": []}
 
@@ -317,9 +281,8 @@ class TestGeneratorsOnly(bases.ALTTLTestBase):
 class TestBothSourceWeightsZero(bases.ALTTLTestBase):
     """A yaml that asks for nothing must still generate.
 
-    All THREE weights, since the campaign became a source. With only two
-    zeroed this stopped exercising the fallback it was written for and quietly
-    became an ordinary base-weighted run.
+    All THREE weights: with only two zeroed this would be an ordinary run of
+    the third source, not the all-zero fallback it tests.
     """
 
     options = {"generator_weight": 0, "archive_weight": 0, "base_weight": 0}
@@ -329,8 +292,7 @@ class TestBothSourceWeightsZero(bases.ALTTLTestBase):
 
 
 class TestTinyRun(bases.ALTTLTestBase):
-    """The smallest legal run: 10 puzzles since 2026-09-25 (15 from
-    2026-09-23, 8 before that)."""
+    """The smallest legal run: 10 puzzles."""
 
     options = {"puzzle_count": 10, "pack_size": 5, "levels_to_beat": 40,
                "stars_to_collect": 300}
@@ -362,7 +324,7 @@ class TestTinyRun(bases.ALTTLTestBase):
 
 
 class TestTheFloorIsTwoFullPacks(bases.ALTTLTestBase):
-    """droha, 2026-09-25: the minimum is 10, two full packs at pack size 5."""
+    """The minimum run is 10, two full blocks at pack size 5."""
 
     options = {"puzzle_count": 10, "pack_size": 5}
 
@@ -377,8 +339,8 @@ class TestTheFloorIsTwoFullPacks(bases.ALTTLTestBase):
 
 
 class TestStarGoal(bases.ALTTLTestBase):
-    """droha, 2026-09-28: the star goal counts stars, "it's number of
-    solutions" - not puzzles with every check done."""
+    """The star goal counts stars, one per solution found - not puzzles with
+    every check done."""
 
     options = {"goal": "collect_stars", "stars_to_collect": 12}
 
@@ -425,7 +387,7 @@ class TestStarGoal(bases.ALTTLTestBase):
 
 
 class TestTheOldStarGoalNameStillLoads(bases.ALTTLTestBase):
-    """0.4.3 yamls say `goal: star_levels`; it is an alias of collect_stars."""
+    """Older yamls say `goal: star_levels`; it is an alias of collect_stars."""
 
     options = {"goal": "star_levels"}
 
@@ -448,8 +410,8 @@ class TestNoAbilityLocks(bases.ALTTLTestBase):
 
 
 class TestTheFillerSplit(bases.ALTTLTestBase):
-    """droha, 2026-09-28: each trap its own share of the filler, then the
-    rest split evenly between more Hint Pages and Background Reset Tokens."""
+    """Each trap is its own share of the filler, then the rest is split
+    evenly between more Hint Pages and Background Reset Tokens."""
 
     def _counts(self):
         names = [i.name for i in self.multiworld.itempool]
@@ -523,8 +485,8 @@ class TestAllTraps(bases.ALTTLTestBase):
 
 
 class TestMaximumCoverage(bases.ALTTLTestBase):
-    """4 exhausts Drawer's entire supply of four levels; 6 cannot be met at
-    all and must degrade rather than fail."""
+    """Without DLC, Drawer is on only five levels, so a coverage of 6 cannot
+    be met and must degrade rather than fail."""
 
     options = {"mechanic_coverage": 6}
 
@@ -535,25 +497,19 @@ class TestMaximumCoverage(bases.ALTTLTestBase):
 class TestTheReserveLeavesRoomOnAShortRun(bases.ALTTLTestBase):
     """The mechanic reserve must not consume every slot of a small seed.
 
-    THIS IS THE 0.3.2 RELEASE-GATE REGRESSION, pinned. Reserving one level per
-    ability sounds harmless and is, at length; on the smallest legal run it
-    demanded twelve abilities plus extra copies of the gap four from eight
-    slots, could never satisfy that, and spent all eight trying - picking at
-    every step whichever level covered the MOST abilities, which is the most
-    elaborate hand-made puzzle available.
-
-    The result generated and passed every unit test, because a mechanic being
-    PRESENT was all anything asked. What it could not do was be played: the
-    e2e deadlocked at 2 of 8, waiting on four abilities behind levels it could
-    not reach, and 11 of 21 checks failed where 0.3.1 scored 21/21.
+    Reserving one level per ability is harmless at length; on the smallest
+    run the demand (every base ability plus extra copies of the gap ones)
+    cannot be met, and the reserve picks whichever level covers the MOST
+    abilities - the most elaborate hand-made puzzles, which a short run cannot
+    bootstrap from. A run like that generates and has every mechanic PRESENT,
+    yet deadlocks in play.
 
     So the assertion is about BALANCE, not presence: pass 2's weighted draw
     has to get a share of the run, because that is where the ordinary,
     single-mechanic levels come from.
     """
 
-    # The smallest legal run, which is 10 since 2026-09-25. The regression
-    # below was found at the old floor of 8.
+    # The smallest legal run.
     options = {"puzzle_count": 10, "levels_to_beat": 10}
 
     def test_the_run_is_not_all_reserve_levels(self):
@@ -615,9 +571,8 @@ class TestAchievements(bases.ALTTLTestBase):
                 self.assertTrue(set(beaten["abilities"]) <= set(req["abilities"]))
 
     def test_an_achievement_can_hold_progression(self):
-        """A check like any other once the option is on (droha, 2026-09-29:
-        "then what's the point of enabling them?"); a Skip sends it, so a
-        hard one never has to block a run."""
+        """A check like any other once the option is on; a Skip sends it, so
+        a hard one never has to block a run."""
         world, awarded = self._awarded()
         progression = world.create_item(items.PROGRESSIVE_PACK)
         for name in awarded:

@@ -15,13 +15,11 @@ namespace ALTTLArchipelago;
 /// Split corner to corner rather than into two rectangles, which is what a card
 /// tilted on the track needs in order to still read at a glance.
 ///
-/// The card's own text is left completely alone. A level's name is its name - a
-/// tracker that rewrote it to "[LOCKED] Books 3" was rejected, and rightly: the
-/// badge carries the state and the name carries the name.
+/// The card's own text is left completely alone: the badge carries the state
+/// and the name carries the name.
 ///
-/// The drawing (Badges.Cards.cs) is ported from the marker probe that was
-/// checked by eye in game. What is new is where the state comes from - SlotProgress, reading the
-/// generator's own requirements table.
+/// The drawing is in Badges.Cards.cs. The state comes from SlotProgress,
+/// reading the generator's own requirements table.
 /// </summary>
 internal static partial class Badges
 {
@@ -29,7 +27,11 @@ internal static partial class Badges
 
     private static readonly Color Red = new Color(0.85f, 0.20f, 0.20f);
 
-    /// <summary>Fallback only - the game's own star colour is preferred.</summary>
+    /// <summary>
+    /// The gold of the mod's own stars (the Complete badge, the goal counter's
+    /// star, the Complete overview dot); the game's star tint is not read
+    /// (FindStar).
+    /// </summary>
     private static readonly Color FallbackStar = new Color(0.98f, 0.80f, 0.25f);
 
     internal static void Reset()
@@ -68,15 +70,13 @@ internal static partial class Badges
     ///
     /// The connected tag polls every 0.5s and the overview dots every 1s, on
     /// free-running timers that know nothing about the menu opening. Open the
-    /// level select at the wrong moment in that cycle and you watch the
-    /// Archipelago furniture arrive after the screen has already settled -
-    /// reported as "the level select takes a moment to pop in all of the
-    /// archipelago stuff. it's kind of jarring."
+    /// level select at the wrong moment in that cycle and the Archipelago
+    /// furniture would arrive after the screen has already settled.
     ///
     /// Polling is still the right shape - there is no single reliable event
     /// for every route into that menu, which is why the track rebuild is on a
-    /// timer too. What was wrong was letting a poll that exists to CATCH
-    /// changes also decide when the FIRST paint happens.
+    /// timer too. But a poll that exists to CATCH changes should not also
+    /// decide when the FIRST paint happens.
     /// </summary>
     internal static void RepaintSoon()
     {
@@ -91,8 +91,8 @@ internal static partial class Badges
     /// <summary>
     /// A right-aligned label in the overlay's top-right corner.
     ///
-    /// Factored out when the counter arrived: the connected tag and the goal
-    /// counter are the same object bar a position, so both are built here.
+    /// The connected tag and the goal counter are the same object bar a
+    /// position, so both are built here.
     /// The ability pills are laid out their own way (Badges.AbilityPills.cs).
     /// </summary>
     private static TextMeshProUGUI? MakeCorner(string name, Transform root,

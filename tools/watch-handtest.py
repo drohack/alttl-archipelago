@@ -1,10 +1,10 @@
-"""Watch the game while droha hand-tests: each useful log line as it arrives,
-and a crash the moment the game dies.
+"""Watch the game during a hand test: each useful log line as it arrives, and
+a crash the moment the game dies.
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/watch-handtest.py [--minutes 15] [--until REGEX]
         [--errors-only] [--wait-for-game SECONDS] 2>/dev/null
 
-Run it with run_in_background before asking droha to play. Beside a probe
+Run it with run_in_background before the player starts. Beside a probe
 that prints its own progress, pass --errors-only (nothing is printed until a
 crash, an error or the end, so the probe's lines stay the ones on screen) and
 --wait-for-game 300 (start it before the probe launches the game). It exits,
@@ -12,7 +12,7 @@ and so wakes the session, on the first of:
   - the game closing or crashing (the Windows crash record is printed if any),
   - an Error, Fatal or Exception line from any plugin,
   - an exception from the GAME in Unity's Player.log, with the top of its
-    stack (those never reach LogOutput.log),
+    stack (they reach LogOutput.log only when BepInEx.cfg sets WriteUnityLog),
   - a log line matching --until (e.g. 'LevelComplete +id=Fruit Stickers'),
     2 s after it, so the other solves of that moment print too (a level's last
     part and its completion land in the same second),
@@ -33,10 +33,9 @@ from harness_env import GAME  # noqa: E402  (src/GameDir.props, not a literal)
 LOG = os.path.join(GAME, "BepInEx", "LogOutput.log")
 EXE = "A Little To The Left.exe"
 
-#: Unity's own log. The GAME's exceptions land here and in the BepInEx
-#: console, never in LogOutput.log - a NullReferenceException in
-#: LevelInterface.CheckWinCondition went unseen until droha pasted it from the
-#: console (2026-09-28: "please watch out for errors").
+#: Unity's own log. The GAME's exceptions (e.g. a NullReferenceException in
+#: LevelInterface.CheckWinCondition) always land here; they reach
+#: LogOutput.log only when BepInEx.cfg sets WriteUnityLog.
 PLAYER_LOG = os.path.join(os.environ.get("USERPROFILE", ""), "AppData", "LocalLow",
                           "maxinferno", "A Little To The Left", "Player.log")
 UNITY_ERROR = re.compile(r"Exception[:\s]")

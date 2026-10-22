@@ -68,8 +68,6 @@ class TestPlayerYaml(unittest.TestCase):
         # THIS world's options only. ALTTLOptions inherits the whole of
         # PerGameCommonOptions - plando, item links, start inventory and the
         # rest - and those are Archipelago's to document, not this template's.
-        # The first version of this test demanded all of them and failed
-        # asking for a description of "plando_items".
         common = set(PerGameCommonOptions.type_hints)
         self.options = set(ALTTLOptions.type_hints) - common
         self.common = common

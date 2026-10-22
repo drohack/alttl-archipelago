@@ -24,21 +24,19 @@ internal static partial class Badges
     /// Colour the overview strip along the bottom of the level select, so the
     /// shape of the run is readable without scrolling it.
     ///
-    /// Reached through Transform, deliberately. The typed route is
-    /// LevelsOverviewScrollbar.levelOverviewItems, which is index-parallel to
-    /// LevelSelect.Levels and therefore to Track._plan - its element type
-    /// could not be confirmed when this was written. It is List&lt;Image&gt;,
-    /// and DrawShutSquaresLocked below uses it; this poll still searches, and
+    /// Reached through Transform. The typed route is
+    /// LevelsOverviewScrollbar.levelOverviewItems (a List&lt;Image&gt;,
+    /// index-parallel to LevelSelect.Levels and therefore to Track._plan),
+    /// which DrawShutSquaresLocked below uses; this poll searches instead, and
     /// every API it uses is UnityEngine.Transform, GameObject and Image, so
     /// the worst case is that the search finds nothing and the strip stays as
     /// it was.
     ///
     /// A tinted CHILD rather than a tint on the dot itself: the game repaints
     /// these from UpdateOverviewAppearance whenever anything unlocks, and
-    /// recolouring its own Image would be undone at a moment we do not control
-    /// - the lesson already recorded in docs/history/verification-log.md about
-    /// recolouring the game's graphics. The overlay survives that, and the poll
-    /// puts back anything a rebuild removed.
+    /// recolouring its own Image would be undone at a moment we do not
+    /// control. The overlay survives that, and the poll puts back anything a
+    /// rebuild removed.
     /// </summary>
     internal static void TickOverviewDots()
     {
@@ -73,10 +71,9 @@ internal static partial class Badges
             var dot = strip.GetChild(i);
             if (dot == null) continue;
 
-            // A pack not opened yet keeps the game's own locked look instead of
-            // our red, which is also what a card locked by an ability gets.
-            // droha, 2026-09-25: "it's hard to tell how many packs you actually
-            // have open" - wanted an empty box on the strip for those packs.
+            // A pack not opened yet keeps the game's own locked look (an empty
+            // box) instead of our red, which a card locked by an ability also
+            // gets, so the strip shows how many packs are open.
             var slot = Track.SlotAt(i);
             if (slot < 0 || !state.IsOpen(slot))
             {
@@ -107,9 +104,7 @@ internal static partial class Badges
                 // on this card right now - and for a beaten card that still
                 // owes unreachable checks the answer is no, exactly as for a
                 // locked one; its card badge is the same red square too. The
-                // star is for a card with nothing left at all (droha,
-                // 2026-09-24: "red, red/green, green, yellow star; no
-                // overlapping").
+                // star is for a card with nothing left at all.
                 //
                 // It still needs its own case rather than falling to the
                 // default below: `default: continue` skips Paint entirely,
@@ -124,11 +119,9 @@ internal static partial class Badges
     }
 
     /// <summary>
-    /// Put (or update) the tinted overlay on one overview dot.
-    ///
-    /// Extracted when the finale needed the same treatment from a second
-    /// place in the loop. A tinted CHILD rather than the dot's own Image, for
-    /// the reason in TickOverviewDots: the game repaints these itself.
+    /// Put (or update) the tinted overlay on one overview dot. A tinted CHILD
+    /// rather than the dot's own Image, for the reason in TickOverviewDots:
+    /// the game repaints these itself.
     /// </summary>
     private static void Paint(Transform dot, Color colour, bool split)
     {
@@ -182,11 +175,8 @@ internal static partial class Badges
     /// save row says: the strip's half of Track.DrawLockedIfShut.
     ///
     /// The game draws a square from the LEVEL's save row, and every copy of a
-    /// level in the run shares one. droha, 2026-09-28, on an unopened Pack 3
-    /// whose Batteries (Randomized) and Stamps (Randomized) squares were solid
-    /// because their copies in the opening are open. On that strip the six
-    /// solid squares in shut packs were exactly the copies of a level open in
-    /// the first 15 slots; the other 47 were outlines.
+    /// level in the run shares one, so a square in a shut pack would draw
+    /// solid whenever a copy of its level is open elsewhere in the run.
     ///
     /// Two methods set a square's sprite (the interop's xref cache):
     /// UpdateOverviewAppearance, for every square, called by LayoutOverview,
@@ -215,13 +205,10 @@ internal static partial class Badges
             var unlocked = bar.unlockedSprites;
             if (squares == null || locked == null || unlocked == null) return;
 
-            // THE COLOUR TOO. With the sprite swapped, some squares still wore
-            // the game's highlightColor: cream outlines among white ones, 35
-            // of 65 shut squares, matching no field of their levels' save
-            // rows (measured 2026-09-28 on the run's seed served fresh over
-            // its finished save, every level there finished). The locked
-            // look is the outline in regularColor, as every locked square in
-            // 0.4.3's own screenshot is.
+            // THE COLOUR TOO. With the sprite swapped, some squares still wear
+            // the game's highlightColor - cream outlines among white ones -
+            // matching no field of their levels' save rows. The locked look
+            // is the outline in regularColor.
             var plain = bar.regularColor;
 
             var from = only < 0 ? 0 : only;
@@ -276,9 +263,10 @@ internal static partial class Badges
     /// Shrink the overview strip until it fits the screen.
     ///
     /// The game sizes this for its own widest campaign, about 85 cards. A run
-    /// inserts a pack divider between blocks, so 79 puzzles builds 92 cards
-    /// and the strip runs off the edge - reported from a full-length run. The
-    /// default of 70 puzzles fits as it is, but a run may ask for up to 130
+    /// inserts a divider before every block after the first and before the
+    /// credits, so 79 puzzles builds 94 cards
+    /// and the strip runs off the edge. The default of 70 puzzles fits as it
+    /// is, but a run may ask for up to 130
     /// (146 cards) and should not be punished with a strip it cannot see the
     /// end of.
     ///
@@ -289,11 +277,10 @@ internal static partial class Badges
     /// AND THE BAR NARROWED WITH IT. The strip sits in 'Levels Overview
     /// Scrollbar', which carries the Unity Scrollbar the player drags and its
     /// Scroll Handle, and which the game sizes to the unscaled dots. Scaling
-    /// only the strip left that bar 3037 wide on a 1920 screen at 130
-    /// puzzles, its ends 558 past each edge, so a drag reached about the
-    /// middle 62% of the track and the handle was drawn off-screen (droha,
-    /// 2026-09-28; measured with DevTools `uitree`). The bar is centred and
-    /// the strip is anchored to its left edge, so narrowing the bar by the
+    /// only the strip leaves that bar wider than the screen (3037 on a 1920
+    /// screen at 130 puzzles, DevTools `uitree`), so a drag reaches only the
+    /// middle of the track and the handle is drawn off-screen. The bar is
+    /// centred and the strip is anchored to its left edge, so narrowing the bar by the
     /// same factor puts the scaled dots exactly inside it, centred, with the
     /// drag range and the handle on screen. Its width, not its scale: the
     /// game squeezes the bar's scale when it is grabbed.
@@ -353,8 +340,7 @@ internal static partial class Badges
 
             // Said out loud once per distinct result (ReportFit), whatever the
             // verdict, and again after Badges.Reset. A fit pass that only
-            // logs when it acts is indistinguishable from one that never ran,
-            // and that is exactly how the first attempt at this looked.
+            // logs when it acts is indistinguishable from one that never ran.
             ReportFit($"{strip.childCount} dots span {span:0} in {room:0}");
 
             if (span <= 0f || room <= 0f) return;
@@ -389,14 +375,14 @@ internal static partial class Badges
     /// <summary>
     /// Room for the end dots themselves, which the leftmost-to-rightmost span
     /// of CENTRES leaves out, and a little air past them. At 24 a 130-puzzle
-    /// strip touched both screen edges (2026-09-28: 0 and 4 px at 720p); the
-    /// opening's squares are wider than a dot.
+    /// strip touches both screen edges at 720p; the opening's squares are
+    /// wider than a dot.
     /// </summary>
     private const float DotAllowance = 64f;
 
     /// <summary>
     /// How small the strip may get. At the maximum 130 puzzles (146 cards) it
-    /// needs 0.60 (measured 2026-09-28), so this floor is only reached by
+    /// needs 0.60, so this floor is only reached by
     /// something unforeseen - and a strip too small to read is no more useful
     /// than one that overflows.
     /// </summary>
@@ -405,12 +391,11 @@ internal static partial class Badges
     /// <summary>
     /// How much width the strip actually has, in its own units.
     ///
-    /// THE IMMEDIATE PARENT IS THE WRONG ANSWER and measuring it is why the
-    /// first version of this never fired. The strip sits inside
-    /// 'Levels Overview Scrollbar', whose width TRACKS ITS CONTENT: with 92
-    /// dots it measured 2025 against a span of 2026, so the ratio was 0.9995
-    /// and nothing ever looked like it overflowed. The real viewport is two
-    /// levels up - 'Level Select' at 1920, the screen width.
+    /// THE IMMEDIATE PARENT IS THE WRONG ANSWER. The strip sits inside
+    /// 'Levels Overview Scrollbar', whose width TRACKS ITS CONTENT (with 92
+    /// dots, 2025 against a span of 2026), so nothing would ever look like it
+    /// overflowed. The real viewport is two levels up - 'Level Select' at
+    /// 1920, the screen width.
     ///
     /// So take the NARROWEST ancestor. A content-sized box is by definition
     /// at least as wide as its content, so it can never be the smallest; the
@@ -446,9 +431,9 @@ internal static partial class Badges
 
     /// <summary>
     /// The container holding one dot per card, found by name because its type
-    /// could not be pinned offline. Searched breadth-first from the track and
-    /// then from the scene root above it, since the strip is a sibling of the
-    /// track rather than a child.
+    /// could not be pinned offline. Searched depth-first from the scene root
+    /// above the track, since the strip is a sibling of the track rather than
+    /// a child.
     /// </summary>
     private static Transform? FindOverviewStrip(Transform from)
     {

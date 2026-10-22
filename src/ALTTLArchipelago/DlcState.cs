@@ -6,23 +6,19 @@ namespace ALTTLArchipelago;
 /// Which DLC the player owns, read on the MAIN THREAD and remembered.
 ///
 /// WHY THIS IS NOT READ WHERE IT IS USED. The answer is wanted at connect, to
-/// refuse a seed built with a DLC that is not installed - and Connection runs
-/// its login inside a Task.Run, with its own docstring saying "never touch
-/// Unity from here". Reading GameManager.Instance.DLCManager on that thread
-/// threw NullReferenceException every time, and because the read fails open
-/// the only symptom was one warning line and a guard that silently stopped
-/// guarding:
-///
-///     could not read which DLC is installed (NullReferenceException);
-///     the seed's DLC requirement will not be checked
-///
-/// So the value is collected here, from Update, and the connect path reads
-/// what was collected.
+/// refuse a seed built with a DLC that is not installed, and Connection runs
+/// its login off the main thread (Connection.ConnectAsync). Reading
+/// GameManager.Instance.DLCManager from that thread throws
+/// NullReferenceException, and because the check fails open, the seed's DLC
+/// requirement would go unchecked. So the value is collected here, from
+/// Update, and the connect path reads what was collected
+/// (Connection.InstalledDlcOrNull).
 ///
 /// POLLED RATHER THAN READ ONCE, because the manager is not ready at startup:
 /// AuthenticateAllDLCs is a coroutine, and with AutoConnect the login begins
-/// while the title screen is still coming up. Polling stops as soon as it gets
-/// an answer, so the steady-state cost is one null check per frame.
+/// while the title screen is still coming up, so the answer can arrive after
+/// the connect asks for it. Polling stops as soon as it gets an answer, so the
+/// steady-state cost is one null check per frame.
 /// </summary>
 internal static class DlcState
 {

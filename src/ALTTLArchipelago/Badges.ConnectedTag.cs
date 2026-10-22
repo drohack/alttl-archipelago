@@ -16,18 +16,14 @@ internal static partial class Badges
     /// <summary>
     /// Say whether the run is connected, on the level select.
     ///
-    /// The main menu has had this since the pane was built
-    /// (ConnectionPane.RefreshMenuIndicator), but the level select is where a
-    /// player actually spends the run, and it was the one screen that never
-    /// said. Losing the server mid-session is otherwise invisible until a check
-    /// fails to land.
+    /// The main menu says it too (ConnectionPane.RefreshMenuIndicator), but
+    /// the level select is where a player actually spends the run. Losing the
+    /// server mid-session is otherwise invisible until a check fails to land.
     ///
-    /// Parented to the toast overlay rather than to the track. The track
-    /// scrolls and is rebuilt whenever a pack arrives, and the main menu's own
-    /// version of this needed a rich-text prefix on an existing label
-    /// specifically because a free-standing object lost to that screen's
-    /// layout. The overlay is the mod's own screen-space canvas, so it has no
-    /// layout to lose to and nothing rebuilds it.
+    /// Parented to the toast overlay rather than to the track, which scrolls
+    /// and is rebuilt whenever a pack arrives. The overlay is the mod's own
+    /// screen-space canvas, so it has no layout to lose to and nothing
+    /// rebuilds it.
     ///
     /// Four states, matching the menu exactly - including "offline run", which
     /// is playing from the local cache and is NOT the same as having no run.

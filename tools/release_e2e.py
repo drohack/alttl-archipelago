@@ -23,8 +23,9 @@ IT CLEANS FIRST, NOT AFTER. Re-running is therefore always valid whatever
 state the last run left behind, and the install is left working so a person
 can look at it. `--clean-only` is how you get back to vanilla.
 
-WHAT IT NEVER TOUCHES: save1.json, the campaign. Its hash is taken before the
-run and compared after, and that comparison is one of the assertions - a
+WHAT IT NEVER TOUCHES: save1.json, the campaign. Its progress fields are read
+before the run and compared after (campaign_progress), and that comparison is
+one of the assertions - a
 randomized run writing into the player's own save is the worst thing this mod
 could do, and it is invisible unless something checks.
 
@@ -67,22 +68,17 @@ AP = os.path.join(REPO, "Archipelago")
 PORT = 38281
 SLOT = "droha"
 
-#: Run size. --quick lowers these; see main().
-#:
-#: The full run is a RELEASE GATE - a real game, a real MultiServer, eight
-#: puzzles played to the credits, about fifteen minutes. It is the wrong tool
-#: for "did this edit break anything", and using it that way once cost twelve
-#: runs and about three hours to land one set of fixes.
+#: Run size. The full run is a RELEASE GATE - a real game, a real
+#: MultiServer, every puzzle played to the credits. It is the wrong tool for
+#: "did this edit break anything".
 #:
 #: --quick answers that question instead: no throwaway arrow session,
 #: ability locks off, cat traps off, every correctness check kept - the
 #: error census, the mod-versus-harness reconciliation, the campaign-save
-#: isolation. What it gives up is coverage of the arrow, the pause-menu
-#: Exit, and the launch count, which are the parts that need a second
-#: session.
+#: isolation. What it gives up is the arrow and the pause-menu Exit, which
+#: need a second session; the launch-count check expects one launch instead
+#: of two.
 #:
-#: FIFTEEN. It was eight until 2026-09-23, when the option's floor rose to 15;
-#: the floor is 10 since 2026-09-25 and the gate stays at 15 (three packs).
 #: PUZZLES is never reassigned, by --quick or by anything else, so the
 #: speedup quick buys is the second session and the stalls, not a shorter run.
 PUZZLES = 15
@@ -91,25 +87,19 @@ PUZZLES = 15
 #: carry. How many that BUYS is items._pack_cap's call, not ours - it is
 #: round(puzzle_count * 0.18), so the opening and the pack count both come
 #: from the generator's boundaries. 15 puzzles at 5 is [5, 10, 15]: the free
-#: opening and two packs. Asserting a pack count here instead of reading the
-#: generator's boundaries is what made 'the run has 2 packs' fail on every
-#: run for as long as the cap has existed.
+#: opening and two packs. The checks read the generator's boundaries rather
+#: than assert a pack count of their own.
 PACK_SIZE = 5
 
 #: solve_level writes this into the text it returns when a level has no
-#: unsolved controllers left and the game still will not complete it.
-#:
-#: A CONSTANT because the first version of this was two string literals,
-#: and they did not match: play() grepped for "waiting for the completion",
-#: which is a say() to stdout, while the text it searched is the game log.
-#: The skip path could never fire and nothing said so - the run just
-#: stalled the way it had before the fix. One name removes the whole bug
-#: class; self_test asserts it is used on both sides.
+#: unsolved controllers left and the game still will not complete it. One
+#: constant for the writer and the reader (play() greps for it), so the two
+#: cannot drift apart; self_test asserts it is used on both sides.
 EXHAUSTED_MARK = "harness: level exhausted, no completion"
 
 #: Written into the transcript when the harness starts going back over levels
 #: it has already beaten, so the phase is visible when reading a run. Nothing
-#: is excluded on the strength of it - see the error census, which used to.
+#: is excluded on the strength of it, the error census included.
 REVISIT_MARK = "harness: revisit pass begins"
 
 #: Written when a Skip was about to land on a level other than the one it
@@ -143,9 +133,10 @@ def skip_outcome(text):
 
     The mod charges once the Skip has done something: the game skipped (the
     payout lands inside SkipLevel, so `spent one` follows it), or, where the
-    game will not skip, the mod released the slot itself (2026-09-25).
+    game will not skip, the mod released the slot itself.
     `waiting` means the game may still skip late; if nothing lands, the Skip
-    did nothing. `not used` is what the mod said before 2026-09-25.
+    did nothing. `not used` is matched too, though Skips.cs writes no such
+    line.
     """
     if "skip: not used" in text:
         return "not used"
@@ -185,9 +176,8 @@ def skip_target_ok(text, index):
     `text` is everything logged since the level was opened. The level must
     be the loaded one, AND nothing may have completed it this visit: after
     a completion the mod queues the next slot, and `state` keeps reporting
-    the finished level until the completion screen ends - measured by
-    probe-skip-beaten --target pencils, 2026-09-24. The gate's Skip landed
-    on Fruit Stickers 11 s after beaten Pencils completed again.
+    the finished level until the completion screen ends (probe-skip-beaten
+    --target pencils shows it), so a Skip sent then lands on the next level.
     """
     if "LevelComplete " in text or "navigation: next" in text:
         return False
@@ -198,8 +188,7 @@ def skip_target_ok(text, index):
 def await_skip_target(log, index, tries=10):
     """Ask the game what is running until level `index` has finished loading
     or something else is running. Returns the state text; judge it with
-    skip_target_ok. boot_level returns at Gameplay_GameState, which can be
-    a beat before loaded=True."""
+    skip_target_ok."""
     text = ""
     for _ in range(tries):
         log.new()
@@ -256,8 +245,7 @@ PHASE_NAMES = {1: "clean", 2: "assets", 3: "world", 4: "seed", 5: "arrow",
                6: "play", 7: "save"}
 
 #: Steps 1 to SETUP_PHASES prepare the install and the seed; the rest are
-#: the test itself. droha: "it should say it's doing setup then and actually
-#: doing the gate".
+#: the test itself.
 SETUP_PHASES = 4
 
 
@@ -272,9 +260,7 @@ def say(phase, msg):
 
     Setup: `[setup 2/4 assets]`. The test: `[gate 1/3 arrow]`, and during
     play `[gate visit 4/17 | 2/15 beaten]`, the visit counted against the
-    seed's paper plan. droha: "it's really hard to tell how far along the
-    test is", then "shouldn't we know exactly how many of each ... we are
-    doing? This is a set seed".
+    seed's paper plan, so one line says how far along the run is.
     """
     name = PHASE_NAMES.get(phase, "")
     if phase == PLAY_PHASE and _progress is not None:
@@ -323,14 +309,9 @@ def first_clearable(numbers, judge, report):
 
 
 #: Every line this gate prints also lands here, overwritten at the start of
-#: each run, so a run in progress can be watched without a status bar.
-#:
-#: The gate takes about fifteen minutes and prints throughout, but that output
-#: only ever existed in whatever file the caller happened to redirect into -
-#: a path nobody else could guess. droha runs it from an editor pane that
-#: shows neither the background process nor its output: "i don't even see if
-#: you have a process running in the background". A FIXED path is the whole
-#: point. Open it once, leave it open, and the editor reloads it as it grows.
+#: each run, so a run in progress can be watched without a status bar. A
+#: FIXED path is the point: open it once in an editor and it reloads as it
+#: grows.
 PROGRESS = os.path.join(REPO, "testserver", "logs", "e2e-progress.txt")
 
 
@@ -399,50 +380,25 @@ def read_save(path):
         return None
 
 
-#: Campaign fields a run is allowed to move, and why.
-#:
-#: saveTimestamp changes on any write at all. dailyTidyProgress rolls its own
-#: calendar forward: the game appends one history entry per day it has not seen
-#: yet, at LAUNCH, before an Archipelago session exists and therefore before
-#: SaveRedirect is armed. Vanilla does this whether the mod is installed or not.
-#: Fields the campaign save may legitimately differ in after a run.
-#:
-#: playerPrefs is the interesting one and it was NOT here until 0.3.3, which
-#: means this check had been passing by luck. SaveRedirect.MirrorSettingsToCampaign
-#: copies playerPrefs from the run save into the campaign save ON PURPOSE -
-#: "SETTINGS ONLY, and that is the whole design", because droha's volume and
-#: resolution changes made inside a run must not be lost when they go back to
-#: the campaign. So a run is EXPECTED to move this field, and the check only
-#: stayed green while no setting happened to change during a run. It went red
-#: the first time one did: the harness sets a window size, the mod records the
-#: resolution, and the mirror does its job.
-#:
-#: What still protects the player is unchanged: levelCompletionData and every
-#: other progress field are compared, the daily count is pinned separately,
-#: and SettingsSpliceTests in Core asserts the splice touches playerPrefs and
-#: nothing else - which is the property that makes ignoring it safe here.
 #: Fields in the campaign save that are not campaign PROGRESS, so a run
-#: touching them is not the failure this check exists to catch.
+#: moving them is not the failure this check exists to catch. Everything that
+#: carries progress is still compared: levelCompletionData,
+#: archiveCompletionData, lastPlayedLevels, newGamePlus and the rest.
 #:
-#: Everything that carries progress is still compared: levelCompletionData,
-#: archiveCompletionData, lastPlayedLevels, newGamePlus and the rest. Each
-#: name below is here because it moved for a reason that had nothing to do
-#: with the run, and left this check crying wolf.
-#:
-#: installedDlc is the newest, added 2026-09-17. The game records which DLC
-#: it authenticated at startup, so the FIRST launch after buying one
-#: rewrites it - which looked exactly like a run writing to the campaign
-#: save. It is not:
-#:
-#:   - the mod never writes it. Its only mention of DLC installation is
-#:     Connection.InstalledDlcOrNull, which READS DLCManager.DLCInfo to
-#:     decide whether to refuse a seed.
-#:   - the game saves without the mod at all. tools/levelsweep.py parks the
-#:     plugin out of BepInEx entirely and the game still logs "Game Saved
-#:     to: save1.json" during those runs.
-#:
-#: So it is the game keeping its own books about what the player owns, and
-#: nothing the mod could prevent or should be blamed for.
+#: - saveTimestamp changes on any write at all.
+#: - dailyTidyProgress rolls its own calendar forward: the game appends one
+#:   history entry per day it has not seen yet, at LAUNCH, before an
+#:   Archipelago session exists and so before SaveRedirect is armed. Vanilla
+#:   does this with or without the mod. The daily count is pinned separately.
+#: - playerPrefs: SaveRedirect.MirrorSettingsToCampaign copies it from the run
+#:   save into the campaign save ON PURPOSE, so volume and resolution changes
+#:   made inside a run are kept (the harness itself sets a window size).
+#:   SettingsSpliceTests in Core asserts the splice touches playerPrefs and
+#:   nothing else, which is what makes ignoring it safe here.
+#: - installedDlc: the game records which DLC it authenticated at startup, so
+#:   the first launch after buying one rewrites it. The mod never writes it
+#:   (Connection.InstalledDlcOrNull only READS DLCManager.DLCInfo), and the
+#:   game saves with the mod parked too.
 IGNORED_CAMPAIGN_FIELDS = ("saveTimestamp", "dailyTidyProgress",
                            "playerPrefs", "installedDlc")
 
@@ -450,17 +406,12 @@ IGNORED_CAMPAIGN_FIELDS = ("saveTimestamp", "dailyTidyProgress",
 def campaign_progress(path):
     """What a run must never touch, as a comparable value.
 
-    NOT a hash of the file, and that distinction cost a full run to diagnose.
-    A sha caught the daily calendar rolling over on 2026-09-07 and reported it
-    as the run writing to the campaign save - the run had written nothing, and
-    levelCompletionData was identical. Worse, it was a once-per-day failure:
-    the same build passed on a second run the same day, so the check was
-    green except for the first run after midnight, which is exactly the
-    pattern that teaches people to ignore a red result.
-
-    So compare the fields that carry actual campaign progress, and pin the
-    daily completion count separately - that one IS ours to protect, since a
-    run finishing a 995-1000 puzzle used to credit a real daily.
+    NOT a hash of the file: the game rolls the daily calendar forward at
+    launch (see IGNORED_CAMPAIGN_FIELDS), so a hash fails the first run
+    after midnight with nothing written by the run. So compare the fields
+    that carry actual campaign progress, and pin the daily completion count
+    separately - that one IS ours to protect, since a run finishing a
+    995-1000 puzzle must not credit a real daily.
     """
     data = read_save(path)
     if data is None:
@@ -472,12 +423,8 @@ def campaign_progress(path):
 def campaign_diff(before, after):
     """Which top-level fields moved, for the failure line.
 
-    A bare "the campaign progress is untouched: FAIL" is the most alarming
-    line this harness can print and it says nothing about severity. On
-    2026-09-09 it fired for playerPrefs.fullscreen - a display setting the
-    harness itself had flipped - while levelCompletionData was byte-identical,
-    and telling those two apart took a manual decode of both saves. Name the
-    fields and the reader can judge in one line.
+    A bare "the campaign progress is untouched: FAIL" says nothing about
+    severity; naming the fields lets the reader judge it in one line.
     """
     if before is None or after is None:
         return "one of the saves could not be read"
@@ -490,19 +437,15 @@ def campaign_diff(before, after):
 def dlc_completions(path):
     """DLC puzzles recorded in a save, by level id.
 
-    THERE IS NO SEPARATE DLC SAVE, and that is worth stating because the
-    obvious assumption is the opposite. The game keeps one file and
-    levelCompletionData is a flat list with no scoping - campaign chapters and
-    DLC puzzles sit in the same array, distinguished only by a "DLC1 " or
-    "DLC2 " prefix on the level id. So SaveRedirect, which rewrites
-    GetSavePath wholesale, protects DLC progress for free and there is no
-    second path to patch.
+    There is no separate DLC save. The game keeps one file and
+    levelCompletionData is a flat list - campaign chapters and DLC puzzles
+    sit in the same array, distinguished only by a "DLC1 " or "DLC2 " prefix
+    on the level id. So SaveRedirect, which rewrites GetSavePath wholesale,
+    protects DLC progress too.
 
     campaign_progress already compares levelCompletionData, so a leak would
-    fail the untouched check anyway. This exists to make the failure SAY so:
-    "a DLC puzzle was written to the campaign save" is a diagnosis, while
-    "the campaign progress is untouched: FAIL" is an alarm that has already
-    fired twice for things that were not this.
+    fail the untouched check anyway; this makes the failure SAY "a DLC
+    puzzle was written to the campaign save".
     """
     data = read_save(path)
     if data is None:
@@ -530,16 +473,11 @@ def port_open(timeout=0.5):
 class Log:
     """Reads the game log.
 
-    THE OFFSET TRAP, hit twice now and subtler the second time. BepInEx
-    truncates LogOutput.log on every launch, so an offset taken before a
-    launch points into the middle of a different file. Resetting when the file
-    SHRINKS is not enough: between the launch and the first sample the new log
-    can already have grown past the old size, and then the reader silently
-    starts mid-file and misses everything before it - which is where the
-    interesting lines are, because they are written during startup.
-
-    The first run of this harness sat waiting for a "connected." line that was
-    already in the log.
+    BepInEx truncates LogOutput.log on every launch, so an offset taken
+    before a launch points into the middle of a different file. Resetting
+    when the file SHRINKS is not enough: between the launch and the first
+    sample the new log can already have grown past the old size, and the
+    reader then starts mid-file and misses the startup lines.
 
     So `before_launch()` DELETES the log. BepInEx recreates it, the offset is
     zero, and everything read afterwards provably belongs to this session.
@@ -557,31 +495,13 @@ class Log:
     def before_launch(self):
         """Call with the game CLOSED, immediately before starting it.
 
-        The delete is RETRIED and then insisted on, which is the third face of
-        the offset trap above. It used to be a bare try/except that swallowed
-        the failure and set pos = 0 anyway:
-
-            try:
-                os.remove(LOG)
-            except OSError:
-                pass         # never existed, or is held open; pos=0 anyway
-
-        On Windows a process that has just exited can hold the handle for a
-        moment longer, and then the remove fails, the file still holds the
-        PREVIOUS session, and pos = 0 makes the reader consume all of it again
-        as if it were new. Every count taken from the transcript is then wrong
-        by one session - which is exactly what happened on 2026-09-07: two real
-        launches counted as three and failed "two game launches, no more" on a
-        build whose launch behaviour had not changed.
-
-        Setting pos to the current size instead would be worse, not better: it
-        is the same mistake the class docstring already warns about, because
-        the new log can grow past the old size before the first sample and the
-        shrink is then never observed.
-
-        So the only safe outcomes are "deleted" or "stop". A harness that
-        cannot trust its own transcript should say so rather than produce
-        numbers.
+        The delete is RETRIED and then insisted on. On Windows a process that
+        has just exited can hold the handle a moment longer; if the remove
+        fails, the file still holds the PREVIOUS session, and pos = 0 would
+        make the reader consume all of it again as new, so every count taken
+        from the transcript is off by one session. Setting pos to the current
+        size instead is the mistake the class docstring warns about. So the
+        only safe outcomes are "deleted" or "stop".
         """
         for attempt in range(30):
             try:
@@ -624,8 +544,7 @@ class Log:
             if time.time() - last > 8:
                 last = time.time()
                 say(phase, f"waiting for {what} ({int(end - time.time())}s left)")
-            # A tenth of a second: a wait returns when its line lands, and the
-            # half-second poll this was made every wait up to that much late.
+            # A tenth of a second, so a wait returns soon after its line lands.
             time.sleep(0.1)
         return got
 
@@ -634,11 +553,12 @@ def launch_game():
     """Start the game, muted from DevTools' first frame.
 
     The session `mute` (AudioListener.volume held at 0 until the game
-    closes), never the MuteAudio config, which once outlived a test and
-    silenced droha's own play. Every tool that starts the game comes through
-    here (droha, 2026-09-28: "you should be muting when you're testing in the
-    background"); DevTools `unmute` gives the sound back. The gate launches
-    through here too, on top of its config mute that resets when it exits.
+    closes), never the MuteAudio config, which can outlive a test and silence
+    the player's own play. Every tool should start the game through here
+    (offline_test.py, offline-reconnect-test.py and repro-trap-freeze.py
+    still start the exe themselves); DevTools `unmute` gives the sound back.
+    The gate launches through here too, on top of its config mute that
+    resets when it exits.
 
     THE ONLY PLACE THAT STARTS THE GAME (test_scheduler pins it), after
     ensure_no_steam_relaunch: a Steam relaunch reopens the game silently and
@@ -653,9 +573,8 @@ def launch_game():
 def dev(cmd, settle=0.0):
     with open(CMD, "w", encoding="utf-8") as f:
         f.write(cmd)
-    # DevTools takes a command on the next frame; polling every 0.05 s rather
-    # than 0.25 s saves most of a quarter second on each of the run's few
-    # hundred commands. Same 60 s ceiling.
+    # DevTools reads the file every half second (its Update poll); a 0.05 s
+    # poll here returns soon after it empties the file. 60 s ceiling.
     for _ in range(1200):
         try:
             if os.path.getsize(CMD) == 0:
@@ -667,53 +586,31 @@ def dev(cmd, settle=0.0):
         time.sleep(settle)
 
 
-#: Errors the run is allowed to log. EMPTY, and it should stay that way.
-#:
-#: It briefly held the DevTools menu: NullReferenceException, on the reasoning
-#: that it was test-only and caught. That reasoning was wrong in the way
-#: comfortable reasoning usually is: the error was real, it was the mod's, and
-#: tolerating it would have hidden the fact that the mod opened the level
-#: select without its Close button - a half-built menu handed to players.
-#:
-#: The cause was Navigation redirecting ReplayMenu.LevelSelect to
-#: GoToLevelSelectForLevel. Letting the game open its own screen fixed the
-#: missing control and the exception together, because they were one bug.
-#:
-#: Before adding anything here, find the cause. This list existing at all is a
-#: standing invitation not to.
+#: Errors the run is allowed to log, each one the game's own and explained
+#: below. Before adding anything here, find the cause: an error tolerated as
+#: "test-only" can hide a real mod bug.
 KNOWN_ERRORS = (
-    # Vanilla's own ReplayMenu.LevelSelect, about once per run.
-    #
-    # Not ours and not avoidable from here. Letting the game open its own level
-    # select is what gives the screen its Close button and what stopped
-    # MenuManager.TransitionMenuOut throwing six or seven times a run; the cost
+    # Vanilla's own ReplayMenu.LevelSelect, about once per run. Letting the
+    # game open its own level select is what gives the screen its Close
+    # button and keeps MenuManager.TransitionMenuOut from throwing; the cost
     # is that the game itself raises a NullReferenceException on roughly one
-    # call in eight against a run state it was never written for.
-    #
-    # Swallowing it with a Harmony finalizer was tried and is WORSE - see
-    # Navigation.BeforeReplayLevelSelect. The exception is the game aborting a
-    # routine; forcing it to return normally carried on from a state the game
-    # never meant to reach and cost seven of eight puzzles.
+    # call in eight against a run state it was never written for. Swallowing
+    # it with a Harmony finalizer is WORSE - see
+    # Navigation.BeforeReplayLevelSelect.
     "Il2CppInterop: During invoking native->managed trampoline",
-    # NOT TupperwareNesting's "has already been added. Key: Stack 1" any
-    # more. That was the gate forcing a phase's controller while the phase
-    # was still coming in, and solve_level now waits for it (PHASE_SETTLE),
-    # so the error is a failure again (2026-10-20).
     # The game's SkipTooltip.ControllerChanged reads
     # menuManager.ActiveMenu.transform out of play, and throws in the moment
-    # between one menu and the next when an input device changes. 50 in the
-    # 0.4.6 full gate (2026-09-30), from input reaching the game window during
-    # its menu changes; every route to the title leaves a menu active once it
-    # lands (DevTools state menu=). Matched on the frame error_census names,
-    # so another handler throwing still fails.
+    # between one menu and the next when an input device changes (input
+    # reaching the game window during its menu changes). Matched on the frame
+    # error_census names, so another handler throwing still fails.
     "(in SkipTooltip.ControllerChanged)",
     # DevTools boot: tears the old level down, then calls StartLevel, and the
     # game transitions out the interface it just lost (Player.log:
-    # LevelInterface.<TransitionLevelOut> under LevelManager.StartLevel).
-    # Twice in the 0.4.6 DLC gate (2026-09-30), each a boot over a level a
-    # Skip had finished; a player never boots. The bare line carries no
-    # stack, so explain_from_player_log names it, and only when every
-    # NullReferenceException stack in Player.log is this one.
+    # LevelInterface.<TransitionLevelOut> under LevelManager.StartLevel),
+    # typically a boot over a level a Skip had finished; a player never
+    # boots. The bare line carries no stack, so explain_from_player_log names
+    # it, and only when every NullReferenceException stack in Player.log is
+    # this one.
     "(TransitionLevelOut after a DevTools boot)",
 )
 
@@ -755,14 +652,8 @@ def error_census(text, limit=15):
                 signature = f"{signature} (in {frame})"
         counts[signature] = counts.get(signature, 0) + 1
 
-        # WHAT LED UP TO IT, once per signature.
-        #
-        # The count alone sent three separate investigations down the wrong
-        # path: the error was blamed on a redundant menu transition, then on
-        # the mod's level-select rewrite, and controlled probes refuted both.
-        # Neither guess would have survived five seconds of looking at the
-        # lines immediately before it, which the harness had all along and
-        # never showed.
+        # What led up to it, once per signature: the lines just before an
+        # error usually say more about its cause than the count does.
         if signature not in context:
             before = [l.strip() for l in lines[max(0, i - 6):i] if l.strip()]
             context[signature] = before[-4:]
@@ -840,8 +731,9 @@ def daily_page_visits(text):
 def opened_under_the_panel(text):
     """The puzzles that loaded while the game was still in RetryUI_GameState,
     the post-level panel up over them, in order. Every route off the panel
-    leaves that state first (Continue enters Gameplay); a Skip on a level the
-    game sends straight on once did not (Cupcakes, the 1.0.0 DLC gate). Pure."""
+    leaves that state first (Continue enters Gameplay), so a puzzle loading
+    under it means a route skipped that step (e.g. a Skip on a level the game
+    sends straight on). Pure."""
     found, under = [], False
     for line in text.splitlines():
         state = re.search(r"SetGameState: (\w+)", line)
@@ -857,11 +749,10 @@ def opened_under_the_panel(text):
 #: Levels whose runtime controllers are KNOWN to differ from the shipped
 #: table, so the mod's audit is expected to complain about them.
 #:
-#: Kept in step with SurveyCrossCheckTests.KnownGaps by hand. That is a small
-#: duplication and worth it: the C# test compares two FILES and can prove the
-#: gap statically, while this one watches what a level does when a player is
-#: actually in it, and the whole point of the pair is that the second can find
-#: something the first cannot.
+#: Not the same list as SurveyCrossCheckTests.KnownGaps: the C# test
+#: compares two FILES (prefab against table) statically, while this one
+#: watches what a level does when a player is in it, which can find
+#: something the first cannot. The forceability fixture adds the rest below.
 KNOWN_TABLE_GAPS = (
     "Books (Randomized)",
     "Desktop Computer",
@@ -870,96 +761,66 @@ KNOWN_TABLE_GAPS = (
     "Record Player",
     "TupperwareNesting",
     # TupperwareTower registers Foundation and Falling Blocks, both
-    # StackableGrid, and the table lists only the Tower. That is DELIBERATE and
-    # already measured: they are the tower's mechanism rather than objectives,
-    # they never raise a solved event, and as locations they could never be
-    # earned. tools/probe-dead-controllers.py established it and
-    # test_fill_stress.py's split comment records the day they were deleted -
-    # "Now (24, 94). TupperwareTower lost three groups and gained one back".
-    # The level still requires Grids through extraAbilities, because the
-    # falling blocks are dimmed without it.
-    #
-    # It belongs on this list and was missed when those locations went. Absent
-    # from it, the gate failed every run on a gap the project had already
-    # decided about - and the obvious-looking repair, putting the two
-    # locations back, re-creates two checks no player can collect.
+    # StackableGrid, and the table lists only the Tower. DELIBERATE: they are
+    # the tower's mechanism rather than objectives, they never raise a solved
+    # event, and as locations they could never be earned
+    # (tools/probe-dead-controllers.py). The level still requires Grids
+    # through extraAbilities, because the falling blocks are dimmed without
+    # it. Putting the two locations back would re-create two checks no player
+    # can collect.
     "TupperwareTower",
     # Forcing KeysDraggables and DrawerController completes it before Dining
-    # Room, Parking Lot and Landscape ever register (DLC gate, 2026-09-24);
-    # for a player they register in that order (droha, 2026-09-23).
+    # Room, Parking Lot and Landscape ever register; for a player they
+    # register in that order (hand-tested).
     "DLC1 Boss",
 )
 
+
+#: Part locations forcing never collects, because forcing another controller
+#: completes the level first; only a Skip releases one. Empty: a part like
+#: that is made notALocation in levels.json once play confirms it never fires
+#: for a player either. Kept for the next one, measured before it is added.
+KNOWN_EARLY_COMPLETE = frozenset()
+
+#: Levels that register NO controller until a player starts them, so forcing
+#: has nothing to solve and collects nothing there. Radial Dance Party's
+#: dances register one at a time as each is played (hand-tested). Every
+#: location here is unforceable, so a seed holding one never clears on paper
+#: and the seed walk moves on. Played by hand.
+KNOWN_NOTHING_TO_FORCE = frozenset({"Radial Dance Party"})
 
 #: Levels the harness cannot force to completion, so a Skip is the only way it
 #: has to finish the slot. Asserted, not merely tolerated - see the two checks
 #: on the skip record.
 #:
 #: `solve` sets a controller's solved flag and dispatches the event. That
-#: finishes most levels and does NOT finish a phased one: its phase machine
-#: waits for the real drag path, which synthetic pointer input cannot produce
-#: because DragObject has no OnDrag and nothing starts the settle tween. The
-#: level is then EXHAUSTED - every controller solved, no LevelComplete - and
-#: the harness spends a Skip, which is what a player stuck on that puzzle
-#: would do anyway.
+#: finishes most levels and does NOT finish these: the level is EXHAUSTED -
+#: every controller solved, no LevelComplete - and the harness spends a Skip,
+#: which is what a player stuck on that puzzle would do anyway.
 #:
 #: THIS LIST IS A LEDGER OF WHAT IS UNPROVEN, not a list of things that are
 #: fine. A level here is beaten in the transcript without ever having been
 #: solved, so the gate says nothing about whether a human can finish it. That
-#: is a manual item in docs/dev/release-testing.md, deliberately not automated:
-#: pretending a Skip proves solvability is the failure this list exists to
-#: stop being invisible.
+#: is a manual item in docs/dev/release-testing.md, deliberately not automated.
 #:
 #: Adding a name here is a decision to stop testing that level's solve path.
 #: Measure first - the far likelier cause of a new entry is a regression in
 #: solve routing or ability gating, which is exactly what the check is for.
-#: Part locations forcing never collects, because forcing another controller
-#: completes the level first; only a Skip releases one. EMPTY since
-#: 2026-09-24. Its one entry was Workbench's Draggables For Targets, which
-#: shares ToolsController's 21 objects, so forcing Tools completed the level
-#: (full gate, visit 21). droha then played Workbench and that check never
-#: fired for a player either, so it is notALocation in levels.json. Kept for
-#: the next part like it, measured before it is added.
-KNOWN_EARLY_COMPLETE = frozenset()
-
-#: Levels that register NO controller until a player starts them, so forcing
-#: has nothing to solve and collects nothing there. Radial Dance Party's dances
-#: register one at a time as each is played (droha's hand test, 2026-09-24);
-#: the base gate that day read "controllers: 0 registered on Radial Dance
-#: Party" five times on one visit while its paper plan forced the dances, and
-#: stopped at the next visit. Every location here is unforceable, so a seed
-#: holding one never clears on paper and the seed walk moves on. Played by hand.
-KNOWN_NOTHING_TO_FORCE = frozenset({"Radial Dance Party"})
-
 KNOWN_UNFORCEABLE = (
     # Registers Foundation, Tower and Falling Blocks; only the Tower is an
     # objective. Solving it leaves the tower standing but the level unfinished
     # - see KNOWN_TABLE_GAPS above for why the other two are not locations.
-    #
-    # PLAYED BY HAND, 2026-09-15, holding exactly the two abilities the table
-    # declares and nothing else: "beat the level just fine, no issues moving
-    # tupperwear". The mod logged `abilities: 0 locked, 3 open` - nothing on
-    # the level was dimmed - then Solution 1 and the Beaten token. So the
-    # narrowed table is SUFFICIENT, which is the thing an earlier playthrough
-    # could not settle: that one was done while the abilities were overstated,
-    # so it was performed holding more than the level asks for.
+    # Finished by hand holding exactly the table's abilities, nothing dimmed,
+    # so the table is sufficient: the manual check in
+    # docs/dev/release-testing.md.
     "TupperwareTower",
-    # ANSWERED BY HAND, 2026-09-15, and the answer is that the level is fine.
-    # droha played it holding exactly the four abilities the table declares,
-    # with `abilities: 0 locked, 7 open`, and beat it in full: all five part
-    # checks, Solution 1 and the Beaten token.
-    #
-    # The reason the harness cannot is `Computer Errors` - a sequence you
-    # START and FINISH, in droha's words, rather than an arrangement you tidy.
-    # Zero objects, dependsOn Computer Desktop, needs Gadgets. Forcing its
-    # solved flag sets a bit for a sequence that never ran, which explains all
-    # three things the gate sees: six controllers at solved=True with no
-    # LevelComplete, the flag needing to be forced twice before it stuck, and
-    # the level's own solvedNow sitting at 1 while six flags flipped.
-    #
-    # It is NOT a phase level - levelClass is `DesktopComputer` - and this
-    # comment said "phased" for one release because that was the nearest
-    # familiar shape, not because anyone looked.
+    # Finished by hand holding the table's abilities (the manual check in
+    # docs/dev/release-testing.md). The harness cannot finish
+    # it because of `Computer Errors` - a sequence you start and finish rather
+    # than an arrangement you tidy (zero objects, dependsOn Computer Desktop,
+    # needs Gadgets). Forcing its solved flag sets a bit for a sequence that
+    # never ran: controllers at solved=True with no LevelComplete. Not a phase
+    # level - levelClass is `DesktopComputer`.
     "Desktop Computer",
 )
 
@@ -981,9 +842,7 @@ def _scenery_only_levels():
 
 #: Levels with no puzzle controller at all: every one is scenery, which
 #: solve cannot force (see unsolved_controllers), so only a Skip finishes
-#: them. Derived from the table so a new one cannot be missed - DLC2 Corn,
-#: Drink Glasses and MerryMess_Presents on 2026-09-24, when the DLC gate
-#: spent a Skip on Corn at visit 1 while its paper plan had forced it.
+#: them. Derived from the table so a new one cannot be missed.
 SCENERY_ONLY = _scenery_only_levels()
 
 def _forceability():
@@ -997,10 +856,8 @@ def _forceability():
 
 
 #: EVERY LEVEL, MEASURED ALONE: tools/probe-forceable.py --all, then --recheck
-#: and --groups-rest, written to fixtures/forceability.jsonl. droha,
-#: 2026-09-24: "shouldn't we just run every single level now and build a plan
-#: around them? that way we don't have to 'figure them out' on a gate run?"
-#: The per-level facts below come from it rather than from one gate each.
+#: and --groups-rest, written to fixtures/forceability.jsonl. The per-level
+#: facts below come from it rather than from one gate run each.
 FORCEABILITY = _forceability()
 
 #: Levels where forcing every controller, pass after pass, never finishes
@@ -1016,10 +873,10 @@ UNFORCEABLE = (frozenset(KNOWN_UNFORCEABLE) | SCENERY_ONLY
 
 #: Levels the game finishes on ONE group, whatever the table's Beaten asks
 #: for: forcing that group completes the level, the mod banks the Beaten
-#: token and withholds any Solution the logic has not reached. First seen on
-#: DLC2 Cupcakes (DLC gate, 2026-09-24: Colors forced, Solution 1 withheld
-#: for Swapping, Beaten banked); the sweep found six more, several with two
-#: or three such groups. {levelId: groups that finish it alone}
+#: token and withholds any Solution the logic has not reached (DLC2 Cupcakes:
+#: Colors forced, Solution: Colors filed, Beaten banked). The rest
+#: come from the forceability fixture, some with two or three such groups.
+#: {levelId: groups that finish it alone}
 KNOWN_COMPLETES_ON = {"DLC2 Cupcakes": frozenset({"Colors"})}
 KNOWN_COMPLETES_ON.update({
     lid: frozenset(g for g, took in row["groups"].items() if took is not None)
@@ -1083,8 +940,8 @@ def group_rank(level_id, location):
 
 
 #: A solution location: "Spoons - Solution: Stacked", "Keys - Solution:
-#: Ordered 2", "Radial Dance Party - Solution", or numbered on a generated
-#: puzzle, "Books (Randomized) - Solution 2" (fixed endings, 2026-09-28).
+#: Ordered 2" or "Radial Dance Party - Solution". The bare "Solution N"
+#: form is matched too, though no location in the table has it.
 SOLUTION_MARK = re.compile(r" - (Solution(?:$| \d+$|: .*))")
 
 #: An achievement check, under the yaml's `achievements`. Forcing never
@@ -1280,10 +1137,8 @@ def table_audit(text):
         CONTROLLER MISMATCH on TupperwareNesting: 7 registered, 2 in the table
         UNEARNABLE LOCATIONS on <level>: the table expects <names>
 
-    Both were WARNINGS, and the census counts only errors, so a run could go
-    green with the table wrong - which is exactly how six levels stayed
-    under-captured through every previous release gate. The first one droha
-    ever saw was found by reading a log, not by the harness.
+    Both are WARNINGS, and the census counts only errors, so without this a
+    run could go green with the table wrong.
 
     They are not promoted to errors in the mod, because a phased level raises
     a mismatch legitimately while it is still revealing itself. Deciding here
@@ -1340,7 +1195,8 @@ def pause_warnings(text):
 
 
 def report_pauses(text):
-    """Print the pause warnings (droha: warn, never fail); return the count."""
+    """Print the pause warnings (a warning, never a failed check); return the
+    count."""
     found = pause_warnings(text)
     if found:
         print(f"WARNING: {len(found)} solve(s) sent while the game was paused; "
@@ -1372,9 +1228,8 @@ def clean():
 
     # A FRESH INSTALL HAS NO PROMPT MEMORY, so the run meets the game's
     # one-off prompts as a new player does and answers them (answer_prompts).
-    # Kept, it hid them: a dev install that had answered Colour Assist once
-    # passed, and a fresh one stalled under the prompt on its first puzzle
-    # (2026-10-20). The snapshot gives the developer's file back.
+    # Kept, it would hide them: an install that has answered Colour Assist
+    # once never shows it again. The snapshot gives the developer's file back.
     for name in MOD_STATE_FILES:
         path = os.path.join(BEPINEX_DIR, name)
         if os.path.isfile(path):
@@ -1387,11 +1242,8 @@ def clean():
     # checked and what has been sent. Leaving it means the moment the game
     # connects, every item ever collected is replayed - so a run that looks
     # fresh has every ability already unlocked and nothing is ever gated.
-    #
-    # generate() happens to clear it by emptying the output folder, so the
-    # full test was never affected. Probes calling clean() on its own were:
-    # several of them spent a while measuring a fully unlocked multiworld
-    # while reporting on ability locks.
+    # generate() also clears it by emptying the output folder; this covers
+    # probes that call clean() on its own.
     for folder in (os.path.join(REPO, "testserver", "out-e2e"),):
         if not os.path.isdir(folder):
             continue
@@ -1418,10 +1270,8 @@ def clean():
 def install_mod(assets):
     """Unpack the mod zip, and refuse if it is ambiguous which one.
 
-    The version used to be written in here as a literal, which quietly
-    became "prefer 0.3.0 if it is present". An assets folder holding last
-    release's zip beside this one would then test LAST release and report
-    a pass, which is the one outcome this harness must never produce.
+    No version is written in here: an assets folder holding last release's
+    zip beside this one stops the run rather than testing the wrong one.
     """
     candidates = sorted(f for f in os.listdir(assets) if f.endswith(".zip"))
     if not candidates:
@@ -1461,12 +1311,9 @@ def set_cfg_keys(path, section, values):
     """Set these keys in one section of a BepInEx .cfg, touching nothing else.
 
     Every other section, key and comment is kept as it is. A missing file,
-    section or key is created. This replaced two writers that overwrote the
-    whole file, which silently wiped the mod's remembered [Display]
-    WindowSize at every harness setup - so the next launch fell back to the
-    game's own index-based choice and came up at 3840x2160. droha,
-    2026-09-23: "you should have been the last one to open it at 720p, and i
-    last had it at 1080p... so why the heck is it 4k right now?"
+    section or key is created. Overwriting the whole file would wipe the
+    mod's remembered [Display] WindowSize, and the next launch would fall
+    back to the game's own choice (3840x2160 on a 4K screen).
     """
     lines = []
     if os.path.isfile(path):
@@ -1539,27 +1386,20 @@ def write_config():
 
 
 def write_devtools_config(mute=True):
-    """Silence the run.
-
-    A gate plays real sessions for a quarter of an hour, and until now it did
-    so with the music and the effects going on whichever machine happened to
-    be running it. droha: "can you set the tests to have the music and sf
-    muted?"
+    """Silence the run, and keep the game running when unfocused.
 
     MuteAudio holds AudioListener.volume at zero rather than touching the
     player's own volume settings, which live inside the encoded save next to
-    actual progress. Nothing here is persisted and nothing of theirs moves.
+    actual progress. Nothing of the player's moves. Keys are set in place:
+    every other devtools setting is kept.
 
-    One key, set in place: every other devtools setting is kept.
+    KeepRunningWhenUnfocused: the game pauses itself when its window loses
+    focus, and a paused game holds every solve, so one click on another
+    window would stall the run.
 
-    And KeepRunningWhenUnfocused: the game pauses itself when its window loses
-    focus, and a paused game holds every solve. The 0.4.1 DLC gate rerun lost
-    its arrow session to one click on another window.
-
-    mute=False for anything droha plays: the hand-test tools muted too and
-    nothing put it back, so his own game stayed silent with every slider at
-    max (droha, 2026-09-26: "i still don't have audio in the game"). A muted
-    run sets it back to false when the process exits.
+    mute=False for anything a person plays: MuteAudio persists in the config
+    and would leave their game silent. A muted run sets it back to false when
+    the process exits.
     """
     set_cfg_keys(DEVTOOLS_CONFIG, "Debug", {"MuteAudio": "true" if mute else "false"})
     set_cfg_keys(DEVTOOLS_CONFIG, "Window", {"KeepRunningWhenUnfocused": "true"})
@@ -1571,12 +1411,8 @@ def yaml_text(quick, steady, dlc_on):
     """The player yaml the gate generates from, as pure text.
 
     SEPARATE FROM generate() so the options can be read and asserted
-    without wiping a directory or spending a minute inside Generate.py.
-    --steady was dead code for exactly as long as nothing could read
-    this string: STEADY was set by the flag and consulted nowhere, so
-    every run described in a comparison as "traps off" still had cat
-    traps firing at 25%. tools/test_scheduler.py now reads what this
-    returns.
+    without wiping a directory or spending a minute inside Generate.py;
+    tools/test_scheduler.py reads what this returns.
 
     Positional parameters only. self_test's undefined-name walk binds
     fn.args.args and nothing else, so a keyword-only parameter here is
@@ -1596,39 +1432,30 @@ def yaml_text(quick, steady, dlc_on):
            "  base_weight: 0\n"
            "  mechanic_coverage: 0\n"
            "  archive_packs: []\n"
-           # FOUR SKIPS IN HAND, and this is about the harness rather
-           # than the content. Drawer and cupboard levels are common
-           # in Cupboards and Drawers, and the harness cannot pull a
+           # FOUR SKIPS IN HAND, for the harness rather than the
+           # content. Drawer and cupboard levels are common in
+           # Cupboards and Drawers, and the harness cannot pull a
            # drawer open - it sets a controller's solved flag, and a
            # drawer is an interaction, not an arrangement. So a level
            # can be beaten with one of its locations unearned, and an
-           # item placed there strands the run.
-           #
-           # A PLAYER NEVER HITS THIS: droha played Game Pieces, Tea
-           # Cabinet and Robots by hand on 2026-09-17 and every one of
-           # those locations fired. The Skips exist so the harness can
-           # work around its own limitation, the same way
-           # KNOWN_UNFORCEABLE already does for TupperwareTower.
+           # item placed there strands the run. A player does not hit
+           # this (hand-tested on Game Pieces, Tea Cabinet and Robots).
            #
            # GRANTED UP FRONT rather than raising skip_count, because
            # a Skip placed behind a closed slot is no use to a run that
-           # is stuck precisely because its slots will not open. The
-           # first attempt at this failed exactly there: "there is no
-           # Skip to spend yet", eight rounds running.
+           # is stuck precisely because its slots will not open.
            "  start_inventory:\n"
            "    Skip: 4\n"
-           # NO exclude_locations. It used to list 14 drawer and cupboard
-           # locations the harness cannot earn; by 2026-09-23 every one
-           # became notALocation in levels.json, so they are no longer
-           # locations and naming them made Generate.py reject the yaml.
-           # A new entry must be a real location (test_scheduler checks).
+           # NO exclude_locations: the drawer and cupboard locations the
+           # harness cannot earn are notALocation in levels.json, and
+           # naming a non-location makes Generate.py reject the yaml. A
+           # new entry must be a real location (test_scheduler checks).
            ) if dlc_on else ""
 
     # A SKIP IN HAND PER KNOWN_UNFORCEABLE LEVEL, as the --dlc block does.
     # Those levels only ever finish by a Skip, so without these the pool's
-    # skip_count Skips went to them and none was left for an alternate
-    # solution holding progression: the full gate of 2026-09-23 stalled at
-    # 12/15 with Symmetry on Pencils Solution 2. See skip_shortfall.
+    # skip_count Skips go to them and none is left for an alternate
+    # solution holding progression. See skip_shortfall.
     base_skips = ("  start_inventory:\n"
                   f"    Skip: {len(KNOWN_UNFORCEABLE)}\n")
 
@@ -1645,28 +1472,22 @@ def yaml_text(quick, steady, dlc_on):
             # QUICK trades the two things that make a run long and variable,
             # not its size: PUZZLES is 15 in every mode.
             #
-            # ability_locks off - gating is what stalls a run. Twice in a row
-            # the full run sat at 2 of 8 waiting on Containers, which is
-            # correct behaviour and useless feedback when the question is "did
-            # my edit break check routing".
+            # ability_locks off - gating is what stalls a run: waiting on an
+            # ability is correct behaviour and useless feedback when the
+            # question is "did my edit break check routing".
             #
             # cat traps off - a reset puzzle is solved twice, which only
             # makes the run longer. NOT because traps vary: each one is an
-            # item at a fixed location, paper_run reads from the spoiler
-            # which visit it resets, and four traps-on gates on one seed
-            # (2026-10-20 and 21) logged the same 13 trap outcomes and the
-            # same 43 checks in the same order. They once made the gate a
-            # coin flip only because a reset spent one of a level's five
-            # passes; the pass is refunded now. Deliberately ON in the full
-            # run, because a run where the cat never interferes is not the
-            # run players get.
+            # item at a fixed location, and paper_run reads from the spoiler
+            # which visit it resets, so a traps-on gate repeats on its seed
+            # (a reset's pass is refunded). Deliberately ON in the full run,
+            # because a run where the cat never interferes is not the run
+            # players get.
             #
             # STEADY turns the traps off WITHOUT touching ability locks,
             # which is the whole difference between it and --quick: a
             # steady run still faces every gate, just without the cat.
             # Both a steady run and a full run repeat on their fixed seed.
-            # This line read `0 if QUICK else 25` while --steady printed
-            # "cat traps off" and changed nothing.
             f"  ability_locks: {'false' if quick else 'true'}\n"
             f"  starting_abilities: {6 if quick else 1}\n"
             f"  cat_trap_chance: {0 if quick or steady else 25}\n"
@@ -1697,10 +1518,8 @@ def read_plan(folder, seed_zip):
     reached - see play().
 
     It also carries the per-location ABILITY REQUIREMENTS, which is what the
-    mod itself gates on. Modelling those from names.json instead was a real
-    mistake: the model and the seed disagreed, and the harness spent whole
-    runs deciding a level was unplayable on a requirement the seed did not
-    actually have. Packs are dropped here deliberately - a slot the packs
+    mod itself gates on - read from the seed, not modelled from names.json,
+    which can disagree with it. Packs are dropped here deliberately - a slot the packs
     have not opened is already excluded by `boundaries`, and the mod's own
     guard does not gate on packs either.
     """
@@ -1747,19 +1566,11 @@ class Server:
         # NOBODY ELSE ON THE PORT. This is a pre-condition, not a nicety.
         #
         # Readiness below is "the port answers", which cannot tell OUR server
-        # from someone else's. On 2026-09-07 a MultiServer left over from an
-        # earlier run still held 38281: this run's server printed its usual
-        # "Hosting game at ...:38281" line, then failed to bind with
-        # errno 10048 - and the message comes BEFORE the bind, so the log
-        # looked healthy. port_open() saw the stale server, returned true at
-        # once, and the harness went on to point the game at a multiworld from
-        # a different seed. What reached the log was
-        #
-        #     login refused: The slot name did not match any slot on the server
-        #
-        # which reads like a bug in the mod's connection handling and is
-        # nothing of the kind. The traceback that explained it sat unread in
-        # testserver/logs/e2e-server.err, because nothing had failed loudly.
+        # from someone else's. A leftover MultiServer on the port makes this
+        # one fail to bind (after printing its "Hosting game at" line), and
+        # the game then connects to the other seed's multiworld and logs
+        # "login refused: The slot name did not match any slot", which reads
+        # like a mod bug.
         if port_open():
             raise SystemExit(
                 f"port {PORT} is already in use - something else is serving "
@@ -1773,8 +1584,7 @@ class Server:
         # Capture stdout too, in its OWN file. The server's account of the run
         # is the other half of every claim the mod makes - "goal: reported to
         # the server" is the mod saying it sent one, and only this says the
-        # server agreed. The first version discarded it, so the strongest
-        # assertion available was the mod grading its own work.
+        # server agreed.
         self.outpath = os.path.join(REPO, "testserver", "logs", "e2e-server.log")
         self.out = open(self.outpath, "w")
         self.proc = subprocess.Popen(
@@ -1783,7 +1593,7 @@ class Server:
             stdin=subprocess.DEVNULL,
             # Without this MultiServer PROMPTS to install a drifted
             # requirement and dies on EOF, which looks exactly like a refused
-            # port. It has cost a phase before.
+            # port.
             env=dict(os.environ, SKIP_REQUIREMENTS_UPDATE="1"))
         for _ in range(60):
             if port_open():
@@ -1826,16 +1636,10 @@ class Server:
         return False
 
 
-#: Controller types that cannot be force-solved and never carry a location.
-#: Measured across the whole level table: of thirty-nine types, Pannables is
-#: the only one no level ever makes a location of. See
+#: Controller types that cannot be force-solved and never carry a location:
+#: Pannables is the only type no level makes a location of. See
 #: src/ALTTLArchipelago.Core/ControllerTypes.cs, which holds the same list for
-#: the mod's own audit.
-#: A plain substring, not a regex. The first version used one, and the
-#: "\b" in its pattern reached this file as a literal backspace
-#: character - it printed as type=Pannables, matched nothing, and the
-#: self-test below was the only reason it did not ship silently
-#: skipping nothing at all.
+#: the mod's own audit. A plain substring, not a regex.
 NEVER_SOLVABLE = "type=Pannables"
 
 
@@ -1855,18 +1659,10 @@ def _load_ability_tables():
     with open(os.path.join(REPO, "apworld", "alttl", "data", "abilities.json"),
               encoding="utf-8") as f:
         table = json.load(f)
-    # DLCABILITIES IS NESTED ONE LEVEL DEEPER, and reading it flat made the
-    # harness blind to every DLC ability. The shape is
-    # {"abilities": {ability: [classes]}} but
-    # {"dlcAbilities": {"DLC2": {ability: [classes]}}} - see
-    # DLC_ABILITY_CLASSES in data.py. Iterating both the same way walked the
-    # DLC KEYS as if they were abilities, so "Distributing" never entered the
-    # table at all.
-    #
-    # The cost was a stalled DLC gate: abilities_held could not see
-    # Distributing arrive, so slot_has_work held DLC2 Pizza and its
-    # neighbours back forever. Two of eight beaten in 76 rounds, 17 Skips
-    # spent, and the seed was fine the whole time.
+    # dlcAbilities is nested one level deeper: {"abilities": {ability:
+    # [classes]}} but {"dlcAbilities": {"DLC2": {ability: [classes]}}} - see
+    # DLC_ABILITY_CLASSES in data.py. Read flat, the DLC keys pass for
+    # abilities and Distributing never enters the table.
     owner = {}
     for ability, classes in (table.get("abilities") or {}).items():
         for cls in classes:
@@ -1973,12 +1769,9 @@ def alternate_solutions(slot, where):
 def slot_has_work(slot, plan, where, held, collected):
     """Is there anything on this slot I could legitimately earn right now?
 
-    THE ONLY SCHEDULING RULE, and arriving at it took five wrong ones. The
-    harness had grown three separate notions - is the level playable, has
-    the ability set changed since I was last here, is this a revisit - and
-    each was a partial shadow of this question. They disagreed with each
-    other, and a run could sit at 7 of 8 for fourteen rounds with the check
-    that unblocked it one visit away.
+    THE ONLY SCHEDULING RULE: "is the level playable", "has the ability set
+    changed since the last visit" and "is this a revisit" are all partial
+    shadows of this question, and kept separately they disagree.
 
     Asked against the SEED's own requirements, which is what the mod gates
     on, so the harness and the mod cannot disagree about what is earnable.
@@ -1997,10 +1790,8 @@ def slot_has_work(slot, plan, where, held, collected):
 def slot_rank(slot, slots, attempts, order):
     """Least-tried first, planned order as the tiebreak, index to settle it.
 
-    ATTEMPTS BEFORE PLAN, and the order is not cosmetic. Ranking by the plan
-    first locks the run onto its lowest-ranked level and retries that one
-    every round - a gate run span on Desktop Computer from round 2 to the
-    end and beat exactly one puzzle of eight.
+    ATTEMPTS BEFORE PLAN: ranking by the plan first locks the run onto its
+    lowest-ranked level and retries that one every round.
 
     Module level rather than nested inside choose_slot because this file's
     self-test reads names statically and cannot see closures; a nested
@@ -2025,13 +1816,9 @@ def arrow_candidates(slots, plan, where):
     """Open slots the arrow check can use: ones it can actually finish, that
     end on the panel's arrow.
 
-    It used to be slots[0] unconditionally, which only works when the first
-    slot happens to need no abilities. Base-game seeds usually oblige; a DLC
-    seed put DLC2 Pizza there, gated behind Distributing, so the session
-    could never complete the puzzle it had to complete before pressing the
-    arrow - and reported "the next-level arrow opens the run's next puzzle"
-    and "the pause menu Exit leaves the level" as broken. Two navigation
-    assertions failing because of an unrelated ability gate.
+    Not simply slots[0]: a first slot gated behind an ability the session
+    lacks cannot be completed, so the arrow is never pressed and two
+    navigation checks fail on an unrelated ability gate.
 
     The session holds the seed's starting abilities (precollected items
     arrive on connect) and nothing else. A seed with none is walked past by
@@ -2039,14 +1826,12 @@ def arrow_candidates(slots, plan, where):
     for a caller that has not asked.
     """
     # FINISHABLE, not merely "has work": the check must complete its level
-    # before it can press the arrow. Seed 20260907 put Desktop Computer
-    # first - one part needs nothing, so it had work, and forcing never
-    # completes it. So: not KNOWN_UNFORCEABLE, and its Beaten token needs
-    # nothing held.
+    # before it can press the arrow (Desktop Computer has a part that needs
+    # nothing, and forcing never completes it). So: not unforceable, and its
+    # Beaten token needs nothing beyond what is held.
     #
     # And only an OPEN slot, holding what the session really holds: the
-    # seed's starting abilities arrive on connect there too. Assuming none
-    # sent seed 20260907's check to slot 5, which no pack had opened.
+    # seed's starting abilities arrive on connect there too.
     held = set(plan.get("starting_abilities") or ())
     opening = (plan.get("boundaries") or [len(slots)])[0]
     found = []
@@ -2055,11 +1840,9 @@ def arrow_candidates(slots, plan, where):
         # collecting everything reachable there, which such a level does not.
         if slots[i][1] in UNFORCEABLE or slots[i][1] in KNOWN_COMPLETES_ON:
             continue
-        # A generator is fine. It was passed over while it went straight on by
-        # the Daily page and its forced finish relaunched it (the full gate of
-        # 2026-09-28); since 2026-10-01 every run level ends the same way
-        # (Core AfterPuzzleRoute, DailyDecision) and the relaunch is gone
-        # (Core LaunchRequest).
+        # A generator is fine: every run level ends the same way (Core
+        # AfterPuzzleRoute, DailyDecision) and is not relaunched (Core
+        # LaunchRequest).
         token = next((l for l in where.get(i, ()) if l.endswith(" - Beaten")),
                      None)
         if token is not None and not need_met(plan, token, held):
@@ -2069,13 +1852,13 @@ def arrow_candidates(slots, plan, where):
     return found
 
 def skipless_levels():
-    """Levels where a Skip does nothing. None, since 2026-09-25.
+    """Levels where a Skip does nothing. None.
 
-    It was every generator level: on Pencils (Randomized) the game's
-    SkipLevel completes nothing, beaten or not. The mod now releases the slot
-    itself where the game will not skip (Skips.cs, by the level's Skippable
-    flag), so a Skip bought anywhere finishes its card. Kept as a function,
-    and threaded through choose_slot, for a level that ever comes back.
+    The game's SkipLevel completes nothing on a generator level (Pencils
+    (Randomized)), but the mod releases the slot itself where the game will
+    not skip (Skips.cs, by the level's Skippable flag), so a Skip bought
+    anywhere finishes its card. Kept as a function, and threaded through
+    choose_slot, for a level that ever needs it.
     """
     return frozenset()
 
@@ -2085,14 +1868,8 @@ def choose_slot(slots, plan, where, open_slots, beaten, attempts, barren,
                 skips_out, skipless=frozenset()):
     """Which slot to play next, and why. Pure - no game, no log, no clock.
 
-    EXTRACTED SO IT CAN BE TESTED IN MILLISECONDS. Every scheduling bug this
-    harness has had was in these thirty lines, and each one was found by
-    running a fifteen-minute game and reading the wreckage: a level retried
-    every round because the planned order overrode attempt rotation, a
-    revisit that never released its slot, a Skip announced and never spent,
-    a run that ended "nothing left to try" with a Skip still in the bag.
-    All of it is arithmetic over sets, and none of it needed a game to find.
-    See test_scheduler.py, which replays those exact failures.
+    EXTRACTED SO IT CAN BE TESTED IN MILLISECONDS: scheduling is arithmetic
+    over sets and needs no game. tools/test_scheduler.py covers it.
 
     Returns (slot, reason, buy_skip). `buy_skip` means the caller must let
     solve_level spend one rather than short-circuiting the visit - the stuck
@@ -2113,52 +1890,37 @@ def choose_slot(slots, plan, where, open_slots, beaten, attempts, barren,
 
     # Beaten slots are candidates on the SAME test, not a fallback. A level
     # that is partially playable never lets the candidate list empty, so a
-    # fallback-only revisit can starve: TupperwareTower held a Stacking
-    # group and was picked every round from 16 to 29 while the check that
-    # unblocked the run sat one revisit away on another level.
+    # fallback-only revisit can starve while the check that unblocks the run
+    # sits one revisit away on another level.
     live += [i for i in sorted(beaten)
              if i not in live
              and worth_visiting(i, plan, where, held, collected, barren)]
 
-    # NO PROGRESS IS THE TRIGGER, NOT AN EMPTY CANDIDATE LIST.
+    # NO PROGRESS IS THE TRIGGER, NOT AN EMPTY CANDIDATE LIST. One level
+    # with work by the seed's table that the harness can never collect stays
+    # a candidate every round, so "nothing left to play" never comes and the
+    # Skip path never fires. Asking "has anything finished lately" leaves the
+    # candidate list and the Skip order as they are, and only adds a
+    # recovery once the run has genuinely stalled.
     #
-    # The earlier test was "nothing left to play", which a single stubborn
-    # level defeats: DLC1 Clock Cupboard had earnable work by the seed's
-    # table and the harness could never collect it, so it stayed a
-    # candidate every round, the list never emptied, and the Skip path
-    # never fired. Three of eight, with four levels waiting on an item a
-    # Skip would have freed.
-    #
-    # Parking the level fixed that and cost more than it saved: removing it
-    # from normal play changed WHEN Skips were spent, and a DLC gate went
-    # from 23/25 to 19/25. Asking "has anything finished lately" leaves the
-    # candidate list and the Skip order exactly as they were, and only adds
-    # a recovery once the run has genuinely stalled.
     # AND ONLY IF A SKIP CAN ACTUALLY BE SPENT. The recovery picks a slot
     # so solve_level will buy one; with the supply exhausted the mod
     # answers "there is no Skip to spend yet", nothing happens, and the
-    # slot is never marked skipped - so it is chosen again next round,
-    # forever. A DLC gate cycled that way from round 20 at five of eight.
+    # slot is never marked skipped - so it would be chosen again forever.
     if idle >= STUCK_AFTER and len(beaten) < len(slots) and not skips_out:
-        # A PREFERENCE, NOT A FILTER. This is the third attempt and the
-        # first that cannot strand the run.
-        #
-        # FILTERING these to "slots waiting on nothing" was tried and
-        # took the base gate from 23/25 to 20/25, losing the credits,
-        # the goal and the server's goal. The reasoning error is visible
-        # without a run: the stall Skip exists FOR beaten slots with
-        # uncollected locations, and those are uncollected precisely
-        # BECAUSE they are ability-gated. Filter them and there is
-        # usually no candidate at all, so the stall path stops firing.
+        # A PREFERENCE, NOT A FILTER. The stall Skip exists FOR beaten slots
+        # with uncollected locations, and those are uncollected mostly
+        # BECAUSE they are ability-gated; filtering to "slots waiting on
+        # nothing" usually leaves no candidate, and the stall path stops
+        # firing.
         #
         # Ranking costs nothing. A slot whose remaining locations are
         # all unlocked is a strictly better place to spend - waiting
         # will never free it, so the Skip is the only way - and a
         # gated slot is still available when it is the only option.
         # That keeps the run moving AND stops it buying past a gate
-        # whenever it has any choice, which is the case the gate's
-        # "no Skip covered for a level the mod was still gating"
-        # assertion actually caught.
+        # whenever it has any choice (the "no Skip covered for a level
+        # the mod was still gating" check).
         stalled = [i for i in sorted(beaten)
                    if i not in skipped
                    and slots[i][1] not in skipless
@@ -2179,10 +1941,9 @@ def choose_slot(slots, plan, where, open_slots, beaten, attempts, barren,
     # pull, a switch it cannot flip. A Skip grants a puzzle's remaining
     # locations outright, which is the only way to shake one loose.
     #
-    # Stuck is "not every puzzle beaten", not "slots still closed". The
-    # older test missed the case where all slots are open and an ITEM is
-    # stranded: a DLC gate ended at seven of eight with an unspent Skip and
-    # a seed the offline sim clears completely.
+    # Stuck is "not every puzzle beaten", not "slots still closed": all
+    # slots can be open with an ITEM stranded.
+    #
     # THE SAME SUPPLY GUARD as the stall path above. This one fires when
     # nothing is playable at all, without waiting out the idle rounds - but
     # asking for a Skip that cannot be bought loops just as hard here.
@@ -2222,8 +1983,7 @@ def worth_visiting(slot, plan, where, held, collected, barren):
     session and the run spans several, so a slot beaten during the arrow
     check has its locations filed where this code cannot see them and looks
     permanently unfinished. Without the barren guard the loop revisits it
-    every round forever; a gate run spent rounds 9 to 60 doing exactly that
-    on Stamps (Randomized).
+    every round forever.
     """
     if barren.get(slot) == frozenset(held):
         return False
@@ -2234,11 +1994,8 @@ def collected_locations(transcript):
 
     TWO PREFIXES, NOT ONE. A Beaten token is a LOCAL EVENT location - the
     server has no address for it - so the mod logs it as `beaten: X` and
-    never as `check: X`. Reading only `check:` meant a Beaten location could
-    never be marked collected, so its slot looked like it had work forever:
-    a gate run spent rounds 20 to 60 revisiting Stamps (Randomized),
-    collecting nothing each time, because its Beaten token was invisible to
-    this function.
+    never as `check: X`. Without it a slot's Beaten token is never collected
+    and the slot looks like it has work forever.
     """
     done = set()
     for line in transcript.splitlines():
@@ -2264,7 +2021,7 @@ def read_spoiler(out_dir, seed_zip):
     WE GENERATED THIS SEED, so there is no reason to discover its order by
     trial. The spoiler names every placement, which is enough to work out a
     real completion order before the game is even launched - and to say
-    immediately, rather than fifteen minutes in, if no such order exists.
+    immediately, rather than mid-run, if no such order exists.
     """
     with zipfile.ZipFile(os.path.join(out_dir, seed_zip)) as z:
         name = next(n for n in z.namelist() if n.endswith("_Spoiler.txt"))
@@ -2283,8 +2040,6 @@ def read_spoiler(out_dir, seed_zip):
         elif section == "Locations:" and ": " in line:
             # THE LAST ": ", not the first: an ending's name has one of its
             # own ("Sharp Pencils - Solution: Pencil Order 1: Swapping").
-            # Split at the first, Swapping read as an item named "Pencil
-            # Order 1: Swapping" and seed 20260909 as a generation bug.
             location, item = parse_placement(line)
             placements.append((location, item))
     return starting, placements
@@ -2359,7 +2114,6 @@ def completion_plan(out_dir, seed_zip, plan):
     starting, placements = read_spoiler(out_dir, seed_zip)
     held = {i for i in starting if i in _ABILITY_NAMES}
     # Locks off (--quick): nothing is gated, so every ability counts as held.
-    # Judging it by requirements named 3 of 15 levels as the whole order.
     if not plan.get("ability_locks", True):
         held = set(_ABILITY_NAMES)
     packs = sum(1 for i in starting if i == "Progressive Puzzle Pack")
@@ -2367,10 +2121,9 @@ def completion_plan(out_dir, seed_zip, plan):
     boundaries = plan.get("boundaries") or []
 
     # THE SEED'S OWN REQUIREMENTS, as paper_run and the mod read them.
-    # names.json does not subtract bypassedAbilities, so modelling from it
-    # made Workbench's Solution ask for Drawer and called valid seeds "a
-    # generation bug" (20260908, 20260911 on 2026-09-24). It still names the
-    # level a location belongs to.
+    # names.json does not subtract bypassedAbilities (modelled from it,
+    # Workbench's Solution would ask for Drawer). It still names the level a
+    # location belongs to.
     requirements = plan.get("requirements") or {}
     need = {}
     for location, item in placements:
@@ -2476,8 +2229,8 @@ def paper_run(slots, plan, where, placements, starting=(), unreachable=(),
     tests). `stop_when_all_beaten`: production stops there, because the
     credits open with the last token.
 
-    `production` copies play()'s visit rules exactly, as measured on the
-    2026-09-24 gate: a revisit forces nothing and parks after one empty
+    `production` copies play()'s visit rules exactly: a revisit forces
+    nothing and parks after one empty
     visit; an attempt stops at a locked part with no Skip; only a
     KNOWN_UNFORCEABLE level with nothing locked left is exhausted into a
     Skip; a bought Skip grants everything left on the card. Off, it is the
@@ -2546,9 +2299,9 @@ def paper_run(slots, plan, where, placements, starting=(), unreachable=(),
 
         if production:
             # PLAY()'S VISIT, STATEMENT FOR STATEMENT, because the gate stops
-            # at the first visit that differs from this plan. Measured against
-            # the 2026-09-24 gate: a revisit forces nothing and leaves idle
-            # alone; an attempt forces what is reachable (nothing, for a Skip
+            # at the first visit that differs from this plan. A revisit
+            # forces nothing and leaves idle alone; an attempt forces what is
+            # reachable (nothing, for a Skip
             # bought on a beaten slot), counts fruitless BEFORE any Skip, then
             # takes play()'s Skip path, then resets idle only if the level's
             # Beaten token arrived this visit.
@@ -2577,11 +2330,11 @@ def paper_run(slots, plan, where, placements, starting=(), unreachable=(),
             # way solve_level meets it: groups in controller order, stopping
             # at the first that ends the level. That banks the Beaten token;
             # every part not solved by then is stranded, because a revisit
-            # forces nothing and the mod files only what the game restores
-            # as solved - only a Skip releases those.
+            # forces nothing and the game rebuilds the level unsolved - only a
+            # Skip releases those.
             #
-            # WHICH ENDING depends on what is held (fixed endings,
-            # 2026-09-28): Spoons forced without Stacking finishes on Size
+            # WHICH ENDING depends on what is held: Spoons forced without
+            # Stacking finishes on Size
             # and files "Solution: Size (Elastic)". Every other ending is
             # then one only a Skip makes; the one filed, if the logic has
             # not reached it, is withheld until it has.
@@ -2780,9 +2533,7 @@ def plan_the_run(out_dir, seed_zip, plan, arrow=True, final=None):
 
 #: The first seed number the gate tries. What a number generates moves
 #: whenever levels.json or the ids change, so generate_into checks each on
-#: paper and walks on until one clears. droha: "We do occasionally change
-#: the ids and levels so seeds might be changed? The e2e should double
-#: check that before it runs".
+#: paper and walks on until one clears.
 GATE_SEED = 20260906
 SEED_TRIES = 20
 
@@ -2792,9 +2543,8 @@ def credits_left_behind(placements, final):
     collected it; None otherwise. Pure.
 
     The credits are an ITEM, placed like any other, and they open only
-    once it is held and every slot is beaten. The DLC gate of 2026-09-24
-    beat 15/15 with it still on Books Stacked (Seeing Stars) - Solution 2,
-    an alternate solution forcing never makes.
+    once it is held and every slot is beaten, so a run can beat every slot
+    with it still on an alternate solution forcing never makes.
     """
     where = next((loc for loc, item in placements if item == "Credits"), None)
     if where is None or where in final.get("collected", set()):
@@ -2811,11 +2561,10 @@ def judge_seed(out_dir, seed_zip, arrow):
     play() reports against.
     """
     plan = read_plan(out_dir, seed_zip)
-    # THE ARROW CHECK NEEDS A SLOT WITH AN ARROW. A seed whose opening is all
-    # generators and levels forcing cannot finish (2026-09-28: Stamps,
-    # Post-It Notes, Batteries, Tupperware Tower, Trim Plant) gave the arrow
-    # session a generator, which moves straight on - it failed one run and
-    # passed the next on timing alone.
+    # THE ARROW CHECK NEEDS A SLOT IT CAN FINISH (arrow_candidates). In a
+    # seed whose opening holds only levels forcing cannot finish, levels that
+    # finish on one group, or levels whose Beaten token needs an ability the
+    # session lacks, the arrow is never pressed and the check tests nothing.
     if arrow and not arrow_candidates(plan["slots"], plan,
                                       locations_for_slots(plan)):
         return (False, ["no slot in the opening ends on the arrow (every one "
@@ -2920,9 +2669,9 @@ def skip_shortfall(slot_displays, starting, placements, abilities):
     placed anywhere forcing reaches - which includes the PART checks of an
     UNFORCEABLE level, forced like any other.
 
-    completion_plan cannot see this: it treats every location as earnable.
-    The gate of 2026-09-23 stalled at 12/15 on a seed needing 3 and holding
-    2, with Symmetry on Pencils Solution 2 gating two levels.
+    completion_plan cannot see this: it treats every location as earnable,
+    so a seed whose demand exceeds its supply clears there and stalls in
+    play.
 
     `slot_displays` maps each run level's display name to its levelId.
     """
@@ -2947,16 +2696,12 @@ def skip_shortfall(slot_displays, starting, placements, abilities):
 def unsolved_controllers(text):
     """Indexes of controllers reported solved=False.
 
-    Standalone and pure so it can be checked without a game, which it now is -
-    see the self-test at the bottom of this file. It went wrong in a way no
-    amount of staring would have caught quickly: a BepInEx log line is
+    Pure, so the self-test can check it without a game. A BepInEx log line is
 
         [Info   :ALTTL Dev Tools]   [3] ChalkPurple Jigsaw ... solved=False
 
     and the FIRST bracketed thing on it is the log prefix, not the controller
-    index. Splitting on "[" grabbed "Info   :ALTTL Dev Tools", int() threw,
-    every line was skipped, and the caller concluded that nothing was unsolved
-    and the level must be finished. Two runs issued no solve command at all.
+    index, so the prefix is dropped before the index is read.
     """
     todo = []
     for line in text.splitlines():
@@ -2974,13 +2719,11 @@ def unsolved_controllers(text):
         if not body.rstrip().endswith("solved=False"):
             continue
 
-        # SCENERY IS NOT WORK. A Pannables controller carries no location in
-        # any of the ten levels that have one, and cannot be force-solved:
-        # SetSolved takes, but dispatching the solved event through the game's
-        # own handler throws ArgumentOutOfRange, so it reports unsolved again
-        # on the next pass. Every retry then went on it, the budget ran out,
-        # and the level was called unfinishable - which is how Desktop
-        # Computer held the 0.3.2 gate at 7 of 8.
+        # SCENERY IS NOT WORK. A Pannables controller carries no location,
+        # and cannot be force-solved: SetSolved takes, but dispatching the
+        # solved event through the game's own handler throws
+        # ArgumentOutOfRange, so it reports unsolved again on the next pass
+        # and would use up every retry.
         #
         # Matched on the type the listing prints, not the controller's name,
         # because the names are per-level and the type is the fact.
@@ -3007,17 +2750,16 @@ GATED_MARK = "harness: level gated, not attempted"
 #: still ability-gated.
 #:
 #: This exists so the verdict can tell an avoidable gate-paper from an
-#: unavoidable one. On the base run of 2026-09-21 round 5 had one beaten
-#: slot, every other slot ability-gated, and the missing ability sitting
-#: on the beaten slot's own uncollected locations - a closed loop that
-#: only a Skip opens. Failing the run for that is asking the harness to
-#: deadlock instead; failing it for a gated Skip it did NOT have to spend
-#: is the check worth keeping.
+#: unavoidable one: with every unbeaten slot ability-gated and the missing
+#: ability on a beaten slot's own uncollected locations, only a Skip opens
+#: the loop. Failing the run for that would ask the harness to deadlock
+#: instead; failing it for a gated Skip it did NOT have to spend is the
+#: check worth keeping.
 LAST_RESORT = "buy a skip: deadlocked, every candidate still gated"
 
 #: The container locations the DLC yaml keeps progression off, as a
-#: set the scheduler can consult. Same source as the yaml, so the two
-#: cannot drift.
+#: set the scheduler can consult (empty while yaml_text lists none). Same
+#: source as the yaml, so the two cannot drift.
 CONTAINER_EXCLUDES = frozenset(
     line.strip()[2:] for line in yaml_text(False, False, True).splitlines()
     if line.strip().startswith("- "))
@@ -3043,17 +2785,10 @@ def only_a_skip_can_finish(slot, where, collected):
       * a CONTAINER the yaml already excludes - a drawer it cannot
         pull, a cupboard door it cannot swing.
 
-    WHY THIS EXISTS INSTEAD OF AN ALLOWLIST. The surprise-Skip refusal
-    asked `level_id not in KNOWN_UNFORCEABLE`, and that list holds two
-    BASE-GAME levels. In a DLC run every legitimate Skip therefore
-    looked like a surprise: the gate of 2026-09-21 refused one on DLC1
-    Filing Cabinet - the card holding `Containers`, the exact card the
-    run needed - and finished 2 of 8, down from 21/25 to 18/25.
-
-    Derived from the seed rather than from a hand-kept list, so it is
-    right for content nobody has written an allowlist entry for, and it
-    is a pure function of (slot, where, collected) - checkable in
-    milliseconds, unlike the Skip policy it replaces.
+    Derived from the seed rather than from a hand-kept list like
+    KNOWN_UNFORCEABLE (two base-game levels), so it is right for DLC and
+    other content nobody has written an entry for, and it is a pure
+    function of (slot, where, collected).
     """
     alternates = alternate_solutions(slot, where)
     for location in where.get(slot, ()):
@@ -3073,12 +2808,8 @@ def has_uncollected(slot, where, collected):
     location is already collected it grants NOTHING, and the mod says so
     - "skip: refused, slot 7 has nothing left to find".
 
-    THE SKIP PATHS DID NOT CHECK THIS. On the DLC gate of 2026-09-21 the
-    run reached round 21 needing one item, went looking for a slot to
-    Skip, and picked DLC1 Daggers - which had nothing outstanding. The
-    slot it needed was DLC1 Filing Cabinet, holding `Solution 2` with
-    `Containers` on it, and DLC1 Bathroom Cupboard could not be beaten
-    without it. The run finished 7 of 8 WITH THREE SKIPS STILL IN HAND.
+    So the Skip paths filter on it: otherwise a Skip can go to a card with
+    nothing outstanding while the item the run needs sits on another.
 
     Safe to filter on, unlike gating: a card with nothing outstanding
     cannot yield anything to anybody, so removing it from the candidates
@@ -3090,16 +2821,16 @@ def has_uncollected(slot, where, collected):
 def waiting_on_an_ability(slot, plan, where, held, collected):
     """Would WAITING free anything still outstanding on this slot?
 
-    Used to RANK the stall path's candidates, never to remove them.
+    RANKS the stall path's candidates; it never removes them.
     A slot whose outstanding locations all have their abilities held is
     the better place to spend a Skip: waiting cannot free it, so the
     Skip is the only route. A slot still behind an ability frees itself
     when the item lands, and Skipping it buys past a gate - which the
-    gate asserts against and caught on the base run of 2026-09-21.
+    gate asserts against.
 
-    USING THIS AS A FILTER COST TWO GATE RUNS. Nearly every beaten slot
-    with work left is behind an ability - that is why the work is left -
-    so filtering leaves no candidate and the run cannot finish.
+    NOT A FILTER: nearly every beaten slot with work left is behind an
+    ability - that is why the work is left - so filtering leaves no
+    candidate and the run cannot finish.
     """
     for location in where.get(slot, []):
         if location in collected:
@@ -3112,21 +2843,11 @@ def waiting_on_an_ability(slot, plan, where, held, collected):
 def beaten_slots(text, where):
     """Every slot whose Beaten token appears in `text`.
 
-    READ THE TOKENS, DO NOT INFER FROM WHICH SLOT WAS OPEN. play() used
-    to record a slot as beaten only when its token arrived in the round
-    that slot was `current`, with a separate guess for slots carried in
-    from an earlier session. Both failed on 2026-09-21:
-
-      - the carried-in guess was `set(range(n))` from the mod's COUNT,
-        which is "the first n slots" and named the wrong one whenever
-        the arrow check did not start on slot 0;
-      - the base run banked all 8 tokens and the harness recorded 7,
-        because Desktop Computer's token arrived while another slot was
-        current.
-
-    Both disappear if the tokens are simply read and mapped back to
-    their slots, which is what this does. The mod's word stays final -
-    this only decides WHICH slot the mod was talking about.
+    READ THE TOKENS, DO NOT INFER FROM WHICH SLOT WAS OPEN: a token can
+    arrive while another slot is current, and the mod's beaten COUNT does
+    not say which slots ("the first n" is wrong whenever the arrow check
+    did not start on slot 0). The mod's word stays final - this only
+    decides WHICH slot the mod was talking about.
     """
     out = {}
     for slot, locations in where.items():
@@ -3147,28 +2868,23 @@ def locked_controllers(log):
     would agree with a wrong one every time.
 
     The mod's own "abilities: N locked" line is no better: it is emitted only
-    when the summary CHANGES, once a second, and not at all when locks are off
+    when the summary CHANGES on a lock pass, and not at all when locks are off
     or nothing is connected, so its absence means four different things - and
-    boot_level consumes it before this would ever see it.
+    the load wait (settle_level) consumes it before this would ever see it.
 
     So the game is asked directly. `dimmed` counts objects wearing the exact
-    grey AbilityLocks paints, which nothing else writes.
+    grey AbilityLocks paints, which nothing else writes. AbilityLocks applies
+    on a postfix over ObjectController.RegisterObjectController, so a level
+    is locked by the time it is on screen.
 
-    THE LOAD RACE IS GONE, and this used to warn about it. AbilityLocks now
-    applies on a postfix over ObjectController.RegisterObjectController, so a
-    level is locked by the time it is on screen rather than on the next
-    once-a-second pass. Confirmed by hand over nine levels on 2026-09-19:
-    "instantly dimmed" every time. The poll survives only as a backstop, for
-    an ability that arrives from the server while a level sits open.
-
-    Still deliberately optimistic about a miss: reading an empty list for a
+    Deliberately optimistic about a miss: reading an empty list for a
     level that is in fact gated costs one round and the level comes straight
     back, which is cheaper than a slower gate.
     """
     log.new()
     # The header is not the list: "locks: <level> N controller(s), ..." is
     # written first and its N rows after it, in the same frame. Read until
-    # every row has landed, where a fixed 2.5 s used to stand in for that.
+    # every row has landed.
     dev("locks")
     out = ""
     end = time.time() + 15
@@ -3204,8 +2920,8 @@ def table_gated(level_id, plan, held):
     locks; this says what the logic requires, which is what the paper plan
     follows. A group can be locked without going grey - Paper Plane
     Supplies' Chalk DraggablesOrdered has seven objects with no renderer,
-    shared with the open drawer - and forcing it anyway beat the level
-    five visits ahead of the plan (third base gate, 2026-09-24). A part is
+    shared with the open drawer - and forcing it anyway would beat the level
+    ahead of the plan. A part is
     judged by its own location, a group that is an ending of its own by
     that ending (Spoons' Stacked), and a level with one group by its first
     Solution.
@@ -3270,28 +2986,26 @@ def phase_arrived(before, after):
 
 
 #: Seconds to let a phase that just registered finish coming in before any
-#: of it is forced. TupperwareNesting forced at the gate's pace - the next
-#: controller the moment it registered - threw "An item with the same key has
-#: already been added" for Stack 1, Stack 2 and Tray from a LeanTween
-#: callback, 4 times in a run; one at a time with a 3 s quiet wait after each,
-#: 0 (DevTools alone, level 82, 2026-10-20). A player cannot solve a phase
-#: before it has arrived, so this is the gate catching up with one.
+#: of it is forced. TupperwareNesting forced the moment its next controller
+#: registers throws "An item with the same key has already been added" (Stack
+#: 1, Stack 2, Tray) from a LeanTween callback; with a 3 s quiet wait after
+#: each it does not. A player cannot solve a phase before it has arrived, so
+#: this is the gate catching up with one.
 PHASE_SETTLE = 3.0
 
 
-#: Seconds a fully solved level may take to report complete. Measured
-#: 2026-09-24 with DevTools alone: DLC2 Broken Vases raised LevelComplete
-#: 13 s after its Draggables were solved, because its Pannables (Action
-#: Only) plays first. The old 6 s wait called it exhausted and the DLC arrow
-#: check failed there. The all-levels sweep then measured the slowest at 19 s
-#: (DLC1 Boss), 17 s (DLC2 Windows) and 16 s (MedicineCabinet), so 30.
+#: Seconds a fully solved level may take to report complete. DLC2 Broken
+#: Vases raises LevelComplete 13 s after its Draggables are solved, because
+#: its Pannables (Action Only) plays first. Most one-pass levels in
+#: fixtures/forceability.jsonl complete within 20 s, so 30; completion_wait
+#: lengthens it for a level the sweep measured slower (DLC2 Curtains).
 COMPLETION_WAIT = 30
 
 
 def completion_wait(level_id):
     """The completion wait for one level: COMPLETION_WAIT, or longer where
-    the sweep measured this level slower. DLC2 Curtains completed 49 s after
-    it was forced (recheck, 2026-09-24). A multi-pass figure counts every
+    the sweep measured this level slower (DLC2 Curtains completes 49 s after
+    it is forced). A multi-pass figure counts every
     pass, so only a one- or two-pass measurement is read as a delay."""
     row = FORCEABILITY.get(level_id) or {}
     took = row.get("all")
@@ -3330,11 +3044,8 @@ def solve_outcome(chunk, visit):
 
     "complete" only when this visit's text holds a LevelComplete. "gone" when
     the solve answered "no level running" without one: the level went away
-    mid-pass. The DLC gate of 2026-09-28 forced DLC1 Trophy Cabinet's first
-    controller, the mod relaunched the slot a second later (a seeded slot
-    does that in the gate's environment - backlog), and the second force hit
-    "no level running". Read as a completion, the harness waited for a
-    Beaten token that could never come and the run left its plan. "trapped"
+    mid-pass (e.g. the mod relaunched the slot), and reading that as a
+    completion would wait for a Beaten token that cannot come. "trapped"
     when a Cat Trap reset the puzzle. None otherwise.
     """
     if "LevelComplete " in visit:
@@ -3355,41 +3066,30 @@ def solve_level(log, refuse=frozenset(), wait=None):
     solved level may take to complete (completion_wait); COMPLETION_WAIT
     when not given.
 
-    SEVERAL PASSES, because one is not enough and the reason is a feature.
-    A Cat Trap resets the puzzle, and one arrived mid-level on the very first
-    attempt: three controllers were solved, the cat knocked them over, the
-    remaining eight were solved, and the level never completed because the
-    first three were unsolved again. The single pass reported NOT beaten and
-    looked like the mod failing to notice a finished puzzle.
+    SEVERAL PASSES: a Cat Trap resets the puzzle mid-level, unsolving what
+    was already forced, so a single pass can leave the level incomplete. Each
+    pass asks which controllers are actually unsolved and solves those, up
+    to five times (refunded passes aside, below).
 
-    So each pass asks which controllers are actually unsolved and solves those,
-    up to five times. Traps are deliberately left on at their default rate:
-    a run where the cat never interferes is not the run players get.
-
-    IT ALSO REFUSES A PUZZLE THE RUN HAS NOT UNLOCKED, which it did not used to
-    and which made every ability gate in a run invisible to this harness.
-    `solve:` sets a controller's solved flag and dispatches its event; the
-    dimmer only ever touches the LevelObjects. The two never meet, so a forced
-    solve walks straight through a gate - droha watched the gate finish DLC2
-    Pizza with all 48 of its toppings greyed out on screen.
+    IT ALSO REFUSES A PUZZLE THE RUN HAS NOT UNLOCKED. `solve:` sets a
+    controller's solved flag and dispatches its event; the dimmer only ever
+    touches the LevelObjects. The two never meet, so a forced solve would
+    walk straight through a gate the player sees greyed out.
     """
     text = ""
 
-    # PER CONTROLLER, NOT PER LEVEL, and the difference is the whole run.
-    #
-    # Refusing the whole level was written first and measured: the gate stalled
-    # at 1 of 8 puzzles with 16 refusals, because a partially gated level still
-    # has checks a player can earn. A part location needs only ITS OWN group's
-    # abilities (see rules.part_requirements) while the solution and Beaten
-    # whole union, so the right behaviour is to solve what is reachable, bank
-    # those parts, and leave the level unfinished - which is exactly what a
-    # player does. Refusing the lot forfeits the very checks that would have
-    # unlocked the rest of the run, and starves it.
+    # PER CONTROLLER, NOT PER LEVEL: a partially gated level still has checks
+    # a player can earn. A part location needs only ITS OWN group's
+    # abilities, while the Beaten token needs the level's whole set (the
+    # entries apworld/alttl/rules.py `requirements` builds), so the right
+    # behaviour is to solve what is reachable, bank those parts, and leave
+    # the level unfinished - which is exactly what a player does. Refusing
+    # the lot forfeits the very checks that would unlock the rest of the run.
     gated, seen = locked_controllers(log)
     text += seen
     # THE LOGIC'S REFUSALS JOIN THE MOD'S, by name from the same report.
     # The grey still catches a group the table calls free (Fruit Stickers'
-    # Remove Stickers, 2026-09-24); this stops a group the table calls
+    # Remove Stickers); this stops a group the table calls
     # locked from being forced because nothing on it could be painted.
     unreached = {}
     for line in seen.splitlines():
@@ -3403,18 +3103,9 @@ def solve_level(log, refuse=frozenset(), wait=None):
     painted = dict(gated)
     gated = {**gated, **unreached}
     # PUBLISH IT, for THIS level, in a form nothing else can imitate.
-    #
-    # play() used to decide "was the mod still gating this level" by
-    # scanning the chunk for any line containing "waiting on ". That
-    # string comes from AbilityLocks' once-a-second summary of whatever
-    # level is ACTIVE, and a level loading behind the one being solved
-    # writes its own. On the base gate of 2026-09-21 Stamps reported
-    # "0 locked, 1 open, 9 objects" and was skipped as STILL GATED,
-    # because summaries for an 18- and a 24-object level landed in the
-    # same window - Stamps has nine. The Skip was correct and the
-    # verdict was wrong.
-    #
-    # locked_controllers asks the game about the loaded level and
+    # AbilityLocks' "waiting on " summary describes whatever level is
+    # ACTIVE, and a level loading behind the one being solved writes its
+    # own; locked_controllers asks the game about the loaded level and
     # returns indexes, so this marker is scoped to the right level.
     text += (f"\n{LOCKED_MARK}"
              + (",".join(str(i) for i in sorted(gated)) if gated else "none")
@@ -3428,16 +3119,10 @@ def solve_level(log, refuse=frozenset(), wait=None):
     #
     # The trap is an item at a FIXED location in the seed, so the spoiler
     # says exactly which check sends it and which level it knocks over (see
-    # paper_run). This comment used to call it unpredictable, which it
-    # never was. What it does is knock the puzzle over mid-solve,
-    # and a fixed budget of five passes then runs out on exactly the levels
-    # that were unluckiest rather than the ones that are actually stuck.
-    #
-    # That is what made the full run a coin flip: identical code and seed beat
-    # 8 of 8 three times and stalled at 2 of 8 twice. A stalled run then misses
-    # the checks behind those levels, so the abilities never arrive and the
-    # rest of the run is starved - one trap at the wrong moment costs six
-    # puzzles.
+    # paper_run). It knocks the puzzle over mid-solve, and a fixed budget of
+    # five passes would run out on the levels a trap hit rather than the
+    # ones that are actually stuck - and a stalled level starves the rest of
+    # the run of the abilities behind it.
     #
     # So a pass that a trap interrupted is refunded. The budget still exists
     # for a level that genuinely will not finish; it is just no longer spent on
@@ -3447,8 +3132,7 @@ def solve_level(log, refuse=frozenset(), wait=None):
     refunds = 0
     MAX_REFUNDS = 6
     # A PHASE THAT APPEARS IS NOT A WASTED PASS. TupperwareNesting registers
-    # one controller per phase, eight in all, and the 2026-09-24 gate ran out
-    # of its five passes on Large Square with three phases still to come.
+    # one controller per phase, eight in all - more than five passes.
     # Bounded, so a level that keeps changing still ends.
     phase_refunds = 0
     MAX_PHASE_REFUNDS = 12
@@ -3459,23 +3143,17 @@ def solve_level(log, refuse=frozenset(), wait=None):
         if attempt >= budget:
             break
         log.new()
-        # THE HEADER IS NOT THE LIST. The wait used to return the moment
-        # "controllers: 11 registered on ..." appeared, before the eleven
-        # "[n] Name ... solved=False" lines were written. Parsing at that
-        # instant found no unsolved controllers, concluded the level was
-        # finished, and issued no solve commands at all - the log for that run
-        # contains two boot: lines and not one solve:. controller_listing waits
-        # for every row the header announces, rather than a fixed 1.5 s.
+        # THE HEADER IS NOT THE LIST: "controllers: 11 registered on ..."
+        # lands before its "[n] Name ... solved=False" rows, and parsing at
+        # that instant finds nothing unsolved. controller_listing waits for
+        # every row the header announces.
         out = controller_listing(log)
         text += out
-        # "no level running" is NOT proof of completion, and treating it as
-        # such is how a run reported 8 of 8 beaten while the mod had banked 7.
-        # DevTools says it whenever ActiveLevelInterface is null, which covers
-        # a finished level torn down, a level that never loaded, and one we
-        # navigated away from. Mirror solved all its controller groups, filed
-        # seven part checks, never triggered its win condition, and was counted
-        # as beaten anyway - so the credits gate sat one token short with every
-        # visible check green.
+        # "no level running" is NOT proof of completion. DevTools says it
+        # whenever ActiveLevelInterface is null, which covers a finished level
+        # torn down, a level that never loaded, and one we navigated away
+        # from (a level can solve every group, file its part checks and never
+        # trigger its win condition).
         #
         # Kept as an EXIT from the solve loop, because there is nothing left to
         # solve either way, but reported honestly: the caller decides, and it
@@ -3485,9 +3163,9 @@ def solve_level(log, refuse=frozenset(), wait=None):
         if "no level running" in out:
             return "LevelComplete " in text, text
 
-        # A PHASE THAT JUST REGISTERED IS STILL ARRIVING. Forcing it then made
-        # the game's own phase callback re-add the earlier controllers to a
-        # dictionary and throw (PHASE_SETTLE); so wait, and list again.
+        # A PHASE THAT JUST REGISTERED IS STILL ARRIVING. Forcing it then
+        # makes the game's own phase callback re-add the earlier controllers
+        # to a dictionary and throw (PHASE_SETTLE); so wait, and list again.
         if attempt and phase_arrived(last_listing, out):
             time.sleep(PHASE_SETTLE)
             again = controller_listing(log)
@@ -3509,10 +3187,10 @@ def solve_level(log, refuse=frozenset(), wait=None):
         if "controllers: " in out:
             last_listing = out
 
-        # DROP THE ONES THE RUN CANNOT REACH. Forcing them is what let the gate
-        # walk through every ability gate in the run; leaving them is what a
-        # player has to do. The level then simply does not complete, which is
-        # the honest outcome and not an error.
+        # DROP THE ONES THE RUN CANNOT REACH. Forcing them would walk through
+        # every ability gate in the run; leaving them is what a player has to
+        # do. The level then simply does not complete, which is the honest
+        # outcome and not an error.
         if gated:
             blocked_now = [i for i in todo if i in gated]
             todo = [i for i in todo if i not in gated]
@@ -3534,12 +3212,10 @@ def solve_level(log, refuse=frozenset(), wait=None):
         if not todo:
             # Every controller is solved. Either the completion already fired
             # and was read above, or it is about to - OR, on a PHASED level,
-            # the next phase is still coming. TupperwareNesting's seventh
-            # controller registered a second after a listing showed six of six
-            # solved (2026-09-27), once listings stopped taking a fixed 2.5 s,
-            # and a wait for the completion alone sat out its 30 s and called
-            # the level exhausted. So the level is asked again every few
-            # seconds, and a phase that appears goes back to the solve loop.
+            # the next phase is still coming (TupperwareNesting's next
+            # controller can register a second after a listing shows every
+            # one solved). So the level is asked again every few seconds, and
+            # a phase that appears goes back to the solve loop.
             deadline = time.time() + (wait or COMPLETION_WAIT)
             registered = listing_counts(out)[0]
             more, grew, said = "", False, 0.0
@@ -3570,14 +3246,10 @@ def solve_level(log, refuse=frozenset(), wait=None):
                 # EXHAUSTED: nothing left to solve and the game still will
                 # not call it done. Marked in the returned text because
                 # that text is the only channel back to the caller - the
-                # say() above goes to stdout, and a first attempt at this
-                # grepped for that message and so never matched anything.
+                # say() above goes to stdout (see EXHAUSTED_MARK).
                 #
-                # The clock goes in the log too. The DLC gate of 2026-09-24
-                # forced DLC1 Boss after a boot that found timeScale 0, and
-                # no solved event or completion ever arrived; five isolated
-                # repeats all completed. A frozen clock holds a completion
-                # but not the solved events, so it was not that alone.
+                # The clock goes in the log too, so a frozen timeScale shows
+                # up when an exhausted level is read afterwards.
                 dev("time", 1.0)
                 text += log.new()
                 text += "\n" + EXHAUSTED_MARK + "\n"
@@ -3608,18 +3280,13 @@ def solve_level(log, refuse=frozenset(), wait=None):
             if outcome == "complete":
                 # WHAT THE LEVEL ACTUALLY NEEDED. The completion arrived after
                 # these controllers and no others, so anything the level lists
-                # beyond them was not required to finish it. That is the
-                # measurement behind "TupperwareTower declares four abilities
-                # and hand-testing suggested fewer" - recorded rather than
-                # argued about.
+                # beyond them was not required to finish it.
                 # WHY a controller went unforced matters as much as that it
                 # did. "Not forced" covers two different things: LOCKED, so we
                 # would not touch it, and ALREADY SOLVED when the level
                 # loaded, so there was nothing to do. Only the first says
-                # anything about what the level requires, and the first
-                # version of this report conflated them - MedicineCabinet
-                # looked like it completed without controller [0] when [0] is
-                # Draggables, the baseline verb, which can never be locked.
+                # anything about what the level requires, so the locked set
+                # is recorded beside the forced one.
                 forced = ",".join(str(x) for x in solved_so_far)
                 was_locked = ",".join(str(x) for x in sorted(gated)) or "none"
                 text += ("\n" + SOLVED_MARK + forced
@@ -3653,24 +3320,12 @@ HEIGHT_VALUE = "Screenmanager Resolution Height_h2627697771"
 def display_setting():
     """What the player has the game set to. NEVER writes.
 
-    THIS USED TO FORCE WINDOWED AND IT WAS A MISTAKE. droha asked, reasonably,
-    that a test run not seize the screen, and the answer was to write six
-    registry values before every launch. Three things went wrong with that:
-
-      - It did not work. The game applies its own `playerPrefs` from
-        save1.json after startup, so it launched fullscreen anyway while the
-        harness printed "windowed 1280x720, not fullscreen" on the strength of
-        having written the registry.
-      - The game rewrites those keys from its RUNTIME state on exit, so every
-        run left the display wherever the run had ended up - including on the
-        wrong monitor.
-      - It kept overwriting a setting that belongs to the person at the
-        keyboard. droha, after the third time: "why does it re-write those? It
-        shouldn't! That's the whole thing I've been trying to tell you."
-
-    The setting is already what they want. Reading it and saying so gets the
-    same outcome, and a run that finds fullscreen can warn instead of
-    silently changing it.
+    Writing these registry values would not work and would do harm: the game
+    applies its own `playerPrefs` from save1.json after startup, so it
+    ignores them; it rewrites them from its RUNTIME state on exit; and the
+    setting belongs to the person at the keyboard. So it is read and
+    reported, and a run that finds fullscreen can warn instead of changing
+    it.
     """
     try:
         import winreg
@@ -3691,9 +3346,8 @@ def display_setting():
 def _plugin_features():
     """The feature names in Plugin.cs's patch table, in order. Pure.
 
-    READ FROM THE SOURCE, not listed here: a hand-kept list went stale by
-    four features (success stars, retry panel, steam achievements, cursor
-    guard) and the check went on passing without asserting them.
+    READ FROM THE SOURCE, not listed here, so a new feature cannot be left
+    out of the check.
     """
     path = os.path.join(REPO, "src", "ALTTLArchipelago", "Plugin.cs")
     with open(path, encoding="utf-8") as f:
@@ -3710,13 +3364,10 @@ EXPECTED_FEATURES = _plugin_features()
 def why_no_connection(text):
     """Why the mod did not connect, in a sentence, or None if it did.
 
-    THE FAILURE THIS EXISTS FOR looks like nothing at all: a 150-second
-    countdown and "never connected". Measured 2026-09-18 - with the Steam
-    client closed, the game's DLCManager reports no DLC at all, so the mod
-    refuses any seed built with one and never connects. Both a gate run and a
-    probe died that way in a row, and the first suspect was a Harmony patch
-    added minutes earlier, because nothing read the two lines that said
-    exactly what had happened:
+    The failure this names otherwise looks like nothing at all: a 150-second
+    countdown and "never connected". With the Steam client closed, the
+    game's DLCManager reports no DLC at all, so the mod refuses any seed
+    built with one and never connects. The log says so in two lines:
 
         DLC installed: none
         refusing the seed: this seed was built with ... which is not installed
@@ -3761,16 +3412,11 @@ def whole_log():
 def patch_problem(text):
     """What a launch says about its own patching, or None if all is well.
 
-    THE CHECK NOBODY WAS DOING. DlcGuard spent an entire feature's development
-    with its Harmony attributes never installed, because it was missing from
-    Plugin's patch list - and the game announced that at every single launch
-    in the "features live" line, which no test ever read. Registering it then
-    produced "PATCH FAILED, dlc guard IS DISABLED: IL Compile Error", which a
-    STATIC check cannot see at all: the class is registered and carries
-    attributes, and the patcher still refuses it at runtime.
-
-    tools/check-patches.py covers the static half. This is the other half, and
-    both are needed - each catches a failure the other cannot.
+    Every launch logs which features are live, so a class missing from
+    Plugin's patch list shows up here; and a patch the runtime refuses
+    ("PATCH FAILED, ... IS DISABLED: IL Compile Error") is invisible to a
+    STATIC check, since the class is registered and carries attributes.
+    tools/check-patches.py covers the static half; this is the other half.
     """
     if "PATCH FAILED" in text or "FEATURES DISABLED" in text:
         for line in text.splitlines():
@@ -3850,7 +3496,6 @@ def loaded_level(log, seconds=30, not_this=""):
                 name = line.split("registered on ", 1)[1].split(" levelInstance")[0]
                 # The level being left is still loaded for a moment after the
                 # arrow is pressed, so the first answer is often the old one.
-                # Reporting it read as "the arrow went nowhere".
                 if name and name != not_this:
                     return name, text
         time.sleep(1.5)
@@ -3860,11 +3505,8 @@ def loaded_level(log, seconds=30, not_this=""):
 def game_is_running():
     """Is the game still there at all?
 
-    Nothing asked this, and the harness could therefore spend the rest of its
-    life driving a process that had exited: a run on 2026-09-08 sat printing
-    "waiting for the level (7s left)" for minutes after the game was gone,
-    because a dead game and a slow one look identical through a log file.
-    Every wait in here is really "wait for the game to say something", which a
+    A dead game and a slow one look identical through a log file, and every
+    wait in here is really "wait for the game to say something", which a
     closed game never will.
     """
     try:
@@ -3881,14 +3523,12 @@ def game_is_running():
 def boot_level(log, index):
     """Open a level by index and wait until it is actually running.
 
-    The FALLBACK route, not the usual one - see play(). Used for the first
-    puzzle of a session, where there is no completion screen to press an arrow
-    on, and for stepping past a puzzle that cannot be finished yet.
+    The probes' route (see "the player's own routes"): play() never boots,
+    it opens a slot by its card on the run's track (open_slot).
 
-    POLLS rather than sleeping once. The first boot of a session is slower than
-    the rest, and a single nine second wait followed by one state check
-    reported "did not open" for a level that had in fact loaded, as the next
-    boot's teardown proved by finding it there.
+    POLLS rather than sleeping once: the first boot of a session is slower
+    than the rest, and a single fixed wait can call a level that loaded "did
+    not open".
     """
     text = ""
     deadline = time.time() + 40
@@ -3896,9 +3536,8 @@ def boot_level(log, index):
         log.new()
         sent = time.time()
         dev(f"boot:{index}")
-        # Asked every half second, not after a fixed six: the level is up in
-        # two or three, and the same eighteen seconds a boot was given before
-        # a second try.
+        # Asked every half second: the level is usually up in two or three,
+        # and a boot gets eighteen seconds before a second try.
         while time.time() - sent < 18:
             dev("state")
             out = log.wait(["state: gameState"], 8, 6, "the level")
@@ -3917,11 +3556,9 @@ def level_is_up(state_line, index):
     """Whether a DevTools `state` line shows level `index` running and loaded.
 
     "In gameplay" is not enough: the first line after a boot can still name
-    the level the boot tore down. After a Skip (DLC gate, 2026-09-27) it read
-    "activeLevel=DLC2 Corn index=1203 ... loaded=False ... level=null" for
-    boot:1126, and the harness judged Nesting Boxes unfinishable before its
-    controllers had registered. So the index must be the one booted, and the
-    level loaded and present.
+    the level the boot tore down ("activeLevel=DLC2 Corn index=1203 ...
+    loaded=False ... level=null" for boot:1126, after a Skip). So the index
+    must be the one booted, and the level loaded and present.
     """
     fields = dict(tok.split("=", 1) for tok in state_line.split() if "=" in tok)
     return (fields.get("gameState") == "Gameplay_GameState"
@@ -3934,9 +3571,8 @@ def settle_level(log, since, least=2.5, quiet=1.2, most=8.0):
     """After a boot, until the level's controllers have registered and the
     lock's passes have gone quiet: no "abilities:" line (the lock's summary)
     and no registration for `quiet` seconds, at least `least` after the boot
-    and at most `most`. What the fixed six-second settle was standing in for:
-    solve_level reads the lock report first, and a report taken before the
-    lock has painted would let it force a locked group."""
+    and at most `most`. solve_level reads the lock report first, and a report
+    taken before the lock has painted would let it force a locked group."""
     text = ""
     last = time.time()
     while time.time() - since < most:
@@ -3955,10 +3591,9 @@ def prompt_raised(text):
 
     The load loops look for a prompt with one `state` and move on once the
     level is up, and Colour Assist on Spice Jars can go up a frame after that
-    look: in the 2026-10-21 full gate's arrow session `state` read Gameplay,
-    then the game logged SetGameState: GameplayModal_GameState, the puzzle was
-    solved under the prompt, and declining it after the completion put the
-    game back in Gameplay instead of on the retry panel the arrow check needs.
+    look. A puzzle then solved under the prompt, with the prompt declined
+    after the completion, puts the game back in Gameplay instead of on the
+    retry panel the arrow check needs.
     """
     return "SetGameState: GameplayModal_GameState" in text
 
@@ -3999,14 +3634,12 @@ def post_level_phase(state_line, menus_text):
 def settle_post_level(log, most=12.0, hold=1.0):
     """Until the completion screen has arrived, before to_title navigates.
 
-    The retry panel takes about four seconds to come up after a completion
-    (measured on DLC2 Bells and after a Skip on DLC2 Corn, 2026-09-27).
-    replayselect sent before that was swallowed at 0.3 s, and from 0.6 to
-    2 s the track opened and the panel then took the state back, leaving a
-    level select with no Close button; menu:title over it threw in
-    MenuManager.TransitionMenuOut (check 10 of the DLC gate, 12 of 13
-    unwinds). At 3 and 7 s it was clean. `hold` lets the mod's own Continue
-    press (0.4 s after the panel settles) land first when it is making one.
+    The retry panel takes about four seconds to come up after a completion.
+    replayselect sent before that is swallowed (at 0.3 s) or opens the track
+    and then loses the state back to the panel (0.6 to 2 s), leaving a level
+    select with no Close button that menu:title then throws over in
+    MenuManager.TransitionMenuOut. `hold` lets the mod's own Continue press
+    (0.4 s after the panel settles) land first when it is making one.
     """
     text = ""
     start = time.time()
@@ -4039,43 +3672,29 @@ def to_title(log):
 
     replayselect gets off the completion screen, menu:levels settles on the
     level select and menu:title returns to where a launch would have left you.
-    Shorter versions do not work - measured, five levels each: nothing at all
-    gave 2 clean then 28 exceptions, the pause menu's Level Select 2 then 16
-    (after a BEATEN level it does nothing, the state stays RetryUI), and
-    replayselect alone made a passing level start failing.
+    Shorter versions throw: with no unwind, or only the pause menu's Level
+    Select (which does nothing after a BEATEN level - the state stays
+    RetryUI), the next levels raise exceptions, and replayselect alone makes
+    a passing level start failing.
     """
-    # A LEANER UNWIND WAS TRIED AND FAILED, 2026-09-27. Over the gate's 16
-    # unwinds, press:Confirm Button found nothing 16 times and the Close click
-    # made the track launch another slot's puzzle 9 times, so they were
-    # dropped and each step waited for its line instead of a fixed pause. The
-    # run then failed at its first Skip: the boot that followed came before
-    # the game had finished reloading the skipped level, which took the stage
-    # back, and the next Skip would have landed on it (21 of 28). The seconds
-    # below are doing work after a Skip; shorten them only with a test that
-    # spends one.
+    # THE FIXED SECONDS BELOW DO WORK AFTER A SKIP: the game reloads the
+    # skipped level, and a boot sent before that finishes has the stage taken
+    # back, so the next Skip lands on the wrong level. Shorten them only with
+    # a test that spends one.
     text = settle_post_level(log)
     dev("replayselect", 4.0)
     dev("press:Confirm Button", 1.0)
 
-    # A click at the Close button first, then the forced transition.
+    # A click at the Close button first, then the forced transition. The
+    # click rarely reaches the title on its own (most unwinds fall through to
+    # menu:title below); it is kept because it is free. menu:title is clean
+    # because the game opens its own level select (Navigation does not
+    # redirect ReplayMenu.LevelSelect), so it tears down a properly opened
+    # menu.
     #
-    # BE HONEST ABOUT WHAT THIS STEP DOES: measured over one run, 8 unwinds,
-    # the click was handled 7 times but only ONCE actually reached the title.
-    # The other 7 fell through to menu:title below. So this is not what made
-    # the run clean.
-    #
-    # What made the run clean was a change in the MOD: Navigation no longer
-    # redirects ReplayMenu.LevelSelect to GoToLevelSelectForLevel, so the game
-    # opens its own level select. The identical menu:title that used to throw a
-    # NullReferenceException in MenuManager.TransitionMenuOut 6-7 times a run
-    # now runs 7 times with zero errors, because it is tearing down a properly
-    # opened menu instead of a half-built one.
-    #
-    # The click is kept because it is free and occasionally saves the forced
-    # transition, and press: is used rather than clickbutton: because only
-    # press: sends real pointer events - clickbutton: fires onClick.Invoke()
-    # and silently does nothing to a control wired through IPointerClickHandler,
-    # which is how this button was written off as dead once already.
+    # press: rather than clickbutton:, because only press: sends real pointer
+    # events - clickbutton: fires onClick.Invoke() and silently does nothing
+    # to a control wired through IPointerClickHandler.
     # log.new() CONSUMES the buffer, so every read has to be kept - a retry
     # loop that drops what it read would quietly starve the error census of
     # the lines it exists to inspect.
@@ -4098,15 +3717,10 @@ def to_title(log):
 
 # ------------------------------------------------- the player's own routes
 #
-# THE GATE MOVES THROUGH THE GAME ONLY THE WAY A PLAYER CAN. It used to leave
-# every finished level by to_title (the post-level Level Select, Close, then a
-# forced menu:title) and open the next by boot:, and to_title also ran
-# replayselect on a level the mod had already moved on to - the post-level
-# button pressed during play, which no player can do. That route built the
-# track twice and left it drawn over the title (droha's screenshot, the DLC
-# gate of 2026-10-01: "you shouldn't be hitting it either. it's sloppy").
-# A forced state switch never takes an open level select down, so each one
-# risked a screen no player sees. So now:
+# THE GATE MOVES THROUGH THE GAME ONLY THE WAY A PLAYER CAN. A forced state
+# switch never takes an open level select down, and a post-level button
+# pressed after the mod has moved on is no player's route; either can build
+# the track twice or leave a screen no player sees. So:
 #   - a finished level: its retry panel's Menu, then the pause menu's Levels;
 #   - a running level: the pause menu (the game's own MenuOpen), then Levels;
 #   - the title: its Levels;
@@ -4143,8 +3757,8 @@ def press(log, name, settle=1.5):
 #: The game's one-off prompts, by the label of the button a player presses,
 #: in DevTools `buttons` ("button '<name>' parent='<parent>' text='<label>'").
 #: By label, never by name: the mod's own connection pane borrows the same
-#: modal and its Confirm Button reads Connect or Disconnect. Measured on a
-#: fresh install, 2026-10-21:
+#: modal and its Confirm Button reads Connect or Disconnect. On a fresh
+#: install:
 #:   - Colour Assist, on the first puzzle with colour (Spice Jars): Decline
 #:     Button "Colour Assist Off", Confirm Button "Colour Assist On". Off,
 #:     which leaves the puzzles as they are;
@@ -4211,10 +3825,9 @@ def route_step(state, menus):
     "track" (it may be up already), a button to press, "pause", or "wait".
 
     The menu decides before the state. A player's Esc enters Menu_GameState
-    with the Main Menu up, and DevTools `pause` now does the same; its old
-    event-only form left the state at Gameplay_GameState with the menu up
-    (the quick gate of 2026-10-01 sent `pause` forty seconds running into an
-    open pause menu). Either way the open Main Menu means press Levels.
+    with the Main Menu up, and DevTools `pause` does the same, but the state
+    can still read Gameplay_GameState with the menu up. Either way the open
+    Main Menu means press Levels.
     """
     if state == "Levels_GameState":
         return "track"
@@ -4233,8 +3846,8 @@ def to_track(log, finished=False, most=40.0):
     """Onto the run's track by the player's buttons. (on the track, text).
 
     `finished`: the visit just completed its level, so wait for the
-    completion screen first (settle_post_level) - navigating while it was
-    still coming in left a level select with no Close button.
+    completion screen first (settle_post_level) - navigating while it is
+    still coming in leaves a level select with no Close button.
     """
     text = settle_post_level(log) if finished else ""
     end = time.time() + most
@@ -4323,13 +3936,12 @@ def running_index(log):
 def check_arrow(log, plan):
     """Verify the next-level arrow in a session of its own, then throw it away.
 
-    ONE arrow press poisons the rest of a session, and that is measured, not
-    assumed. The arrow launches through the mod's GoToNext, which calls
-    StartLevel without releasing the level just finished; boot: then cannot
-    clean up after it, because leaving through the menus deactivates that level
-    and boot:'s teardown only sees active ones. A run with a single arrow press
-    in it beat 2 of 8 and threw 103 times; the identical run without one beat
-    8 of 8.
+    ONE arrow press poisons the rest of a session (measured: the same run with
+    one press finishes far fewer levels and throws repeatedly). The arrow
+    launches through the mod's GoToNext, which calls StartLevel without
+    releasing the level just finished; boot: then cannot clean up after it,
+    because leaving through the menus deactivates that level and boot:'s
+    teardown only sees active ones.
 
     So the arrow gets its own game, and the run gets a clean one. Two launches
     instead of one, about ninety seconds, and worth it: the arrow is the route
@@ -4337,9 +3949,10 @@ def check_arrow(log, plan):
     stop the game sending a daily-pool level to the Daily Tidy page. Asserting
     it matters more than the launch count does.
 
-    Returns (slot the arrow opened, a slot that would count as correct) -
-    or (None, None). They are equal when the arrow opened another puzzle of
-    this run, which is the property being asserted; see the note below.
+    Returns (slot the arrow opened, a slot that would count as correct, the
+    session's log text) - or (None, None, text). The first two are equal when
+    the arrow opened another puzzle of this run, which is the property being
+    asserted; see the note below.
     """
     slots = plan["slots"]
     by_name = {name: i for i, (_, name) in enumerate(slots)}
@@ -4348,20 +3961,9 @@ def check_arrow(log, plan):
     if "connected. " not in text:
         return None, None, text
 
-    # A SLOT THE ARROW CHECK CAN ACTUALLY FINISH, not slot 0.
-    #
-    # This opened slots[0] unconditionally, which only works when the first
-    # slot happens to need no abilities. The base game usually obliges; the
-    # DLC seed put DLC2 Pizza there, gated behind Distributing, so the
-    # session could not complete it, never pressed the arrow, and failed
-    # both "the next-level arrow opens the run's next puzzle" and "the pause
-    # menu Exit leaves the level" - two assertions about navigation reported
-    # as broken because of an unrelated ability gate.
-    #
-    # Nothing is held in this session, so the test is the one slot_has_work
-    # already answers with an empty inventory. Falling back to slot 0 keeps
-    # the old behaviour when no slot qualifies, rather than skipping the
-    # check silently.
+    # A SLOT THE ARROW CHECK CAN ACTUALLY FINISH, not slot 0 (see
+    # arrow_candidates). Falling back to slot 0 when no slot qualifies runs
+    # the check rather than skipping it silently.
     where = locations_for_slots(plan)
     first = arrow_slot(slots, plan, where)
     if first != 0:
@@ -4385,9 +3987,9 @@ def check_arrow(log, plan):
         return None, None, text
 
     # THE MOD MAY MOVE ON ITSELF, on a level with nothing left to find.
-    # Pressing again starts a second advance over the first: the 0.4.1 DLC
-    # gate's arrow session did that, and the pause menu's Exit then did
-    # nothing. Its "retry panel: ... ->" line at the completion says which:
+    # Pressing again starts a second advance over the first, and the pause
+    # menu's Exit then does nothing. Its "retry panel: ... ->" line at the
+    # completion says which:
     # "-> panel" shows the panel, whose Continue is pressed; "without showing
     # the panel" or "straight on" moves on alone, and is waited for.
     text += log.new()
@@ -4411,27 +4013,18 @@ def check_arrow(log, plan):
                 break
             time.sleep(1.5)
     # Capture the mod's own line BEFORE loaded_level runs: its first log.new()
-    # discards whatever has arrived, which swallowed "navigation: replay Next"
-    # and had the summary print "arrow presses: 0" beside a passing arrow
-    # assertion. The count was wrong, not the test, but a diagnostic that
-    # contradicts the result is worse than no diagnostic.
+    # discards whatever has arrived, including "navigation: replay Next",
+    # which the summary's arrow-press count reads.
     text += log.new()
     name, out = loaded_level(log, 30, not_this=level_id)
     text += out
-    # ANY OTHER SLOT OF THIS RUN, and deliberately not a specific one.
-    #
-    # The old assertion demanded slot 1, which only held because the check
-    # always started on slot 0. Computing "the lowest unfinished slot"
-    # instead was also wrong: starting on slot 2, the arrow opened slot 4,
-    # not slot 3. The mod's ordering is its own business and encoding a
-    # guess at it makes this test fail on a working arrow.
-    #
-    # What the test is FOR is narrower than that. Next used to let the game
-    # route by level kind, which sends a daily-pool puzzle to the Daily Tidy
-    # page and drops the player out of their run entirely. So the question
-    # is "did it open another puzzle of this run", and that is what is
-    # asserted - a name that is not in the run, or no level at all, still
-    # fails.
+    # ANY OTHER SLOT OF THIS RUN, and deliberately not a specific one: which
+    # slot comes next is the mod's own ordering, and encoding a guess at it
+    # makes this test fail on a working arrow. What the test is FOR: left to
+    # route by level kind, the game sends a daily-pool puzzle to the Daily
+    # Tidy page and drops the player out of their run. So the question is
+    # "did it open another puzzle of this run" - a name that is not in the
+    # run, or no level at all, still fails.
     got = by_name.get(name)
     expected = got if (got is not None and got != first) else first
     say(5, f"      the arrow opened "
@@ -4450,18 +4043,13 @@ def check_pause_exit(log):
 
     Done HERE, inside the throwaway arrow session, because the two things this
     needs are a genuine connected run and a genuinely running level - and this
-    session already has both. A standalone probe had neither reliably: the
-    offline run takes a moment to come up after launch, so pressing Exit too
-    early measured the UNPATCHED path and passed for behaviour the fix never
-    touched, and forcing the pause menu open with DevTools while the game sat
-    on a level select drew both screens at once, which is not a state a player
-    can reach.
+    session already has both. (Pressed too early, Exit takes the UNPATCHED
+    path; forcing the pause menu open over a level select draws both screens
+    at once, a state no player reaches.)
 
-    What the fix is: vanilla ExitGame decides where to go from the level's
-    KIND, and a run's levels leave it with no answer, so it went nowhere - the
-    same failure already recorded for LevelSelect. Measured before the fix, the
-    click landed and the handler ran and the same twelve buttons were still on
-    screen afterwards.
+    What the mod fixes: vanilla ExitGame decides where to go from the level's
+    KIND, and a run's levels leave it with no answer, so the click lands, the
+    handler runs, and the pause menu stays on screen.
 
     The assertion is the mod's own line plus the pause menu being gone. Either
     alone is too weak: the line without the menu closing would mean the
@@ -4489,10 +4077,8 @@ def check_pause_exit(log):
     closed = "Resume Button" not in after
     say(5, f"      Exit: redirect ran={redirected}, pause menu closed={closed}")
 
-    # A line the assertion can read. Both halves matter and only one was being
-    # checked: the marker alone would pass for a redirect that ran and left the
-    # player staring at the pause menu, which is the original bug wearing a
-    # log line.
+    # A line the assertion can read, with both halves: the marker alone would
+    # pass for a redirect that ran and left the player at the pause menu.
     verdict = (f"harness: exit check redirect={redirected} closed={closed}\n")
     return before + after + verdict
 
@@ -4530,8 +4116,7 @@ def play(log, plan, earlier=""):
     #: locations the harness cannot work. Only the first kind is judged
     #: against KNOWN_UNFORCEABLE.
     #: The gate asserts against this rather than letting a skipped level read
-    #: as an ordinary win, which is how "2 of 8 were never solved" stayed
-    #: buried in the transcript.
+    #: as an ordinary win.
     spent = []
     #: Levels that reached the skip path without being on KNOWN_UNFORCEABLE.
     #: The Skip is REFUSED rather than spent, so these are the run's real
@@ -4557,18 +4142,14 @@ def play(log, plan, earlier=""):
     fruitless = {}
     credits = False
     idle = 0
-    last_done = True   # nothing is running yet; see the boot site
+    last_done = True   # nothing is running yet; read before each visit opens
 
-    # STUCK IS NOT THE SAME AS SLOW, and the loop used to treat them alike.
-    #
-    # idle counts rounds that finished nothing, and stops after 2 per slot.
-    # That is right for a run waiting on abilities: a slot that cannot be
-    # finished yet is normal, and the next item may unblock it. It is quite
-    # wrong for a level that will not LOAD - that never recovers, and at about
-    # 45 seconds a round the harness spent ten minutes re-proving it before
-    # anyone looked. A run that has broken should say so while it is still
-    # worth reading, not eventually.
-    unopened = 0            # boots that produced no level, in a row
+    # STUCK IS NOT THE SAME AS SLOW. idle counts rounds that finished
+    # nothing, and stops after 2 per slot: right for a run waiting on
+    # abilities, where the next item may unblock a slot. A level that will
+    # not LOAD never recovers, so it gets its own, shorter limit, and so does
+    # a run that has beaten nothing for STALL_SECONDS.
+    unopened = 0            # visits whose level did not open, in a row
     MAX_UNOPENED = 3
     last_progress = time.time()
     STALL_SECONDS = 420     # nothing beaten for seven minutes
@@ -4581,34 +4162,22 @@ def play(log, plan, earlier=""):
 
     first = launch_and_connect(log, 5, "the connection")
     if "connected. " not in first:
-        # SIX VALUES, matching the return at the end of this function.
-        # This returned five, and main() unpacks six - so the one path
-        # written to report "connected to the server: FAIL" cleanly
-        # raised ValueError instead, and the report it exists to print
-        # was unreachable from the moment `spent` was added.
+        # The same shape as the return at the end of this function, so
+        # main() can unpack it and report "connected to the server: FAIL".
         return [], False, first, 0, first, [], []
-    # What the arrow session filed, carried in: the mod logs `no location
-    # for it` for an already-filed location, so without these the run sees
-    # Stamps as unfinished and revisits it for nothing (2026-09-24 gate).
+    # What the arrow session filed, carried in: the mod logs nothing when an
+    # already-filed location is solved again (Checks.Report), so without
+    # these the run sees that slot as unfinished and revisits it for nothing.
     transcript = carried_checks(earlier) + first
     open_slots = open_count(first, plan["boundaries"][0])
 
     say(6, f"{len(slots)} slots, boundaries {plan['boundaries']}, "
            f"{open_slots} open")
 
-    # WHICH slots an earlier session already beat - not how many.
-    #
-    # THIS READ `restored = set(range(n))`, from the mod's "N puzzle(s)
-    # beaten" count: "the first n slots". On 2026-09-21 the arrow session
-    # beat slot 2 (DLC1 Clock Cupboard) and n was 1, so the harness marked
-    # slot 0 restored and spent the whole run demanding a second Beaten
-    # token from slot 2. It will never come - the mod does not re-file a
-    # location the ledger already has, which is correct. Slot 2 was
-    # revisited in rounds 2, 6, 10 and 19, parked twice, and finally bought
-    # a Skip; the run ended reporting 5 of 8 when it had really done 6.
-    #
-    # The earlier session's own transcript names the level it beat, so read
-    # that rather than guessing at indices.
+    # WHICH slots an earlier session already beat - not how many. The mod
+    # does not re-file a location the ledger already has, so a slot wrongly
+    # thought unbeaten is asked for a token it can never send. The earlier
+    # session's own transcript names the level it beat (beaten_slots).
     for i in beaten_slots(earlier, where):
         restored.add(i)
         say(6, f"slot {i} {slots[i][1]} was beaten in an earlier "
@@ -4616,7 +4185,7 @@ def play(log, plan, earlier=""):
 
     # The mod's count is the cross-check. If it disagrees with what the
     # transcript named, SAY SO: the run is about to spend rounds on a slot
-    # it cannot satisfy, and silence there is what cost the last gate.
+    # it cannot satisfy.
     for line in transcript.splitlines():
         if "run state:" in line and "puzzle(s) beaten" in line:
             try:
@@ -4638,9 +4207,8 @@ def play(log, plan, earlier=""):
         # been spent on every slot and there is nothing further to try.
         #
         # READ FIRST, THEN DECIDE. The last token's credits come back from
-        # the server a moment after it: on 2026-09-24 `credits: unlocked`
-        # landed nine log lines after 15/15, this loop tested a stale flag,
-        # and began a 26th visit the paper plan (rightly) did not have.
+        # the server a moment after it, and a stale flag would start a visit
+        # the paper plan does not have.
         transcript += log.new()
         if len(beaten) >= len(slots) and "credits: unlocked" not in transcript:
             transcript += log.wait(["credits: unlocked"], 15, 6, "the credits")
@@ -4662,16 +4230,8 @@ def play(log, plan, earlier=""):
         # open it the long way.
         if current is None:
             # THE WHOLE DECISION LIVES IN choose_slot, which is pure and
-            # tested in tools/test_scheduler.py.
-            #
-            # It used to be thirty lines inline here, and every scheduling
-            # bug this harness has had was in them - each one found by
-            # running a fifteen-minute gate and reading the wreckage, on a
-            # freshly generated seed that made consecutive runs
-            # incomparable. It is arithmetic over sets; it belongs
-            # somewhere it can be tested in milliseconds, and the tests are
-            # mutation-checked so they are known to fail when the bugs
-            # come back.
+            # tested in tools/test_scheduler.py (mutation-checked by
+            # tools/mutate-scheduler.py).
             collected = collected_locations(transcript)
             current, why, buy_skip = choose_slot(
                 slots, plan, where,
@@ -4754,22 +4314,19 @@ def play(log, plan, earlier=""):
         # A REVISIT IS A VISIT, NOT A RE-SOLVE.
         #
         # Coming back to a beaten level exists to collect checks that were
-        # gated last time, and the mod does that by itself: the level
-        # restores its solved controllers on load and SweepAlreadySolved
-        # files whatever has since become reachable. Forcing them again is
+        # gated last time, and the mod does that by itself: a part solved
+        # before its ability arrived was withheld, and Checks.FileWithheld
+        # files it once the item arrives. Forcing them again is
         # not just redundant, it actively breaks the run - the game raises
         # "already solved as far as the level is concerned" for every one,
         # which trips "no solve threw inside the game", and the harness reads
         # the throw as "cannot be force-solved" and spends a Skip on a level
-        # that never needed one. That cost two Skips and three assertions.
+        # that never needed one.
         # UNLESS IT WAS PICKED TO HAVE A SKIP SPENT ON IT. The stuck path
-        # above deliberately chooses an already-beaten slot so solve_level
-        # will buy a Skip and release an item stranded on a location the
-        # harness cannot force - a pack behind a drawer, typically. Short
-        # -circuiting every beaten slot swallowed that: the Skip was
-        # announced, solve_level never ran, nothing was spent, and the DLC
-        # gate cycled "spending a Skip to release it" for nineteen rounds
-        # at 3 of 8 without ever spending one.
+        # above deliberately chooses an already-beaten slot so a Skip
+        # releases an item stranded on a location the harness cannot force -
+        # a pack behind a drawer, typically - so skip_anyway slots go on to
+        # the spend below.
         if current in beaten and current not in skip_anyway:
             say(6, f"revisiting {level_id} for checks that "
                    f"are reachable now - not re-solving it")
@@ -4792,10 +4349,8 @@ def play(log, plan, earlier=""):
 
             # RELEASE THE SLOT. The top of the loop only picks a new one
             # when `current is None`; leaving it set means the next round
-            # skips selection entirely and comes straight back here, which
-            # is why parking Stamps (Randomized) did nothing and the run
-            # revisited it from round 9 to round 52. The barren guard was
-            # never even consulted.
+            # skips selection (and the barren guard) entirely and comes
+            # straight back here.
             current = None
             continue
 
@@ -4806,8 +4361,8 @@ def play(log, plan, earlier=""):
         if current in beaten and current in skip_anyway:
             # A SKIP BOUGHT FOR A BEATEN SLOT IS SPENT WITHOUT FORCING FIRST,
             # the way a player releases what is left: open it, press Skip.
-            # Forcing re-completed beaten Pencils on 2026-09-24, the mod moved
-            # on to Fruit Stickers, and the Skip landed there. 13 of 15.
+            # Forcing would re-complete the level, the mod would move on to
+            # the next slot, and the Skip would land there.
             done, chunk, tail = False, "", ""
         else:
             refuse = table_gated(slots[current][1], plan, held)
@@ -4818,8 +4373,7 @@ def play(log, plan, earlier=""):
             # WAIT ONLY FOR WHAT HAS NOT ALREADY BEEN READ. The mod files its
             # checks and the Beaten token as the level completes, so
             # solve_level has almost always read them already, and a wait
-            # that sees only NEW lines then sat out its full ten seconds - on
-            # 20 of 24 visits of the 2026-09-27 gate, 200 s of the run. A
+            # that sees only NEW lines would sit out its full ten seconds. A
             # finished level still waits for its token if it has not come; an
             # unfinished one filed its part checks while it was solved, so a
             # short look for a straggler is enough.
@@ -4839,15 +4393,9 @@ def play(log, plan, earlier=""):
         # cannot pull a drawer. Where the two disagree a level looks
         # permanently worth visiting.
         #
-        # REVERTED ONCE, AND RE-ADDED ON EVIDENCE. The first attempt cost a
-        # DLC gate 23/25 down to 19/25, because the Skip path then fired on
-        # "no candidates left" and parking emptied that list sooner,
-        # changing which levels got Skips. That trigger is now elapsed idle
-        # rounds, so parking cannot move Skip timing. Simulated both ways
-        # over a whole run (see TestAWholeRun): with Skips available the
-        # results are identical - 3 of 3, worst 2 attempts either way -
-        # and with Skips exhausted parking is the difference between 2
-        # attempts and 199.
+        # The Skip path fires on elapsed idle rounds, not on an empty
+        # candidate list, so parking cannot move Skip timing; with Skips
+        # exhausted, parking is what stops the grind (see TestAWholeRun).
         if not done and len(collected_locations(transcript)) == collected_before:
             fruitless[current] = fruitless.get(current, 0) + 1
             # TWICE IN A ROW, NOT ONCE. Parking on a single empty attempt
@@ -4855,12 +4403,8 @@ def play(log, plan, earlier=""):
             # an item arrives", and the harness breaks that assumption by
             # itself: a cat trap resets a puzzle mid-solve, and a phased
             # level reveals controllers only on a later visit. Both yield
-            # nothing once and something next time with no item in between.
-            #
-            # Parking on the first miss ended a DLC gate at 2 of 8 where
-            # the same seed reached 6 of 8 without parking - worse than the
-            # grinding it was added to prevent. The offline simulation had
-            # approved it because it models no transient failures at all.
+            # nothing once and something next time with no item in between
+            # (the offline simulation models neither).
             if fruitless[current] >= 2:
                 barren[current] = frozenset(held)
                 say(6, f"{level_id} yielded nothing twice "
@@ -4872,8 +4416,7 @@ def play(log, plan, earlier=""):
         # controllers had been forced when the completion fired; only here is
         # the level's NAME known, so the two are joined up now. A level that
         # completes after fewer controllers than it declares abilities for is
-        # declaring a requirement it does not have - the TupperwareTower
-        # question, answered by measurement.
+        # declaring a requirement it does not have.
         if SOLVED_MARK in chunk:
             forced = chunk.split(SOLVED_MARK, 1)[1].split("\n")[0].strip()
             needed.append((level_id, forced))
@@ -4884,26 +4427,18 @@ def play(log, plan, earlier=""):
         # That is enough for most levels and not enough for a PHASED one:
         # PawPrints registers five controllers, all five solve, all five
         # checks fire, and PawPrintsPhaseLevel still never raises
-        # LevelComplete because its phase machine wants the real solve
-        # path. The mod is right to bank no Beaten token; the harness is
-        # simply unable to finish that puzzle.
+        # LevelComplete because its phase machine wants the real drag path,
+        # which synthetic pointer input cannot produce (DragObject has no
+        # OnDrag and nothing starts the settle tween). The mod is right to
+        # bank no Beaten token; the harness cannot finish that puzzle.
         #
-        # It used to loop on it - nineteen rounds, 441 seconds, then stop
-        # one puzzle short of the credits and fail six assertions that had
-        # nothing wrong with them. Phased campaign levels became drawable
-        # in 0.3.1, so this stopped being hypothetical.
-        #
-        # A Skip is the player's own answer to a puzzle they cannot do,
-        # and since 0.3.1 it finishes the slot and counts toward the
-        # credits. Spending one here keeps the run honest AND exercises
-        # the Skip item, which nothing else in this harness touches.
+        # A Skip is the player's own answer to a puzzle they cannot do, and
+        # it finishes the slot and counts toward the credits. Spending one
+        # here keeps the run honest AND exercises the Skip item.
         #
         # Once per slot, and only when the level is EXHAUSTED - every
-        # controller solved with no completion. A skip on a level that
-        # still has unsolved controllers would paper over a real routing
-        # bug, which is the opposite of what this is for.
-        # Only the truly exhausted case. A level with controllers still
-        # unsolved is a level the harness gave up on, and skipping that
+        # controller solved with no completion. A level with controllers
+        # still unsolved is one the harness gave up on, and skipping it
         # would hide a real routing or gating bug behind a green run.
         exhausted = EXHAUSTED_MARK in chunk
         forced = current in skip_anyway and current not in skipped
@@ -4918,40 +4453,23 @@ def play(log, plan, earlier=""):
                 if LOCKED_MARK in line:
                     gated = line.split(LOCKED_MARK, 1)[1].strip() != "none"
 
-            # A SKIP NOBODY EXPECTED IS A FAILURE, AND IT DOES NOT GET TO
-            # PAY FOR ITSELF FIRST.
+            # A SKIP NOBODY EXPECTED IS REFUSED, HERE. A surprise Skip -
+            # not bought by the stall path, on a level that is not
+            # UNFORCEABLE and holds nothing only a Skip can release - is
+            # refused where it happens, and recorded in `surprises` for the
+            # verdict, rather than spent: spending it drains the supply the
+            # legitimate slots need, and one defect then shows up as many
+            # unrelated-looking failures. The run continues, because the
+            # remaining checks still have something true to say.
             #
-            # This used to spend the Skip and report the surprise at the
-            # END, as an aggregate. On the 2026-09-21 DLC gate that meant
-            # four surprise Skips drained a supply of five, the run
-            # starved at 5 of 8 in round 15, and FIVE of the six failures
-            # - every puzzle beaten, the mod agreeing, the credits, the
-            # goal, the server's goal - were downstream of the drain
-            # rather than defects of their own. One bug read as six, and
-            # the real one was fifteen minutes from the top of the log.
-            #
-            # So: refuse, say so where it happens, and keep the supply
-            # for the slots that legitimately need it. The run continues
-            # rather than aborting, because the remaining assertions
-            # still have something true to say - but it has already
-            # failed and the report will say why.
-            # REFUSING ON `gated` WAS TRIED AND REVERTED, 2026-09-21.
-            #
-            # It looks right - "never buy past a gate" is what the
-            # assertion below says - and it took the base gate from
-            # 23/25 to 18/25, stalled at 1 of 8. `gated` is
-            # any("waiting on ") over the chunk, which is ALSO true for
-            # a level that is only PARTLY gated: some controllers
-            # locked, others solvable, the level unable to complete
-            # either way. Refusing there leaves the level unfinishable
-            # for the rest of the run instead of merely reporting a
-            # problem at the end.
-            #
-            # A Skip spent on a gated level is still a failure - the
-            # verdict below still fails on it. The place to stop it is
-            # choose_slot, which should not offer a slot whose
-            # remaining work is ability-gated; that is arithmetic over
-            # sets and belongs in test_scheduler, not here.
+            # The refusal keys on `surprise`, NOT on `gated`. `gated` is
+            # also true for a level that is only PARTLY gated - some
+            # controllers locked, others solvable, the level unable to
+            # complete either way - and refusing there would leave it
+            # unfinishable for the rest of the run. A gated Skip is
+            # deferred instead (below), and the verdict still fails on one
+            # that is spent; the place to avoid it is choose_slot's
+            # preference for slots with nothing gated.
             surprise = (not forced
                         and level_id not in UNFORCEABLE
                         and not only_a_skip_can_finish(
@@ -4966,10 +4484,10 @@ def play(log, plan, earlier=""):
             # run is stuck the ability has usually arrived and only the
             # genuinely unforceable part needs buying.
             #
-            # THE ESCAPE MATTERS. Refusing a gated Skip outright was
-            # tried and deadlocked the run at 1 of 8: the ability can
-            # be stranded behind the very level being refused. Gating
-            # on `idle >= STUCK_AFTER` keeps that exit open - once
+            # THE ESCAPE MATTERS. Refusing a gated Skip outright can
+            # deadlock the run: the ability can be stranded behind the
+            # very level being refused. Gating on `idle >= STUCK_AFTER`
+            # keeps that exit open - once
             # nothing else is making progress, the Skip is spent
             # regardless and the verdict reports it.
             defer = gated and not forced and idle < STUCK_AFTER
@@ -4995,8 +4513,8 @@ def play(log, plan, earlier=""):
                     say(6, f"REFUSING a Skip on slot {current} "
                            f"{level_id}: {why}.")
 
-            # NOT `continue`. The end of this round resets `current`, and
-            # skipping that is what once span the same slot for 43 rounds.
+            # NOT `continue`. The end of this round resets `current`;
+            # skipping that would choose the same slot round after round.
             if not refuse and not defer:
                 # THE SKIP LANDS ON WHATEVER IS RUNNING, so look first. A
                 # wrong level here is not something to work around: stop,
@@ -5034,20 +4552,16 @@ def play(log, plan, earlier=""):
             if outcome in ("not used", "waiting"):
                 # The Skip did nothing: the game never skipped and the mod did
                 # not release the slot. Every level should get one or the
-                # other since 2026-09-25, so this is a bug - stop.
+                # other, so this is a bug - stop.
                 say(6, f"UNEXPECTED: a Skip on slot {current} {level_id} did "
                        f"nothing ({outcome}). Stopping the run - unit test "
                        f"this, then fix it.")
                 transcript += "\n" + NOT_USED_MARK + "\n"
                 break
             if outcome == "spent":
-                # LATCHED ONLY ON A SPEND. This used to mark the slot before
-                # asking, so a level that reached the skip path before any
-                # Skip item had arrived was written off permanently - and
-                # Skips are items, so early in a run there are none. Desktop
-                # Computer asked once in round 2, was told there was nothing
-                # to spend, and was never offered another chance across the
-                # next seventeen rounds while two Skips sat in the inventory.
+                # LATCHED ONLY ON A SPEND. Skips are items, so early in a
+                # run there may be none; a level that reaches the skip path
+                # before one arrives must be offered another chance later.
                 skipped.add(current)
                 spent.append((level_id, gated,
                               "last-resort" if current in last_resort
@@ -5060,8 +4574,7 @@ def play(log, plan, earlier=""):
                 # THE SUPPLY IS OUT until an item says otherwise. Without
                 # this the stall recovery keeps choosing a slot for a Skip
                 # that cannot be bought, the slot is never marked skipped,
-                # and the round repeats forever - a DLC gate cycled from
-                # round 20 at five of eight doing exactly that.
+                # and the round repeats forever.
                 skips_out = True
                 say(6, f"slot {current} {level_id} cannot be force-solved "
                        f"and there is no Skip to spend yet")
@@ -5084,10 +4597,9 @@ def play(log, plan, earlier=""):
             done = False
             blocked = blocked or " - solved, but the mod banked no Beaten token"
 
-        # Unwind before the next boot after any finished level, not only one
-        # that banked a token: a Skip on an already-beaten DLC1 Boss (DLC
-        # gate, 2026-09-25) completed it with no new token, the next boot went
-        # straight over it, and StartLevel did not take.
+        # Settle the completion screen before the next visit after any
+        # finished level, not only one that banked a token: a Skip on an
+        # already-beaten level completes it with no new token.
         last_done = done or skip_spent
         if done:
             beaten[current] = level_id
@@ -5100,10 +4612,8 @@ def play(log, plan, earlier=""):
         # round's slot. A Beaten token can land while a DIFFERENT slot
         # is current - a Skip payout, or a revisit that completes a
         # level the harness was not asking about - and recording only
-        # `beaten[current]` loses it. The base gate on 2026-09-21 ended
-        # with the mod having banked 8 and the harness having counted
-        # 7, which failed "all 8 puzzles beaten" while "the mod agrees
-        # every puzzle was beaten" passed in the same report.
+        # `beaten[current]` loses it, and the harness's count then
+        # disagrees with the mod's.
         for slot_index, token in beaten_slots(transcript, where).items():
             if slot_index not in beaten:
                 beaten[slot_index] = slots[slot_index][1]
@@ -5137,13 +4647,9 @@ def play(log, plan, earlier=""):
 
     if beaten:
         # PLAY THE CREDITS. The run is not over until the player watches the
-        # ending: 0.3.2 stopped reporting the goal the instant the Credits
-        # item arrived, because that read as the run ending without an ending
-        # - droha beat the puzzle granting it and "that instant it said i
-        # completed the game. I didn't have to go out and play the credits at
-        # all". There is deliberately no timeout on the far side of that, so a
-        # harness that never opens the card never sees a goal, which is
-        # correct behaviour and looked like a regression.
+        # ending: the mod reports the goal when the credits play, not when
+        # the Credits item arrives, and there is deliberately no timeout on
+        # that - so a harness that never opens the card never sees a goal.
         #
         # The card is the last thing on the track and IsRefused lets it
         # through once the beaten count is met, so this is the same click a
@@ -5152,16 +4658,13 @@ def play(log, plan, earlier=""):
             say(6, "playing the credits, which is what reports the goal")
             # AFTER THE LAST PUZZLE'S COMPLETION SCREEN, as to_title does. Its
             # Beaten token unlocks the credits seconds before that screen
-            # arrives; the DLC gate of 2026-09-28 opened the track at once,
-            # the mod's own move-on from the screen ("next -> slot 14")
-            # landed on top of the credits click, and neither the credits nor
-            # the goal followed (checks 22 and 23).
+            # arrives, and opening the track at once lets the mod's own
+            # move-on from the screen land on top of the credits click.
             transcript += settle_post_level(log)
             # By the player's buttons onto the track, then a click on the
             # finale's card. RETRIED on the click's own refusal ("not up yet"):
             # a fixed settle is a guess about how long the level select takes
-            # to build, and a DLC run lost its goal report on 2026-09-17 to
-            # that guess being wrong.
+            # to build.
             finale = plan.get("credits") or "Credits"
             for attempt in range(3):
                 _ok, out = to_track(log)
@@ -5182,9 +4685,9 @@ def play(log, plan, earlier=""):
 
         say(6, "staying connected for the goal report")
         # The mod reports the goal as the credits start, so the click above
-        # has usually read the line already; the wait sees only new lines and
-        # sat out all 60 s on the 2026-09-27 gate. The last few seconds are
-        # for the server to log the goal before the game closes.
+        # has usually read the line already, and the wait sees only new
+        # lines, so it is checked first. The last few seconds are for the
+        # server to log the goal before the game closes.
         transcript += log.new()
         if "goal: reported to the server" not in transcript:
             transcript += log.wait(["goal: reported to the server"], 60, 6,
@@ -5243,15 +4746,12 @@ def main():
         DLC = True
         print("DLC MODE: every puzzle drawn from Cupboards and Drawers "
               "or Seeing Stars. Both must be installed.", flush=True)
-        # WHAT THIS RUN DOES NOT COVER, said out loud in the report.
-        #
-        # The yaml used to exclude container locations from carrying
-        # progression, because the harness solves by setting a controller's
-        # solved flag and a drawer is an interaction rather than an
-        # arrangement. Since 2026-09-23 the drawer and cupboard controllers
-        # are notALocation (solved at load, or never), so the list is empty.
-        # The report stays for one that comes back: a green DLC gate reads
-        # as "Cupboards and Drawers works" unless it says what was not asked.
+        # WHAT THIS RUN DOES NOT COVER, said out loud in the report: any
+        # container location the yaml excludes (CONTAINER_EXCLUDES). The
+        # drawer and cupboard controllers the harness cannot work are
+        # notALocation, so the list is empty; the report stays for one that
+        # comes back, because a green DLC gate otherwise reads as
+        # "Cupboards and Drawers works".
         excluded = sorted(CONTAINER_EXCLUDES)
         if excluded:
             print(f"DLC MODE: {len(excluded)} container location(s) excluded "
@@ -5288,17 +4788,11 @@ def main():
         print("Done: install is vanilla (DevTools left in place)", flush=True)
         return 0
 
-    # THE ASSETS ARE CHECKED BEFORE THEY ARE INSTALLED.
-    #
-    # This gate calls itself "the only test that would catch a release that is
-    # broken only as a release", and it accepted whatever was in --assets. The
-    # default is release-test/, which holds the PREVIOUS release between
-    # releases - install_mod refuses two zips as ambiguous and takes one stale
-    # zip without a word. It green-lit 0.3.1's artifacts twice during 0.3.2,
-    # including the .apworld with the unreadable manifest.
-    #
-    # Checked against this checkout's version, so "they agree with each other"
-    # is not enough - last release's files agree with each other perfectly.
+    # THE ASSETS ARE CHECKED BEFORE THEY ARE INSTALLED. The default
+    # release-test/ holds the PREVIOUS release between releases, and
+    # install_mod takes one stale zip without a word. Checked against this
+    # checkout's version, so "they agree with each other" is not enough -
+    # last release's files agree with each other perfectly.
     say(2, "checking the assets before installing them")
     expected = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", "check-version.py")],
@@ -5312,13 +4806,8 @@ def main():
     if version:
         argv += ["--expect", version]
     # --fresh: also refuse a zip older than the source it was built from.
-    #
-    # --expect compares VERSIONS, and on 2026-09-20 the version had not
-    # changed - release-test/ held a 0.4.0 zip that agreed with the
-    # checkout perfectly while AbilityLocks.cs, Checks.cs and Plugin.cs
-    # had all moved past it. Two dozen DLC gate runs measured a mod
-    # containing neither the reachability gate nor the ability-lock
-    # register hook, which were the two things being tested.
+    # --expect compares VERSIONS, which do not change between builds of
+    # the same release, so a stale zip of the current version passes it.
     argv += ["--fresh"]
     if subprocess.run(argv).returncode != 0:
         sys.exit("REFUSING TO RUN: the assets in "
@@ -5339,7 +4828,7 @@ def main():
            f"(the cap decides how many)")
     # PLAY IT ON PAPER FIRST, and only a seed that clears. generate() runs
     # the harness's own scheduler over each seed's spoiler and walks on from
-    # a seed it cannot clear, saying why - in seconds, not twenty rounds.
+    # a seed it cannot clear, saying why - in seconds, not mid-run.
     out_dir, seed_zip, plan = generate()
     say(4, "planned order: " + " -> ".join(plan["order"]))
     say(4, "planned visits: " + " -> ".join(
@@ -5354,11 +4843,9 @@ def main():
     log = Log()
 
     with Server(out_dir, seed_zip) as server:
-        # play() owns every launch. This used to launch here to check the
-        # connection, close the game, and let play() launch it straight back -
-        # an open/close/open that read as the game crashing on startup and was
-        # pure waste. The first session play() opens is the one these
-        # assertions are made against.
+        # check_arrow and play() each launch their own session (no separate
+        # connection check here). The connection assertions read the session
+        # play() opens.
         if QUICK:
             # Skipped, and the assertions that depend on it are skipped with
             # it rather than silently passing on an empty transcript - a check
@@ -5411,31 +4898,21 @@ def main():
         track = line_with(text, "track: ")
         print(f"      {track}", flush=True)
         # ASKED OF THE SEED, NOT HARD-CODED. The opening is the first pack
-        # boundary, and that moves when level selection changes - it went from
-        # 4 to 5 the moment the mechanic reserve was capped, and a literal "4
-        # open" then failed a run that was entirely correct. This file already
-        # carries one scar from exactly that mistake, in the pack_size comment
-        # above: a hard-coded 2 that no 8-puzzle seed could ever satisfy.
+        # boundary, and that moves when level selection changes.
         opening = plan["boundaries"][0] if plan["boundaries"] else 0
         results.append((f"the track opens with {opening} puzzles, not all "
                         f"{PUZZLES}",
                         f"{opening} open" in track and opening < PUZZLES))
 
-        # One launch for the whole run, and asserted. It took a correct boot:
-        # teardown plus unwinding to the title after each puzzle to get here,
-        # and both are easy to undo by accident - a regression should fail the
-        # test rather than quietly making it ten times slower.
+        # One launch for the whole run, and asserted: a relaunch per puzzle
+        # is easy to reintroduce by accident, and should fail the test rather
+        # than quietly make it many times slower.
         launches = whole.count("A Little To The Left Archipelago loaded")
         arrows = whole.count("navigation: replay Next") +                  whole.count("navigation: post-level Continue")
-        # THE WHOLE RUN, revisit pass included.
-        #
-        # This briefly read only the part before REVISIT_MARK, to get past
-        # twelve "solve failed" errors a revisit produced. That was the wrong
-        # fix and it was mine: teaching the gate not to look at a phase is
-        # indistinguishable from hiding a real error in it. The throw was the
-        # game's own win check reacting to a solved event on a level it had
-        # already finished, so DevTools now says that in a sentence at info
-        # level, and everything that is still an ERROR is still counted here.
+        # THE WHOLE RUN, revisit pass included: not looking at a phase is
+        # indistinguishable from hiding a real error in it. (A solved event
+        # on a level the game already finished is reported by DevTools at
+        # info level, not as an error.)
         threw = whole.count("solve failed")
         errors = explain_from_player_log(error_census(whole), player_logs_text())
         print(f"      launches: {launches}; arrow presses: {arrows}; "
@@ -5446,15 +4923,12 @@ def main():
         results.append(("two game launches, no more" if not QUICK
                         else "one game launch, no more",
                         launches == (1 if QUICK else 2)))
-        # The arrow is the route a player uses, so the harness uses it too -
-        # a run that quietly fell back to opening every level itself would
-        # still pass everything else while testing none of that navigation.
-        # The player's route, asserted: the arrow opened the slot the run says
-        # is next. Pressed once - see play() for why it is not how the harness
-        # advances.
+        # The arrow is the route a player uses after a puzzle, so it is
+        # asserted: the arrow opened another puzzle of this run. Pressed once,
+        # in its own session - see check_arrow for why it is not how the
+        # harness advances.
         # Both live in the arrow session. In quick mode they are OMITTED, not
-        # passed - a skipped check must not look like a green one, or the
-        # cheap run starts getting mistaken for the full one.
+        # passed - a skipped check must not look like a green one.
         if not QUICK:
             results.append(("the pause menu Exit leaves the level",
                             "harness: exit check redirect=True closed=True" in whole))
@@ -5465,32 +4939,17 @@ def main():
 
         # HOW OFTEN THE RUN ACTUALLY MET A LOCKED PUZZLE. Reported rather than
         # asserted, because a run can legitimately never meet one - it depends
-        # what the draw put in the opening. What would be worth alarm is the
-        # opposite of a number: before this existed the harness forced its way
-        # through every gate in the run and the count was invisible, so a mod
-        # that stopped locking anything at all would have read exactly the same
-        # as one that locked correctly.
+        # what the draw put in the opening. Printed so a mod that stopped
+        # locking anything at all does not read the same as one that locks
+        # correctly.
         refusals = whole.count(GATED_MARK)
         say(6, f"ability gates met and refused: {refusals}"
                + ("" if refusals else
                   " (this run never opened a puzzle it could not play)"))
 
-        # EVERY error, not just the one kind this harness happened to grep for.
-        #
-        # Until 2026-09-07 the only failure counted was "solve failed", so a
-        # run could report "solve exceptions: 0" while the game logged dozens
-        # of others and the harness called it green. droha spotted it in a log:
-        # to_title's unwind was failing at every step -
-        #
-        #     SetGameState for Type Levels_GameState failed
-        #     press: no active control named Confirm Button
-        #     SetGameState: Levels_GameState already active
-        #     menu failed: NullReferenceException at
-        #         MenuManager.TransitionMenuOut / CloseActiveMenu
-        #
-        # - and none of it was counted, reported, or assertible. A harness that
-        # greps for one string is not measuring the game's health; it is
-        # measuring its own vocabulary.
+        # EVERY error, not just "solve failed": a harness that greps for one
+        # string is not measuring the game's health, it is measuring its own
+        # vocabulary.
         new_errors = unexplained(errors)
         if errors:
             print("      errors logged during the run:", flush=True)
@@ -5504,16 +4963,15 @@ def main():
 
         # A run never goes to the Daily Tidy page: a player cannot open it in
         # a run, and the daily guard's rescue out of it is a backstop, not a
-        # route (droha, 2026-10-01: "the user can't get there. so what's the
-        # point").
+        # route.
         states, rescues = daily_page_visits(whole)
         if states or rescues:
             print(f"      the game went to the Daily Tidy page {states} time(s), "
                   f"the daily guard rescued {rescues}", flush=True)
         results.append(("the run never went to the Daily Tidy page", not states and not rescues))
 
-        # No puzzle opens under the post-level panel: the 13:33 DLC gate of
-        # 2026-10-02 passed with one, because the harness recovered.
+        # No puzzle opens under the post-level panel - asserted, because the
+        # harness recovers from one and the run would otherwise pass.
         under = opened_under_the_panel(whole)
         if under:
             print(f"      opened under the post-level panel: {', '.join(under)}", flush=True)
@@ -5536,10 +4994,8 @@ def main():
         #
         # A Skip finishes a slot and banks its Beaten token, so a skipped
         # level is indistinguishable from a solved one in every count above.
-        # A run can therefore go green having never solved a quarter of its
-        # puzzles, and the only trace is a line in the middle of a
-        # fifteen-minute transcript. These two checks are what turn that from
-        # something you have to notice into something the gate says.
+        # These checks make the gate say so rather than leave it to a line in
+        # the middle of the transcript.
         if spent:
             print(f"      {len(spent)} of {len(beaten)} beaten by spending a "
                   f"Skip, never solved:", flush=True)
@@ -5554,14 +5010,12 @@ def main():
                 print(f"         {level_id}{why}{note}", flush=True)
 
         # 1. Only levels already known to need one. A NEW name here is the
-        #    signal worth having: the harness could force that level last
-        #    release and cannot now, which points at solve routing or at the
+        #    signal worth having: the harness could force that level before
+        #    and cannot now, which points at solve routing or at the
         #    controller table, not at the level.
-        # REFUSED, not spent. play() no longer buys a Skip for a level
-        # that is not on the allowlist - it records the level here and
-        # says so at the point it happens. A Skip that was actually
-        # spent outside the allowlist would still show up in `spent`,
-        # so both are checked and neither can hide the other.
+        #    play() refuses a surprise Skip and records it in `surprises`;
+        #    a Skip actually spent outside the allowlist would still show up
+        #    in `spent`, so both are checked and neither can hide the other.
         bought = [l for l, _, reason in spent
                   if reason == "unforceable" and l not in UNFORCEABLE]
         for level_id, was_gated in surprises:
@@ -5583,17 +5037,14 @@ def main():
         #    player can reach is solved - so without this, a mod that wrongly
         #    withheld an ability would be PAPERED OVER by the Skip and the run
         #    would pass. The harness must never buy its way past a gating bug.
-        # REFUSED AND SPENT, both. play() now refuses a Skip on a gated
-        # level rather than spending it, so `spent` alone would go green
-        # the moment the refusal landed - the fix quietly deleting the
-        # assertion that motivated it. A level that reached the skip
-        # path while gated is a defect either way: solve_level should
-        # have returned GATED_MARK and never offered it.
-        # A GATED SKIP THE HARNESS COULD HAVE AVOIDED. One it could
-        # NOT - nothing playable anywhere and every candidate gated,
-        # with the missing ability behind the very slot being
-        # skipped - is reported rather than failed, because the only
-        # alternative there is to deadlock.
+        #    REFUSED AND SPENT, both: a gated level refused as a surprise
+        #    never reaches `spent`. A level that reached the skip path while
+        #    gated is a defect either way: solve_level should have returned
+        #    GATED_MARK and never offered it.
+        #    Only a gated Skip the harness could have AVOIDED fails. One it
+        #    could NOT - nothing playable anywhere and every candidate
+        #    gated (LAST_RESORT) - is reported rather than failed, because
+        #    the only alternative there is to deadlock.
         papered = [l for l, gated, reason in spent
                    if gated and reason != "last-resort"]
         for level_id, gated, reason in spent:
@@ -5696,11 +5147,10 @@ SAMPLE_LISTING = """[Info   :ALTTL Dev Tools] controllers: 11 registered on Neat
 
 
 def self_test():
-    """Check the log parser before spending four minutes finding out.
+    """Check the log parsers and the harness's own wiring before launching.
 
-    Verbatim lines from a real run. Both of this harness's expensive failures
-    were parsing, not the mod, and both would have been caught here in
-    milliseconds.
+    Verbatim lines from a real run: a parsing slip here costs milliseconds,
+    not a gate run.
     """
     got = unsolved_controllers(SAMPLE_LISTING)
     if got != [0, 1, 10]:
@@ -5709,9 +5159,9 @@ def self_test():
         sys.exit("self-test: an empty listing should give no work")
 
     # THE EXHAUSTION MARKER MUST BE PRODUCED AND CONSUMED. Both sides go
-    # through EXHAUSTED_MARK now, so this only has to prove the constant
-    # is actually reached from both - a splice that reintroduced a literal
-    # on either side would drop the count below two.
+    # through EXHAUSTED_MARK, so this only has to prove the constant is
+    # reached from both - a literal reintroduced on either side would drop
+    # the count.
     src = open(__file__, encoding="utf-8").read()
     if src.count("EXHAUSTED_MARK") < 3:
         sys.exit("self-test: EXHAUSTED_MARK is no longer used on both sides")
@@ -5732,19 +5182,16 @@ def self_test():
     if not [l for l, gated in bad if gated]:
         sys.exit("self-test: a skip over an ability-gated level was not caught")
 
-    # THE HARNESS MUST NOT WRITE THE PLAYER'S DISPLAY SETTINGS. It used to,
-    # it did not even work, and it kept moving the game to another monitor.
-    # Any reintroduction should fail here rather than in someone's face.
+    # THE HARNESS MUST NOT WRITE THE PLAYER'S DISPLAY SETTINGS (see
+    # display_setting). Any reintroduction fails here.
     src_text = open(__file__, encoding="utf-8").read()
-    # Split so the needle does not appear verbatim in the needle's own line -
-    # the first version of this matched itself and failed every time.
+    # Split so the needle does not appear verbatim in the needle's own line,
+    # which would match itself.
     if ("winreg.SetValue" + "Ex") in src_text:
         sys.exit("self-test: this harness writes the registry again - the "
                  "display belongs to the player, read it and report it")
 
-    # campaign_diff names the fields that moved. The bare FAIL it replaced
-    # read as "the run wrote the player's campaign save" when what had
-    # actually changed was a display setting.
+    # campaign_diff names the fields that moved.
     before = json.dumps({"levelCompletionData": [1], "playerPrefs": {"a": 1}},
                         sort_keys=True)
     after = json.dumps({"levelCompletionData": [1], "playerPrefs": {"a": 2}},
@@ -5757,11 +5204,9 @@ def self_test():
     if "could not be read" not in campaign_diff(None, after):
         sys.exit("self-test: campaign_diff should cope with an unreadable save")
 
-    # Every helper play() reaches for must exist. Splicing this file has twice
-    # replaced a region that happened to contain one - boot_level went missing
-    # that way, and the run died two minutes in with a NameError that stderr
-    # had been redirected away from. A name lookup costs nothing and fails
-    # before the game is ever launched.
+    # Every helper play() reaches for must exist. A name lookup costs nothing
+    # and fails before the game is ever launched, rather than as a NameError
+    # minutes into a run with stderr redirected away.
     for name in ("launch_and_connect", "open_count", "loaded_level", "to_title",
                  "check_pause_exit", "error_census", "unexplained", "table_audit",
                  "describe_display",
@@ -5772,10 +5217,9 @@ def self_test():
             sys.exit(f"self-test: {name}() is missing - a splice removed it")
 
     # Names that no longer exist. The helper check above catches a missing
-    # FUNCTION; it did not catch `arrows` left behind in play() after the arrow
-    # moved to its own session, and that NameError killed a run 12 minutes in
-    # with 8 of 8 already beaten. pyflakes is not available here, so this walks
-    # the AST for names that are neither builtins, globals, nor bound locally.
+    # FUNCTION, not a stale local left behind by an edit. pyflakes is not
+    # available here, so this walks the AST for names that are neither
+    # builtins, globals, nor bound locally.
     try:
         import ast, builtins
         tree = ast.parse(open(__file__, encoding="utf-8").read())
@@ -5800,11 +5244,8 @@ def self_test():
                     if isinstance(v, ast.Name):
                         bound.add(v.id)
                 elif isinstance(node, ast.Lambda):
-                    # Lambda parameters are bindings too. Without this the
-                    # checker reported error_census()'s sort key as an
-                    # undefined name and refused to run the whole harness -
-                    # a false positive that is worse than the misses it was
-                    # written to catch, because it blocks rather than warns.
+                    # Lambda parameters are bindings too; missing them would
+                    # report a sort key as undefined and block the harness.
                     for a_ in node.args.args:
                         bound.add(a_.arg)
                     for a_ in node.args.posonlyargs + node.args.kwonlyargs:
@@ -5857,17 +5298,11 @@ def keep_log(tag=None):
 def main_restoring():
     """Run the gate, and put the player's environment back afterwards.
 
-    THE ONE HARNESS THAT DID NOT DO THIS, and it is the most destructive of
-    them: step 1 deletes the mod's config and the run saves outright, then
-    writes a config pointing at localhost. Every other harness here wraps
-    itself in harness_env for exactly that reason, and docs/dev/testing.md
-    has a section titled "Put the player's environment back when the harness
-    exits" that this file quietly ignored.
-
-    droha found it the way these are always found - by looking: "the game is
-    still open, i can't tell if you're still testing"... and then a config
-    pointing at localhost with their real server gone. The snapshots that
-    could have recovered it had been pruned.
+    Step 1 deletes the mod's config and the run saves outright, then writes
+    a config pointing at localhost, so the player's environment is
+    snapshotted first and restored on every exit (harness_env; see
+    docs/dev/testing.md, "Put the player's environment back when the harness
+    exits").
 
     A snapshot, not a `with` block, because the body calls sys.exit on a
     failed check and a context manager would still have to survive that - this
@@ -5877,17 +5312,9 @@ def main_restoring():
     try:
         return main()
     finally:
-        # KEEP THE GAME LOG, whatever happened.
-        #
-        # This gate is flaky and the log is the only way to tell one failure
-        # from another - but the next run overwrites it, so by the time a
-        # failure is worth comparing against a success, the evidence is gone.
-        # That is exactly how a 0-of-8 run was reduced to guesswork: same zip,
-        # same seed, same code as a run that beat all eight, and nothing left
-        # to diff.
-        #
-        # Named by the clock and kept next to the server logs. Cheap, and it
-        # turns "it is flaky" into something that can be read.
+        # KEEP THE GAME LOG, whatever happened: the next launch overwrites
+        # it, and it is the only way to compare a failure with a success.
+        # Named by the clock and kept next to the server logs.
         keep_log()
 
         # Quiet on the way out: the gate's own verdict is what matters, and a

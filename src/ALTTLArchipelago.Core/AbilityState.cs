@@ -24,8 +24,8 @@ public sealed class AbilityState
     /// Granted by the seed itself, and listed in slot_data.
     ///
     /// The generator push_precollects these, so they DO also arrive as items -
-    /// but they arrive on their own schedule, and in testing one landed a step
-    /// ahead of slot_data being parsed. Holding them from slot_data means the
+    /// but on their own schedule, which can be a step ahead of slot_data being
+    /// parsed. Holding them from slot_data means the
     /// state is right from the instant the seed is known, and no ordering
     /// accident between the item stream and the handshake can leave the player
     /// unable to move something they were given at generation.
@@ -42,9 +42,8 @@ public sealed class AbilityState
     /// Every ability name this seed uses, from slot_data's own catalogue.
     ///
     /// This is what makes "is this item an ability?" answerable without a
-    /// second list to keep in step. The server also sends filler (Title Theme,
-    /// Colour Scheme, Daily Badge), traps and the beaten token; treating an
-    /// unrecognised name as an ability put junk in the held set.
+    /// second list to keep in step. The server also sends packs, filler and
+    /// traps, and an unrecognised name must not land in the held set.
     /// </summary>
     private readonly HashSet<string> _known = new(StringComparer.Ordinal);
 
@@ -81,8 +80,8 @@ public sealed class AbilityState
     ///
     /// Absolute rather than additive, because Archipelago resends every item
     /// on reconnect: counting arrivals would be right the first time and wrong
-    /// every time after. Starting abilities are untouched - they are not items
-    /// and are never resent, so clearing them here would lose them for good.
+    /// every time after. Starting abilities are untouched - they are held from
+    /// slot_data, so a list that has not replayed them yet cannot clear them.
     /// </summary>
     public void SetHeld(IEnumerable<string> abilities)
     {
@@ -113,9 +112,8 @@ public sealed class AbilityState
     /// Abilities to treat as NOT held, whatever arrived: a test hook (DevTools
     /// `revoke:`, which calls Withhold by name; nothing in the mod does), so
     /// one seed holding everything can stand in for any held set in a hand
-    /// test instead of generating a seed per set. Lives on
-    /// this object, which every session rebuilds, so it cannot outlast the
-    /// session it was set in.
+    /// test. Lives on this object, which every session rebuilds, so it cannot
+    /// outlast the session it was set in.
     /// </summary>
     private readonly HashSet<string> _withheld = new(StringComparer.Ordinal);
 

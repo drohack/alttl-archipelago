@@ -6,9 +6,8 @@ namespace ALTTLArchipelago.Core.Tests;
 /// Reporting the run as won. Failing to report strands a multiworld waiting on
 /// this player; reporting early claims a seed that is not finished.
 ///
-/// The rule changed: winning opens the credits, and PLAYING them reports it.
-/// Every test that used to assert an immediate report now spells out which of
-/// the two triggers it is exercising, because "won" alone no longer sends.
+/// Winning opens the credits, and PLAYING them reports it, so every test
+/// spells out which of the two triggers it is exercising.
 /// </summary>
 public class GoalLatchTests
 {
@@ -33,10 +32,8 @@ public class GoalLatchTests
     [Fact]
     public void WinningIsNotEnough_TheCreditsHaveToBePlayed()
     {
-        // The report droha made: beating the puzzle that granted the Credits
-        // item ended the run on the spot, with the credits card left on the
-        // track as something already pointless. Winning now opens the card and
-        // says so; it does not finish the run by itself.
+        // Winning opens the card and says so; it does not finish the run by
+        // itself.
         var latch = new GoalLatch(false);
 
         Assert.True(latch.ShouldAnnounce(0, true));
@@ -49,10 +46,8 @@ public class GoalLatchTests
     [Fact]
     public void NothingButPlayingTheCreditsEverReports()
     {
-        // There is no timeout, by droha's explicit call: "there should be no
-        // fallback. the user needs to click on the credits level to finish".
-        // A won run asked a thousand times still does not report, because the
-        // only thing that can finish it is the player.
+        // No timeout (GoalLatch): a won run asked a thousand times still does
+        // not report, because the only thing that can finish it is the player.
         var latch = new GoalLatch(false);
 
         for (int i = 0; i < 1000; i++)
@@ -126,13 +121,9 @@ public class GoalLatchTests
     [Fact]
     public void ARunThatPlayedTheCreditsInAnEarlierSessionStillOwesTheGoal()
     {
-        // THE BUG THIS EXISTS FOR. Reporting requires the credits to have been
-        // played, and Credits.Reset() builds a new latch on every reconnect
-        // and every offline start. While the flag lived only here, a player
-        // who finished offline, played the credits and reconnected had it
-        // wiped, and the goal was never sent - a multiworld waiting forever on
-        // a slot that had genuinely finished. RunState persists it now and
-        // hands it back through this constructor.
+        // Credits.Reset() builds a new latch on every reconnect and every
+        // offline start, so the played flag comes back through this
+        // constructor from RunState (RunStateData.CreditsPlayed).
         var restored = new GoalLatch(creditsAlreadyPlayed: true);
 
         Assert.True(restored.Played);
@@ -142,11 +133,8 @@ public class GoalLatchTests
     [Fact]
     public void ARunWhoseCreditsWerePlayedIsNotToldToPlayThem()
     {
-        // The 0.4.3 run: the second player's offline start resumed their
-        // finished 0.4.2 run and toasted "The credits are unlocked - play them
-        // to finish the run" - as every session start of a finished run did,
-        // online too ("this run already played them", then "unlocked after
-        // 69" in their 0.4.2 log). The goal is still owed; the toast is not.
+        // A session start on a finished run, offline or online: the goal is
+        // still owed; the "play them to finish the run" toast is not.
         var restored = new GoalLatch(creditsAlreadyPlayed: true);
 
         Assert.False(restored.ShouldAnnounce(remaining: 0, hasCreditsItem: true));
@@ -177,12 +165,10 @@ public class GoalLatchTests
     [Fact]
     public void AReconnectReSendsTheGoalBecauseNothingAcknowledgesIt()
     {
-        // Deliberate, and the opposite of what this file used to assert. The
-        // client library has no async or callback form of SetGoalAchieved, so
-        // "the send left" is all we ever know. A new session therefore starts
-        // owing the goal again and sends until one lands; the server takes a
-        // repeat as idempotent. That re-attempt is only reachable because the
-        // played flag survives, which is the test above.
+        // Deliberate: no acknowledgement exists (GoalLatch), so a new session
+        // starts owing the goal again and sends until one lands. That
+        // re-attempt is only reachable because the played flag survives,
+        // which is the test above.
         var first = new GoalLatch(creditsAlreadyPlayed: true);
         Assert.True(first.ShouldReport(0, true));
         first.Sent();

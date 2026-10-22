@@ -27,9 +27,17 @@ be a KNOWN_TABLE_GAPS level.
 and adds a `skip` field: whether the completion came inside the call, late or
 never, whether LevelSkipped fired, and the loaded level's Skippable flag.
 
+--recheck re-probes, each in a fresh game, every row whose forcing did not
+finish the level, forcing pass after pass so a phased level gets every phase.
+--groups-rest forces each group not yet tested alone on every multi-group
+level and records the controllers' order at load (the order the harness
+forces them in).
+
 One JSON object per level goes to testserver/logs/forceability.jsonl, so a
 sweep that stops resumes with --resume, and the results are the data the
-harness's per-level lists are built from.
+harness's per-level lists are built from. `--all` without --resume or --only
+empties that file first, and probing appends one row per level; --recheck,
+--groups-rest and --skip-all rewrite existing rows in place.
 """
 import json
 import os
@@ -76,8 +84,8 @@ def listing(log):
     return rows
 
 
-#: DevTools' note when the game's own win check throws. Seen on every level
-#: of a sweep after a bare menu:title had followed a completion 14 times -
+#: DevTools' note when the game's own win check throws. It shows on every
+#: level once bare menu:title exits have followed completions repeatedly -
 #: the unwind release_e2e.to_title warns about. The game is then broken, not
 #: the level.
 BROKEN = "win check had nothing to do"
@@ -124,7 +132,7 @@ def launch(log, tag):
     time.sleep(8)
     e2e.dev("setres:1280x720", settle=3.0)
     # Muted, as tools/probe-lock-roundtrip.py is: a sweep boots level after
-    # level on droha's speakers (droha, 2026-09-27: "why is it not muted?").
+    # level on the player's speakers.
     e2e.dev("mute", settle=1.0)
 
 

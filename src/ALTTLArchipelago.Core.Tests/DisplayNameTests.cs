@@ -3,12 +3,9 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// Display names are part of Archipelago location names, which are part of the
-/// datapackage checksum. Changing one breaks every seed already in flight.
-///
-/// So these tests pin behaviour, not just check it. A failure here means "you
-/// are about to break saves"; the fix is almost never to update the
-/// expectation.
+/// Display names are part of Archipelago location names. These tests pin a
+/// sample by value so an unintended change shows up; an intended one is
+/// re-pinned here.
 /// </summary>
 public class DisplayNameTests
 {

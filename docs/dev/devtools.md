@@ -46,10 +46,11 @@ runs at the next launch, so empty it after a freeze. While a sweep runs, only
 - A switch turns off with `<name>:off` (`trace:off`, `freeze:off`, `watch:off`,
   `flip:off`, `mute:off`, `spritegrid:off`, `traps:off`,
   `registrations:off`).
-- **A level INDEX** is the game's `LevelInterface.LevelIndex`: 1 to 79 for the
-  campaign, 81 to 84 for its specials and the credits, 995 to 1000 for the
-  randomized-only generators, 1001 and up for the event packs, 1100 and up for
-  the DLCs. **A TRACK POSITION** is a card's place on the level select counted
+- **A LEVEL INDEX** is the game's `LevelInterface.LevelIndex`: 1 to 83 for the
+  campaign (81 to 83 being Radial Dance Party and the two Tupperware levels),
+  84 for the credits, 107 to 110 for Something Eggstra's event levels, 995 to
+  1000 for the randomized-only generators, 1001 and up for the other event
+  packs, 1100 and up for the DLCs. **A TRACK POSITION** is a card's place on the level select counted
   from 0, with pack dividers and the credits card counted. `boot:`,
   `loadlevel:`, `clickcard:` and `marksolved:` take an index; `clicktrack:`,
   `focus:`, `scrolltrack:`, `iconinfo:` and `why:` take a position.
@@ -65,7 +66,7 @@ runs at the next launch, so empty it after a freeze. While a sweep runs, only
 |---|---|---|
 | `[Window] IgnoreInputWhenUnfocused` | true | Stop the game reading keyboard and mouse while unfocused (it keeps running) |
 | `[Window] KeepRunningWhenUnfocused` | false | Skip the game's own pause when its window loses focus; a paused game holds every solve. The harnesses set it and put it back |
-| `[Debug] MuteAudio` | false | Hold `AudioListener.volume` at zero. The automated harnesses set it for their run and put it back; the hand-test tools write it false, so a game droha plays has sound |
+| `[Debug] MuteAudio` | false | Hold `AudioListener.volume` at zero. The automated harnesses set it for their run and put it back; the hand-test tools write it false, but `release_e2e.launch_game` still sends the session `mute`, so a hand test needs DevTools `unmute` for sound |
 | `[Debug] WatchEvents` | false | Write every ObjectControllerSolved, SolutionChanged, LevelComplete and ObjectPlaced event to `alttl-watch.log`. ObjectPlaced fires hundreds of times per load |
 
 Patches applied at every launch:
@@ -135,7 +136,7 @@ Files it writes, all in `<game>/BepInEx/`:
 |---|---|
 | `menu:<name>` | Go to a menu: `title`, `levels`, `archive` or `daily`. Does nothing if the game is already there (forcing a state it is in leaves no menu open) |
 | `play` | Press Play on the TITLE menu. There is no live TitleMenu anywhere else, so it needs `menu:title` first |
-| `pause` / `pause:event` | Open the in-level pause menu as a player's Esc does: enter `Menu_GameState`, which pauses the game and shows the menu (the same log lines as droha's Esc, 2026-10-01). `pause:event` only raises the game's own `MenuOpen` event: the menu shows but the state stays at Gameplay, so a Reset or Skip from it never takes the menu down. `PostOpenMenuEvent` is accepted and opens nothing, and calling `ShowHideMenuItems` directly throws, because the game dereferences a GameEventData a caller cannot construct |
+| `pause` / `pause:event` | Open the in-level pause menu as a player's Esc does: enter `Menu_GameState`, which pauses the game and shows the menu (the same log lines as a player's Esc). `pause:event` only raises the game's own `MenuOpen` event: the menu shows but the state stays at Gameplay, so a Reset or Skip from it never takes the menu down. `PostOpenMenuEvent` is accepted and opens nothing, and calling `ShowHideMenuItems` directly throws, because the game dereferences a GameEventData a caller cannot construct |
 | `pausebuttons` | The pause menu's buttons and which are shown. Found with `FindObjectsOfTypeAll`, because the pause menu is inactive while closed |
 | `leave` | Press the pause menu's own Level Select button - the route a player takes out of a puzzle |
 | `next` | The post-level Continue arrow: a pointer click on the retry panel's Continue Button when that panel is on screen, else the ReplayMenu's arrow |

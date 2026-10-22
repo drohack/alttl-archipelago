@@ -1,42 +1,29 @@
 """Play the real seed on paper, in milliseconds.
 
-WHY THIS FILE EXISTS. tools/test_scheduler.py covers choose_slot with
-synthetic worlds, and it covers it well - but its whole-run model hands
-the scheduler a world where every slot is open from round one and packs
-do not exist. The real run opens five of eight slots and waits for a
-Progressive Puzzle Pack sitting somewhere in the seed. A scheduler that
-clears the synthetic world can still deadlock on the real economy, and
-that difference is invisible to every test written before this one.
-
-So this composes the two layers that can be tested without a game - DATA
-reads the seed, CHOICE decides what to play - and asks the only question
-worth asking before spending fifteen minutes: given this seed's actual
-packs, abilities and Skips, is the run clearable at all?
+tools/test_scheduler.py covers choose_slot and paper_run on small
+synthetic worlds. The real run opens some slots and waits for Progressive
+Puzzle Packs placed in the seed, so a scheduler that clears a synthetic
+world can still deadlock on the real economy. This composes the two layers
+that can be tested without a game - DATA reads the seed, CHOICE decides
+what to play - and
+asks: given this seed's actual packs, abilities and Skips, is the run
+clearable at all?
 
     ALTTL_SEED_DIR=testserver/out-dlc py -3.13 tools/test_run_model.py
 
-Seeds come from tools/make-seed.py, which needs no game.
+Seeds come from tools/make-seed.py, which needs no game. The newest zip in
+ALTTL_SEED_DIR (default testserver/out-dlc) is used; with none, every test
+skips.
 
-WHAT THIS IS NOT. It is not the game. It models the harness's decisions,
-not its hands: whether a controller can actually be forced is a DRIVE
-question and tools/probe-slots.py answers it one level at a time. A pass
-here means "the scheduling cannot deadlock on this seed", which is a
-necessary condition for the gate and not a sufficient one.
+It is not the game. It models the harness's decisions, not its hands:
+whether a controller can actually be forced is a DRIVE question and
+tools/probe-slots.py answers it one level at a time. A pass here means
+"the scheduling cannot deadlock on this seed", which is a necessary
+condition for the gate and not a sufficient one.
 
-A LIMITATION THAT WAS HERE AND IS NOW FIXED, kept because it explains
-what this model is for. It used to call a slot `beaten` when every one
-of its locations was collected; the MOD calls it beaten when the level
-completes and files the token without a reachability check. So a card
-carrying a drawer the harness cannot pull is beaten in the game and was
-outstanding here - which meant this model could never produce a
-beaten-but-incomplete slot, the ONE state the stall Skip exists for.
-The stall path was therefore unreachable in the model, and two changes
-that disabled it passed a green suite on 2026-09-21 and cost the base
-gate the credits and the goal.
-
-It now reads the Beaten token, like play() does. The lesson generalises:
-when a change to the harness cannot be measured here, FIX THIS MODEL
-FIRST - that is cheaper than one gate run, let alone three.
+A slot counts as beaten by its Beaten token, as play() counts it (see
+play_on_paper). When a change to the harness cannot be measured here, fix
+this model first: that is cheaper than a gate run.
 
 tools/predict_gate.py does NOT use this model: it asks the gate's own
 production pre-flight (release_e2e.judge_seed), so it cannot disagree
@@ -73,16 +60,13 @@ def load():
 def container_excludes(where):
     """Locations in this seed the harness physically cannot earn.
 
-    The gate's yaml lists fourteen drawer, cupboard and spring locations
-    and keeps progression off them, because the harness solves by
+    Whatever drawer, cupboard and spring locations the gate's yaml lists
+    (none today: those controllers are notALocation) have progression
+    kept off them, because the harness solves by
     setting a controller's solved flag and a drawer is an interaction,
-    not an arrangement. A PLAYER earns these normally - droha has played
-    them by hand - so this is the harness declaring its own blind spot.
-
-    THE MODEL USED TO IGNORE THEM, and that is why its first answer was
-    "clears in 11 rounds with zero Skips" while the real run was at
-    round 11 with 3 of 8 and a Skip already spent. A model that collects
-    locations the harness cannot reach is a model of a different
+    not an arrangement. A PLAYER earns these normally (hand-tested), so
+    this is the harness declaring its own blind spot. A model that
+    collects locations the harness cannot reach is a model of a different
     program. Read from the same yaml the gate generates from, so the two
     cannot drift.
     """
@@ -91,21 +75,12 @@ def container_excludes(where):
                 if line.strip().startswith("- ")}
     present = {loc for locs in where.values() for loc in locs}
 
-    # ALTERNATE SOLUTIONS ARE THE SAME BLIND SPOT, and this model did
-    # not know it. The harness force-solves a controller, which
-    # produces ONE arrangement; a level's second, third and fourth
-    # solutions are different arrangements and it can never make them.
-    # Like the drawers, a Skip grants them outright and nothing else
-    # does.
-    #
-    # MEASURED, not assumed: on the DLC gate of 2026-09-21 `Containers`
-    # sat on `Filing Cabinet - Solution 2`, the run collected only
-    # Solution 1, and DLC1 Bathroom Cupboard - which needs Containers -
-    # could never be beaten. It finished 7 of 8 while this model
-    # predicted 8. The 19/25 run had reached Containers only because a
-    # Skip happened to land on that card and granted Solutions 1-3.
-    # With fixed endings (2026-09-28) that is every ending but the one
-    # forcing files, which locations_for_slots lists first.
+    # Alternate solutions are the same blind spot. The harness
+    # force-solves a controller, which produces ONE arrangement; a
+    # level's other solutions are different arrangements and it can
+    # never make them. Like the drawers, a Skip grants them outright and
+    # nothing else does. With fixed endings that is every ending but the
+    # one forcing files, which locations_for_slots lists first.
     alternates = {loc for slot in where
                   for loc in e2e.alternate_solutions(slot, where)}
     return (excluded & present) | alternates
@@ -175,7 +150,7 @@ def play_on_paper(plan, starting, placements, unforceable=(), park=True,
 
         # A Skip grants the whole card, which is the only way anything on
         # an unforceable level ever comes out.
-        # MIRROR play()'s DEFERRAL or the prediction is fiction. An
+        # Mirror play()'s deferral or the prediction is fiction. An
         # unforceable level that is still ability-gated holds its Skip
         # while other slots are moving, and spends once the run is
         # stuck. STUCK_AFTER is read from the harness so the two cannot
@@ -185,28 +160,21 @@ def play_on_paper(plan, starting, placements, unforceable=(), park=True,
             for loc in where[slot] if loc not in collected)
         defer = gated_now and not buy and idle < e2e.STUCK_AFTER
 
-        # MODEL THE REFUSAL TOO, or this cannot see a starved run.
-        #
-        # play() refuses a Skip on a level that reached the skip path
-        # without the stall path choosing it and is not on
-        # KNOWN_UNFORCEABLE. This model spent Skips freely and so
-        # predicted a clean sheet while the real DLC run was refused a
-        # Skip on DLC1 Filing Cabinet - the very card holding
-        # `Containers` - and finished 2 of 8. KNOWN_UNFORCEABLE lists
-        # two BASE-GAME levels, so in a DLC run every legitimate Skip
-        # looks like a surprise.
+        # Model the refusal too, or this cannot see a starved run.
+        # play() refuses a Skip the stall path did not choose on a level
+        # outside UNFORCEABLE that holds nothing only a Skip can release.
+        # This model checks known_unforceable alone (KNOWN_UNFORCEABLE by
+        # default), so it can refuse a Skip that play() would spend.
         surprise = not buy and slots[slot][1] not in known_unforceable
         wants_skip = (buy or (not got and slot not in beaten)) \
             and not defer and not surprise
         if surprise and not buy:
             refused_on.append(slots[slot][1])
         if wants_skip and spent < skips and slot not in skipped:
-            # RECORD WHAT THE GATE WILL JUDGE, not just the count. Two
-            # of the 25 assertions are about WHICH level a Skip went to
+            # Record what the gate will judge, not just the count. Two
+            # of the gate's checks are about WHICH level a Skip went to
             # and whether it was still ability-gated at the time, and
-            # those are the two that have been discovered by running
-            # the gate rather than predicted. Everything needed to
-            # decide them is already here.
+            # everything needed to decide them is already here.
             spent_on.append({
                 "slot": slot,
                 "level_id": slots[slot][1],
@@ -229,18 +197,13 @@ def play_on_paper(plan, starting, placements, unforceable=(), park=True,
             elif item == "Skip":
                 skips += 1
 
-        # BEATEN MEANS THE TOKEN, exactly as play() counts it.
-        #
-        # This used to mean "every location collected", which sounds
-        # stricter and is simply a different thing: a card carrying a
-        # drawer location the harness cannot pull is BEATEN in the game
-        # and never complete here. The model therefore never produced a
-        # beaten-but-incomplete slot - the one state the stall Skip
-        # exists for - so it could not exercise the stall path at all.
-        #
-        # That blind spot let two regressions through a green suite on
-        # 2026-09-21, both of which stopped the stall path finding a
-        # candidate and cost the gate the credits and the goal.
+        # Beaten means the token, exactly as play() counts it (the mod
+        # files it when the level completes, with no reachability
+        # check). "Every location collected" is a different thing: a card
+        # carrying a drawer location the harness cannot pull is BEATEN in
+        # the game and never complete, and counting it so would never
+        # produce a beaten-but-incomplete slot - the one state the stall
+        # Skip exists for - so the stall path would go unexercised.
         token = None
         for loc in where[slot]:
             if loc.endswith(" - Beaten"):
@@ -289,11 +252,7 @@ def play_on_paper(plan, starting, placements, unforceable=(), park=True,
 
 
 class TestTheSeedIsClearableOnPaper(unittest.TestCase):
-    """The pre-flight the DLC gate never had.
-
-    Every one of the two dozen gate runs on 2026-09-20 asked this
-    question by playing it for fifteen minutes. It costs milliseconds.
-    """
+    """The newest seed, played on paper: a gate's question in milliseconds."""
 
     @classmethod
     def setUpClass(cls):
@@ -309,13 +268,14 @@ class TestTheSeedIsClearableOnPaper(unittest.TestCase):
                   f"outstanding: {r['outstanding'][:8]}")
 
     def test_the_run_reaches_every_slot(self):
-        """A slot the packs never open cannot be beaten, however well the
-        scheduler behaves. This is the deadlock the model was blind to."""
+        """Every slot ends beaten: a slot the packs never open cannot be,
+        however well the scheduler behaves."""
         self.assertEqual(self.outcome["slots"], self.outcome["beaten"],
                          self.report())
 
     def test_it_does_not_grind(self):
-        """The gate gives up at 60 rounds. Spinning on paper is spinning."""
+        """No slot is visited more than 6 times: the gate gives up at 60
+        rounds, so spinning on paper is spinning there."""
         worst = max(self.outcome["attempts"].values())
         self.assertLessEqual(worst, 6,
                              f"slot visited {worst} times: {self.report()}")
@@ -326,27 +286,23 @@ class TestTheSeedIsClearableOnPaper(unittest.TestCase):
         self.assertLessEqual(self.outcome["spent"], available, self.report())
 
     def test_every_slot_banks_its_beaten_token(self):
-        """What the gate actually asserts, and it is not the same thing.
+        """Every slot banks its Beaten token, which is what the gate asserts.
 
-        A card carrying a drawer location the harness cannot pull is
-        BEATEN without being cleared. Asserting only "every location
-        collected" would have this file disagreeing with the gate about
-        what success means.
+        A card carrying a location the harness cannot earn is BEATEN
+        without being cleared, so "every location collected" would
+        disagree with the gate about what success means.
         """
         self.assertEqual(self.outcome["slots"], self.outcome["tokens"],
                          self.report())
 
     def test_the_container_locations_are_actually_modelled(self):
-        """Guard against the optimism that made the first answer wrong.
+        """Some locations are modelled as unearnable.
 
-        With these collected for free the model said 11 rounds and zero
-        Skips while the real run was at round 11 with 3 of 8 and a Skip
-        already spent. If this set ever comes back empty, the model has
-        gone back to playing a game the harness cannot play.
-
-        DLC seeds only. The excluded list is written by the --dlc half
-        of the yaml, so a base-game seed legitimately has none and this
-        would otherwise fail for being right.
+        With them collected for free the model plays a game the harness
+        cannot play and predicts too few rounds and Skips. They are the
+        alternate solutions forcing never makes, plus any location the
+        --dlc yaml excludes (container_excludes). A base-game seed is
+        skipped.
         """
         if not any(level_id.startswith("DLC")
                    for _i, level_id in self.plan["slots"]):
@@ -359,16 +315,10 @@ class TestTheSeedIsClearableOnPaper(unittest.TestCase):
     def test_the_only_things_left_are_the_ones_it_cannot_earn(self):
         """Nothing outstanding except the harness's own blind spot.
 
-        CORRECTED 2026-09-21. This used to assert "one Skip per
-        container level", which was an artifact of the model calling a
-        slot beaten only when EVERY location was collected. A card
-        carrying a drawer the harness cannot pull is beaten in the game
-        and its drawer location simply stays uncollected - and the
-        gate's yaml keeps progression off exactly those locations, so
-        no Skip is owed for them.
-
-        What must hold is the weaker, true thing: anything still
-        outstanding is something the harness was never able to earn.
+        A card with an alternate solution, which forcing never makes, is
+        beaten in the game and that location simply stays uncollected.
+        Anything still outstanding must be something the harness was never
+        able to earn.
         """
         leftover = set(self.outcome["outstanding"])
         unearnable = set(self.outcome["unearnable"])
@@ -388,12 +338,8 @@ class TestTheSeedIsClearableOnPaper(unittest.TestCase):
 
 
 class TestTheModelNoticesADeadlock(unittest.TestCase):
-    """A model that has never failed is a model nobody has checked.
-
-    The offline simulation once approved a change that then cost a DLC
-    gate 23/25 -> 19/25, because it had no cat traps and no phased
-    reveals. These two make the model fail on purpose.
-    """
+    """These make the model fail on purpose: a model that has never failed
+    is a model nobody has checked."""
 
     @classmethod
     def setUpClass(cls):
@@ -408,7 +354,8 @@ class TestTheModelNoticesADeadlock(unittest.TestCase):
                         "the model cleared a run it had no way to clear")
 
     def test_withholding_the_pack_strands_the_closed_slots(self):
-        """The deadlock this file exists for: the pack never collected."""
+        """With every pack replaced, the slots behind packs stay unbeaten:
+        the deadlock this file exists for."""
         placements = {k: ("Hint Page" if v == "Progressive Puzzle Pack" else v)
                       for k, v in self.placements.items()}
         out = play_on_paper(self.plan, self.starting, placements)

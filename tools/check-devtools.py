@@ -1,23 +1,11 @@
 """Every DevTools command is dispatched AND documented, spelled the same, or this fails.
 
-WHY THIS EXISTS. ALTTLDevTools references the game's assemblies, so it
-cannot be built in CI and has no test project and never will - the
-interop assemblies must not be committed. That leaves its commands
-covered by nothing at all, in a plugin whose entire job is producing the
-measurements this project treats as fact.
+ALTTLDevTools references the game's assemblies, so it cannot be built in CI
+and has no test project (the interop assemblies must not be committed). This
+check is what covers its commands: a documented spelling that cannot run, or
+a usage whose arguments the doc gives wrongly, fails here.
 
-The bug class it guards has bitten three ways:
-
-  * DlcGuard carried Harmony attributes and was missing from the list of
-    classes Plugin patches, so none of them were ever applied. Nothing
-    noticed until tools/check-patches.py was written for it.
-  * `marksolved:` was documented as `solve:` and could never run under
-    that name, because `solve:` matched earlier in the old if/else ladder.
-  * The doc read `gensweep:<index>` for a command whose argument was a SEED
-    COUNT, so the obvious call started some sixteen thousand regenerations.
-    A keyword check passed it: the keyword was right, the arguments were not.
-
-So the command table in src/ALTTLDevTools/Plugin.cs carries, for every
+The command table in src/ALTTLDevTools/Plugin.cs carries, for every
 keyword, the doc section it belongs in and every spelling the doc gives it,
 and this holds the two to each other both ways:
 

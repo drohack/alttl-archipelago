@@ -263,7 +263,7 @@ Both DLCs are defined in the base build whether or not they are installed, so
 adding them later is a data change, not a code change. Their controllers are
 all classes the base game already uses, plus a handful of bespoke ones.
 
-BOTH DLCS ARE IMPLEMENTED as of 2026-09-17, each behind its own yaml toggle,
+BOTH DLCS ARE IMPLEMENTED, each behind its own yaml toggle,
 both off by default. The counts below were measured by a sweep taken with both
 installed, and they are what the randomizer uses.
 
@@ -283,8 +283,8 @@ DLC2 Water Glasses, DLC2 Figurines and DLC2 Bread Crusts. Their `source` is
 DLC it needs in a separate `dlc` field - source cannot answer that for these
 four.
 
-The seed does not change these four layouts (droha, 2026-09-25: duplicates
-"exactly the same"), so they are drawn once (`data.FIXED_LAYOUT`) and take no
+The seed does not change these four layouts (a hand test found duplicates
+exactly the same), so they are drawn once (`data.FIXED_LAYOUT`) and take no
 mechanic off the list `mechanic_coverage` reserves for. That list is still
 computed per yaml, for Distributing, which exists only with Seeing Stars.
 

@@ -3,11 +3,8 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// "LEVEL LOADED EMPTY" is for a puzzle that came up with nothing in it. The
-/// base gate of 2026-09-25 raised it for 01__Chapter_HomeSweetHome - a
-/// chapter card, which never has objects or controllers - at the title after
-/// a Skip's fallback went back to the track, and the watch also shows the
-/// player a "failed to load" toast.
+/// "LEVEL LOADED EMPTY" is for a puzzle that came up with nothing in it; why a
+/// chapter card and the credits never count: EmptyLevelWatch.
 /// </summary>
 public class EmptyLevelWatchTests
 {

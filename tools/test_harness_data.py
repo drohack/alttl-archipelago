@@ -1,6 +1,6 @@
 """The harness's data layer, tested against a real seed. No game needed.
 
-THE HARNESS HAS THREE LAYERS and only one of them was ever tested:
+THE HARNESS HAS THREE LAYERS:
 
   1. DATA   - read the seed: slots, per-location requirements, spoiler
               placements, and the map from location name to slot. Pure
@@ -17,6 +17,7 @@ silently contributes no locations, and the scheduler then believes it has
 no work and skips it forever.
 
     py -3.13 tools/test_harness_data.py
+    ALTTL_SEED_DIR=testserver/out-dlc py -3.13 tools/test_harness_data.py
 """
 import os
 import sys
@@ -26,10 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import release_e2e as e2e
 
 #: Which seed to read. Defaults to the gate's own output directory, but
-#: SAY WHICH rather than taking whatever is lying there: these tests
-#: passed for weeks against a base-game seed while the DLC run was the
-#: thing failing, because out-e2e held whichever scenario ran last and
-#: nothing recorded which that was.
+#: SAY WHICH rather than taking whatever is lying there: out-e2e holds
+#: whichever scenario ran last.
 #:
 #:     ALTTL_SEED_DIR=testserver/out-dlc py -3.13 tools/test_harness_data.py
 #:
@@ -72,12 +71,7 @@ class TestReadingTheSeed(unittest.TestCase):
             self.assertIsInstance(abilities, list, name)
 
     def test_every_location_belongs_to_exactly_one_slot(self):
-        """THE MAPPING IS BY DISPLAY NAME and that is fragile.
-
-        A level whose display name does not match contributes no locations;
-        slot_has_work then says it has nothing to do and the scheduler
-        never plays it. Silent, and it looks like a gating bug.
-        """
+        """The mapping is by display name; see the module docstring."""
         where = e2e.locations_for_slots(self.plan)
         owned = [loc for locs in where.values() for loc in locs]
         self.assertEqual(len(owned), len(set(owned)),
@@ -104,14 +98,8 @@ class TestReadingTheSeed(unittest.TestCase):
 
         The mod rewrites `DLC1 Trophy Cabinet` into
         `Trophy Cabinet (Cupboards and Drawers)`, and the slot-to-location
-        mapping matches on the DISPLAY name. The suffix was the leading
-        suspect for the DLC gate stalling at 23/25 - a slot that maps to
-        nothing is invisible to the scheduler, which looks exactly like a
-        stall.
-
-        MEASURED 2026-09-21 against a real DLC seed: it maps correctly,
-        and the suspicion was wrong. Kept as a named test so the next
-        person does not have to suspect it twice.
+        mapping matches on the DISPLAY name. A slot that maps to nothing is
+        invisible to the scheduler, which looks exactly like a stall.
         """
         where = e2e.locations_for_slots(self.plan)
         renamed = [(i, level_id)
@@ -127,10 +115,8 @@ class TestReadingTheSeed(unittest.TestCase):
     def test_the_dlc_seed_really_is_a_dlc_seed(self):
         """Guard against every DLC assertion passing vacuously.
 
-        Whatever seed sits in the directory is what these tests read. For
-        weeks that was whichever scenario ran last, and nothing recorded
-        which - so a green DATA suite said nothing about the DLC run that
-        was actually failing.
+        Whatever seed sits in the directory is what these tests read, so a
+        directory named out-dlc must really hold a DLC-only seed.
         """
         if "out-dlc" not in OUT.replace("\\", "/"):
             self.skipTest("only meaningful for the DLC seed directory")

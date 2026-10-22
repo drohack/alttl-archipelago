@@ -5,14 +5,14 @@ namespace ALTTLArchipelago.Core;
 /// <summary>
 /// Which login refusals are worth retrying.
 ///
-/// The server distinguishes these and the client was throwing the distinction
-/// away: every failure went into the same backoff, so a typo in the slot name
-/// was retried three times over nine seconds before the player was told
-/// anything - and the thing being retried could never have succeeded.
+/// The server distinguishes these, and the client must not throw the
+/// distinction away: put into the same backoff as everything else (RetryPolicy
+/// retries without limit), a typo in the slot name would be retried while the
+/// player was told nothing - and it could never succeed.
 ///
 /// Here rather than beside the socket because it is a pure decision over an
 /// enum the protocol defines, and it is the kind of list that gets a new member
-/// added carelessly. A test is cheaper than rediscovering the rule.
+/// added carelessly.
 /// </summary>
 public static class Refusals
 {

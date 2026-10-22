@@ -17,15 +17,13 @@ public partial class DevToolsBehaviour
     /// AchievementData it holds and, one line each, the level it watches and
     /// its other settings.
     ///
-    /// THE QUESTIONS IT ANSWERS, for achievements as locations (backlog):
-    /// which achievement each level's checker is wired to - scene data, not
-    /// visible in the interop assembly - and whether one already on the
-    /// player's Steam profile reads as met, which would stop its checker ever
-    /// calling AchievementManager.SetAchievementMet again. Run it at the
-    /// title, then after boot:&lt;index&gt; on a level with a checker.
+    /// THE QUESTIONS IT ANSWERS, for the Achievements option's checks: which
+    /// achievement each level's checker is wired to - scene data, not visible
+    /// in the interop assembly - and whether one already on the player's
+    /// Steam profile reads as met. Run it at the title, then after
+    /// boot:&lt;index&gt; on a level with a checker.
     ///
-    /// Read only. SteamAchievements in the mod withholds every award; this
-    /// never calls the manager.
+    /// Read only: this never calls the manager.
     /// </summary>
     private static void DumpAchievements()
     {
@@ -44,9 +42,9 @@ public partial class DevToolsBehaviour
         }
         log.LogInfo($"achievements: {assets} AchievementData asset(s) loaded");
 
-        // THE WHOLE SCENE, not the level's hierarchy: measured 2026-09-27, the
-        // checkers are not under the level (0 found on Eggs, Media Cabinet and
-        // Water Glasses that way). Inactive objects included; prefabs, which
+        // THE WHOLE SCENE, not the level's hierarchy: the checkers are not
+        // under the level (a search there finds none on Eggs, Media Cabinet or
+        // Water Glasses). Inactive objects included; prefabs, which
         // have no valid scene, are not.
         var level = GameManager.Instance?.levelManager?.ActiveLevelInterface;
         var checkers = 0;

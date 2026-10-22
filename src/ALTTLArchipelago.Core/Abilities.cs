@@ -25,12 +25,10 @@ public static class Abilities
 
     // ---- DLC abilities -----------------------------------------------------
     //
-    // Kept separate from the twelve above, and listed per DLC, because the
-    // twelve are a closed set that item ids hang off: ABILITY_ITEMS sits in
-    // the middle of the item name list, so inserting a thirteenth there would
-    // renumber Cat Trap, Background Change Trap and Hint Page and silently
-    // repoint every seed in flight. DLC abilities are appended after all of
-    // them instead.
+    // Kept separate from the twelve above, and listed per DLC: ABILITY_ITEMS
+    // sits in the middle of the item name list, so a thirteenth name there
+    // would move every item id after it. DLC abilities have their own span
+    // later in the list instead (items.DLC_ABILITY_ITEMS).
     //
     // Only a mechanic with no base-game equivalent earns one. Of the five
     // controller classes the DLCs add, four already had a home:
@@ -44,8 +42,8 @@ public static class Abilities
     public const string Distributing = "Distributing";
 
     /// <summary>
-    /// The base game's twelve, in a stable order. MUST NOT be reordered or
-    /// extended: item ids are positional and hang off exactly this sequence.
+    /// The base game's twelve, in item-id order: the order of abilities.json,
+    /// from which items.py allocates the ids.
     /// </summary>
     public static readonly IReadOnlyList<string> All = new[]
     {
@@ -77,7 +75,7 @@ public static class Abilities
 
     /// <summary>
     /// The level select strip's order: the base twelve alphabetically, then
-    /// each DLC's (droha, 2026-09-30), so a mechanic is found by name. Display
+    /// each DLC's, so a mechanic is found by name. Display
     /// only; item ids follow All and AllWithDlc.
     /// </summary>
     public static readonly IReadOnlyList<string> StripOrder =

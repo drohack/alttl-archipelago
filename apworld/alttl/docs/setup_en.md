@@ -91,8 +91,9 @@ playing a subtly wrong run.
 - **Puzzles Per Pack** is how many puzzles each Puzzle Pack opens. Every block
   is the same size, including the free opening; only the last is short, because
   a run rarely divides evenly. It is 5 to 20, and a floor rather than a
-  promise: a run carries at most 14 packs, so packs of your size that would
-  need more than that all grow together.
+  promise: a run carries a limited number of packs (about one per five or six
+  puzzles, never more than 14), so packs of your size that would need more
+  than that all grow together.
 - **Mechanic Coverage** is the main variety lever. Some mechanics have no
   procedural generator, so hand-made puzzles are the only way to see them -
   without DLC those are stacking, containers, drawers and jigsaws. This setting
@@ -126,7 +127,7 @@ campaign weights, deciding how much of the run it fills. The weight covers all
 of that DLC's puzzles, including the ones it marks randomizable.
 
 Seeing Stars carries more alternate solutions than the entire base campaign, so
-it is the one that changes a **Star Levels** goal most. Five of its puzzles are
+it is the one that changes a **Collect Stars** goal most. Five of its puzzles are
 locked by the game itself behind a running total of stars; the mod opens those,
 so they play like any other slot.
 
@@ -152,7 +153,7 @@ a mod manager, check you pressed **Start modded** rather than starting the game
 from Steam. With the manual setup, check that
 `BepInEx/plugins/ALTTLArchipelago/` exists inside the game folder. Either way,
 look at `BepInEx/LogOutput.log` (in r2modman: Settings, Data and profile
-folders, Browse beside Profile folder) for lines from `ALTTLArchipelago`.
+folders, Browse beside Profile folder) for `A Little To The Left Archipelago loaded`.
 
 **The game hangs on a Steam dialog at startup.** Custom launch options are set.
 Clear them and start the game normally.

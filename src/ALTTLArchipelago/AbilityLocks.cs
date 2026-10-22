@@ -27,18 +27,15 @@ namespace ALTTLArchipelago;
 /// is untidy. Locking too much means a puzzle cannot be finished, and there is
 /// nothing on screen to explain why.
 ///
-/// NOT CALLED Abilities, which is what it was. That name is taken by
-/// ALTTLArchipelago.Core.Abilities - the ability CATALOGUE, twelve base
-/// abilities plus the DLC's Distributing - and this file imports that
-/// namespace, so the local name won every unqualified mention inside this
-/// assembly. The badges (now Badges.AbilityPills.cs, the one place that wants
-/// the catalogue) had to write it out in full to get past the shadow. This is
-/// a dimmer, not a catalogue, and the name now says so.
+/// NOT CALLED Abilities: that name is ALTTLArchipelago.Core.Abilities, the
+/// ability CATALOGUE, and this file imports that namespace, so a local class
+/// of the same name would shadow it in every unqualified mention inside this
+/// assembly. This is a dimmer, not a catalogue.
 /// </summary>
 [HarmonyPatch]
 internal static class AbilityLocks
 {
-    /// <summary>Dim grey at partial alpha, the shade S3 confirmed reads as "not yet".</summary>
+    /// <summary>Dim grey at partial alpha, a shade that reads as "not yet".</summary>
     private static readonly Color Locked = new(0.55f, 0.55f, 0.55f, 0.6f);
 
     /// <summary>
@@ -46,9 +43,7 @@ internal static class AbilityLocks
     ///
     /// Restoring to white would be a guess, and a wrong one on any level whose
     /// sprites are tinted by design - those objects would come back bleached
-    /// the moment their ability arrived, with nothing to say why. The dimming
-    /// probe this was ported from restored to white because it only ever ran
-    /// on one level, by hand, for a few seconds.
+    /// the moment their ability arrived, with nothing to say why.
     /// </summary>
     private static readonly Dictionary<int, Color> _original = new();
 
@@ -56,19 +51,17 @@ internal static class AbilityLocks
     /// Renderers WE have painted grey, by instance id. Only these are ever
     /// restored, and only once, when their lock lifts.
     ///
-    /// The first version re-asserted the recorded colour on EVERY object every
-    /// second, unlocked ones included. Radial Dance Party's Cat Toys fade in
-    /// as their dance starts, so the "own colour" first recorded was
-    /// transparent, and the pass then forced them back to invisible once a
-    /// second - droha, holding Rotating, the one ability the level needs:
-    /// "the items dissapeared after it loaded in". Locks off, it played to
-    /// the end. An object we never greyed out is none of our business.
+    /// Re-asserting a recorded colour on every object, unlocked ones included,
+    /// fights the game: Radial Dance Party's Cat Toys fade in as their dance
+    /// starts, so a colour recorded early is transparent and would force them
+    /// back to invisible. An object we never greyed out is none of our
+    /// business.
     /// </summary>
     private static readonly HashSet<int> _tinted = new();
 
     /// <summary>
     /// What the last pass concluded, so the log speaks only when it changes.
-    /// A line every second would bury everything else.
+    /// A line every pass would bury everything else.
     /// </summary>
     private static string _lastSummary = "";
 
@@ -78,12 +71,12 @@ internal static class AbilityLocks
         // GIVE BACK WHAT IS LOCKED BEFORE FORGETTING IT. A reconnect, or an
         // offline run taken over by the server, begins again with the level
         // still open and its pieces frozen and grey. Cleared first, the next
-        // pass took our own "not interactable", collider off and grey for the
-        // game's, and put those back when the ability came: Books held by a
-        // reconnect stayed "9 of 9 dimmed, 9 not interactive" with Swapping
-        // granted (2026-09-29). So everything is unlocked through the records
-        // (a pass with nothing locked), and the new session's pass below locks
-        // again from what the game really has.
+        // pass would take our own "not interactable", collider off and grey
+        // for the game's, and put those back when the ability came (Books held
+        // through a reconnect stays dimmed and not interactive with Swapping
+        // granted). So everything is unlocked through the records (a pass with
+        // nothing locked), and the new session's pass below locks again from
+        // what the game really has.
         if (_flagged.Count > 0 || _colliders.Count > 0 || _bodies.Count > 0 || _tinted.Count > 0)
         {
             _releasing = true;
@@ -129,18 +122,15 @@ internal static class AbilityLocks
     /// <summary>
     /// Lock the moment a controller registers, not on the next poll.
     ///
-    /// PATCHED ON THE CONTROLLER, NOT THE LEVEL, and that distinction cost
-    /// DevTools a 111-level sweep to learn: Level.RegisterObjectController and
-    /// LevelInterface.RegisterObjectController both exist and both look like
-    /// the funnel, and a patch on the Level one installs cleanly and records
-    /// nothing at all. Controllers register THEMSELVES through this no-argument
-    /// method. See RegistrationLog in ALTTLDevTools, which found it.
+    /// PATCHED ON THE CONTROLLER, NOT THE LEVEL: Level.RegisterObjectController
+    /// and LevelInterface.RegisterObjectController both exist and both look
+    /// like the funnel, and a patch on the Level one installs cleanly and
+    /// records nothing at all. Controllers register THEMSELVES through this
+    /// no-argument method. See RegistrationLog in ALTTLDevTools.
     ///
-    /// WHY THIS REPLACED THE POLL. Locks used to land only on the once-a-second
-    /// pass, so every level opened with up to a second of everything live.
-    /// droha, testing Fruit Stickers: "for a second when the level loaded i was
-    /// able to move one, then it stopped." A second is enough to pick a piece
-    /// up and put it somewhere, which is the exact thing the lock exists to
+    /// AT REGISTRATION, NOT ON A POLL. A lock that lands later leaves the
+    /// level live until it does, and a second is enough to pick a piece up
+    /// and put it somewhere, which is the exact thing the lock exists to
     /// prevent.
     ///
     /// HoldDim rather than a single pass, because a controller's ManagedObjects
@@ -171,10 +161,10 @@ internal static class AbilityLocks
     /// Per-frame passes while a rebuild settles (see HoldDim), and nothing
     /// otherwise.
     ///
-    /// THERE IS NO ONCE-A-SECOND PASS ANY MORE. It existed for two things,
-    /// and both now have an event: an ability arriving (Inventory re-applies
-    /// when AbilityState.Version moves) and the game rebuilding objects under
-    /// us (the listeners in AttachGameEvents).
+    /// NO PERIODIC PASS. The two things one would catch both have an event:
+    /// an ability arriving (Inventory re-applies when AbilityState.Version
+    /// moves) and the game rebuilding objects under us (the listeners in
+    /// AttachGameEvents).
     /// </summary>
     internal static void Tick()
     {
@@ -192,10 +182,10 @@ internal static class AbilityLocks
     ///
     /// NOT ControllerChanged OR ControllerCountChanged. Their event data
     /// carries a Rewired Controller - an INPUT DEVICE, not an ObjectController
-    /// - so they say nothing about level objects. ControllerChanged fired 13
-    /// to 40 times a second while a player moved the mouse (81,810 times in
-    /// droha's 2026-09-25 run), each one a full pass plus half a second of
-    /// per-frame passes, so during play the hold never lapsed.
+    /// - so they say nothing about level objects. ControllerChanged fires 13
+    /// to 40 times a second while a player moves the mouse, each one a full
+    /// pass plus half a second of per-frame passes, so during play the hold
+    /// would never lapse.
     /// </summary>
     internal static void AttachGameEvents()
     {
@@ -209,16 +199,10 @@ internal static class AbilityLocks
             Redim<GameEventManager.GameEvent_LevelTransitionInComplete>("TransitionInComplete");
             // The level's intro ending: the game switches PawPrints' cloth
             // back on the frame after it, collider and Interactable, while the
-            // lock still holds it (DevTools flip:, 2026-09-27: InterludeEnd at
-            // frame 3184, the cloth on at 3185). With no pass after it the
-            // locked cloth cleaned the first screen (droha, 2026-09-27).
+            // lock still holds it (DevTools flip:). With no pass after it the
+            // locked cloth can clean the first screen.
             //
-            // ONLY ON A LEVEL WITH A RAG, because nothing else needs it. Run on
-            // every level it first looked as if it left drawer pieces that
-            // could not be picked up (Paper Plane Supplies, Bathroom Drawer);
-            // that was the probe's keys misreading drawer contents reshuffled
-            // between loads, and with the keys fixed both levels pass with the
-            // pass on every level (tools/probe-lock-roundtrip.py, 2026-09-27).
+            // ONLY ON A LEVEL WITH A RAG, because nothing else needs it.
             Redim<GameEventManager.GameEvent_InterludeEnd>("InterludeEnd", LevelHasRag);
             OnLevelEnd<GameEventManager.GameEvent_LevelComplete>();
             OnLevelEnd<GameEventManager.GameEvent_LevelExited>();
@@ -278,9 +262,9 @@ internal static class AbilityLocks
     }
 
     /// <summary>
-    /// At the level's end, say if a lock pass re-entered itself: evidence for
-    /// the Fruit Stickers stack overflow, since it means one of our own writes
-    /// raised a re-dim event synchronously. Silent otherwise.
+    /// At the level's end, say if a lock pass re-entered itself (see
+    /// _applying): one of our own writes raised a re-dim event synchronously.
+    /// Silent otherwise.
     /// </summary>
     private static void ReportEvents(string levelId)
     {
@@ -306,9 +290,8 @@ internal static class AbilityLocks
     /// now, and reload the level instead of unlocking it in place when it is
     /// one of ObjectLock.ResetOnUnlockLevels - there the game marked covered
     /// pieces fixed while the lock held them, and the unlock gave them back
-    /// pickable but impossible to put down (droha, Cat Food Cans, 2026-09-27),
-    /// or tinted only the pieces that were free after the intro (Seed Pods,
-    /// Clover).
+    /// pickable but impossible to put down (Cat Food Cans), or tinted only the
+    /// pieces that were free after the intro (Seed Pods, Clover).
     /// </summary>
     internal static void AbilitiesChanged()
     {
@@ -344,12 +327,8 @@ internal static class AbilityLocks
     /// the instant the reset is requested dims objects the game is about to
     /// restore: it puts every piece back to its own colour AFTER our call -
     /// later in the frame, or on one of the next few - and the locked ones
-    /// then sit fully lit until something dims them again.
-    ///
-    /// droha, watching MedicineCabinet with Containers and Ordering locked:
-    /// "when the cat trap triggers I see the locked pieces as full colored in
-    /// before it snaps to greyed out." The log showed the re-dim running
-    /// immediately every time, which is exactly why once was not the answer.
+    /// then sit fully lit until something dims them again (a Cat Trap on
+    /// MedicineCabinet shows it).
     ///
     /// Half a second of per-frame passes covers the rebuild without pinning
     /// the cost on the normal path, where nothing is changing the colours.
@@ -366,10 +345,10 @@ internal static class AbilityLocks
     /// A pass writes flags, colliders and colours, and a listener above runs
     /// a pass when the game reports a change. If a write raises one of those
     /// events synchronously, the pass calls itself until the stack is gone:
-    /// a 0xc00000fd with no line in any log, which is what Fruit Stickers did
-    /// twice under 0.4.1 after droha moved stickers (2026-09-25). Hints has
-    /// the same guard for the same reason. A nested call only marks the pass
-    /// dirty; the running one repeats once, then stops.
+    /// a 0xc00000fd with no line in any log (the Fruit Stickers crash; see
+    /// ApplyWanted). Hints has the same guard for the same reason. A nested
+    /// call only marks the pass dirty; the running one repeats once, then
+    /// stops.
     /// </summary>
     private static bool _applying;
     private static bool _again;
@@ -420,14 +399,12 @@ internal static class AbilityLocks
 
             // TWO PASSES, BECAUSE ONE OBJECT CAN BELONG TO TWO CONTROLLERS.
             //
-            // This used to lock objects inside the controller loop, so the LAST
-            // controller to touch a shared object decided its fate. Coins 1
-            // (Shape) has an Ordered group of six and a Stacked group of six
-            // over the same six coins: holding Ordering but not Stacking, the
-            // ordering group freed the coins and the stacking group immediately
-            // re-locked them. droha reported the card offering work while the
-            // level had nothing to interact with, and that is this - not the
-            // dependency bug that produced the same symptom on Candy Canes.
+            // Locking inside the controller loop would let the LAST controller
+            // to touch a shared object decide its fate. Coins 1 (Shape) has an
+            // Ordered group of six and a Stacked group of six over the same six
+            // coins: holding Ordering but not Stacking, the ordering group
+            // would free the coins and the stacking group re-lock them, so the
+            // card offers work while the level has nothing to interact with.
             //
             // An object is locked only if EVERY group that acts on it is
             // locked. Anything else takes work away from a player who has
@@ -482,16 +459,17 @@ internal static class AbilityLocks
 
     /// <summary>
     /// Which indexed states of a level in ObjectLock.IndexHoldLevels stay
-    /// where they are while its Indexables group is locked: IndexHold refuses
-    /// the buttons on them. A piece another, free group holds keeps moving;
+    /// where they are while its Indexables group is locked: HoldButtons turns
+    /// their buttons' colliders off, and IndexHold refuses a press that gets
+    /// past. A piece another, free group holds keeps moving;
     /// only its state stays.
     ///
-    /// NOT THE GAME'S LockIndex, which the first build set: the game writes it
-    /// too, and Robot 2's key clears it when it comes out (RobotKeyLockIndex),
-    /// so the head moved without Ordering (droha's hand test, 2026-10-01).
+    /// NOT THE GAME'S LockIndex: the game writes it too, and Robot 2's key
+    /// clears it when it comes out (RobotKeyLockIndex), so the head would move
+    /// without Ordering (hand-tested).
     ///
     /// Keyed on the level's copy, not its id: a reload of the same level
-    /// kept the old copy's ten ids beside the new ten.
+    /// would keep the old copy's ids beside the new ones.
     /// </summary>
     private static void HoldIndexes(LevelInterface? active,
                                     Il2CppSystem.Collections.Generic.List<ObjectController> controllers,
@@ -547,12 +525,11 @@ internal static class AbilityLocks
     /// off while it is held, on again when it is given back. A press never
     /// reaches the button, so none of the game's press handling runs half-way.
     ///
-    /// NOT A REFUSED PRESS, which the two builds before this made: a press
-    /// refused mid-handling - its state change refused, or the whole handler -
-    /// left Robot 3's hearts container switched off once Ordering came, so no
-    /// heart would go in; with no press while held they went in (droha's A/B,
-    /// 2026-10-01). It also covers Robot 9's antennas, whose clicks come
-    /// through their buttons' colliders.
+    /// NOT A REFUSED PRESS: a press refused mid-handling - its state change
+    /// refused, or the whole handler - leaves Robot 3's hearts container
+    /// switched off once Ordering comes, so no heart goes in; with no press
+    /// while held they go in (hand-tested A/B). It also covers Robot 9's
+    /// antennas, whose clicks come through their buttons' colliders.
     /// </summary>
     private static void HoldButtons(LevelInterface? active)
     {
@@ -619,7 +596,7 @@ internal static class AbilityLocks
     ///
     /// Unlocked wins among the groups that act on an object. A second group
     /// that is locked must not take back what the first one released - see
-    /// the two-pass note in Apply - and a drawer or cupboard does not release
+    /// the two-pass note in ApplyOnce - and a drawer or cupboard does not release
     /// what another group holds (ObjectLock).
     /// </summary>
     private static void Collect(ObjectController controller, string cls, bool isLocked,
@@ -683,20 +660,21 @@ internal static class AbilityLocks
     }
 
     /// <summary>
-    /// A HANDLE VOTES WITH WHAT IT ACTS ON. Two things a player drags are in
-    /// no group's list, so no vote locked them and a locked part could be
-    /// played through them (droha's hand tests, 2026-09-27):
+    /// A HANDLE VOTES WITH WHAT IT ACTS ON. Three things a player drags are in
+    /// no group's list, so no vote would lock them and a locked part could be
+    /// played through them (hand-tested):
     ///   - a sticker's peel handle, StickerObject.pluckObj. Sticky Drawer's
     ///     stickers draw nothing; the gum is the handle, and only the drawer
-    ///     held it, so with Drawer held its Stickables solved without Sticking.
-    ///   - a rag, ClearingObject. PawPrints' paw prints and coffee spill were
-    ///     cleaned up with Tidying missing, their colliders off. Nothing lists
-    ///     what a rag clears - PawPrints' three cloths read an empty
+    ///     holds it, so with Drawer held its Stickables would solve without
+    ///     Sticking.
+    ///   - a rag, ClearingObject. PawPrints' paw prints and coffee spill can
+    ///     be cleaned up with Tidying missing, their colliders off. Nothing
+    ///     lists what a rag clears - PawPrints' three cloths read an empty
     ///     ClearTargets at load (DevTools state:) - so a rag acts on every
     ///     ClearableObject in its level.
-    ///   - a match, Match. Candles' match is in no group; lit, its flame grew
-    ///     and shrank the grey candles with Gadgets missing (droha,
-    ///     2026-09-27). A match acts on every Candle in its level.
+    ///   - a match, Match. Candles' match is in no group; lit, its flame grows
+    ///     and shrinks the grey candles with Gadgets missing. A match acts on
+    ///     every Candle in its level.
     /// A handle gets one group vote per target, locked as that target is, so
     /// unlocked still wins: a handle that serves any free piece stays free.
     /// This is not the reference walk SetFlagsOnOwnClass refuses: a handle only
@@ -790,7 +768,7 @@ internal static class AbilityLocks
         }
         catch
         {
-            // No rags found is the old behaviour.
+            // Fail open: no rags found, so no rag votes.
         }
         return _clearers;
     }
@@ -814,7 +792,7 @@ internal static class AbilityLocks
         }
         catch
         {
-            // No matches found is the old behaviour.
+            // Fail open: no matches found, so no match votes.
         }
         return _matches;
     }
@@ -871,19 +849,13 @@ internal static class AbilityLocks
     /// <summary>
     /// The object lists a controller declares itself, beyond ManagedObjects.
     ///
-    /// MANAGEDOBJECTS IS NOT ALWAYS A CONTROLLER'S FULL SET, and assuming it
-    /// was left a whole puzzle playable while it looked locked. droha, on
-    /// Coins 2 (Dirtyness) with no abilities at all: "coins are dimmed
-    /// (instant), but i can click on them to change their color? and i was
-    /// able to get a solution."
-    ///
-    /// Dirtyables declares its own dirtyObjects and cleanerObjects and handles
-    /// ObjectClicked itself; ManagedObjects held exactly ONE object, which is
-    /// why the lock report said objects=1 for a level full of coins. Every
-    /// coin still went grey, because the tint walks subrenderers - so the
-    /// level looked completely locked and was completely playable. That
-    /// combination is the worst case: the screen says one thing, the game
-    /// does another, and nothing in a log disagrees.
+    /// MANAGEDOBJECTS IS NOT ALWAYS A CONTROLLER'S FULL SET. Dirtyables
+    /// declares its own dirtyObjects and cleanerObjects and handles
+    /// ObjectClicked itself; its ManagedObjects holds exactly ONE object. On
+    /// Coins 2 (Dirtyness) every coin still goes grey, because the tint walks
+    /// subrenderers - so without this the level looks completely locked and
+    /// is completely playable. That combination is the worst case: the screen
+    /// says one thing, the game does another, and nothing in a log disagrees.
     ///
     /// Found by REFLECTION rather than by naming Dirtyables, for the same
     /// reason the collider is taken from every class rather than from
@@ -900,9 +872,8 @@ internal static class AbilityLocks
         var cls = ClassOf(controller);
         if (_extraLists.TryGetValue(cls, out var known)) return known;
 
-        // GetType() IS NOT THE CONTROLLER'S CLASS, and believing it was is why
-        // the first attempt at this found nothing at all. Every controller
-        // here comes out of Level.objectControllers, a list of ObjectController
+        // GetType() IS NOT THE CONTROLLER'S CLASS. Every controller here
+        // comes out of Level.objectControllers, a list of ObjectController
         // wrappers, so the MANAGED type is always the base regardless of what
         // the object really is - reflection on it can never see dirtyObjects.
         // The Il2Cpp side knows the truth, which is what ClassOf already asks
@@ -1009,32 +980,30 @@ internal static class AbilityLocks
     /// Take the collider away so nothing can click it, and stop the rigidbody
     /// so it cannot fall while the collider is gone.
     ///
-    /// BOTH HALVES WERE LEARNED THE HARD WAY, an hour apart.
-    ///
     /// The collider is the half that works. Flags alone do not stop an
     /// interaction on every class: a sticker's real drag lives on a separate
     /// PluckObject, StickerObject redeclares PreventSelection as a get-only
     /// property that cannot be written, and no combination of the flags this
-    /// dimmer can reach moves either of them. A pointer cannot hit what has no
+    /// dimmer can reach moves either of them (Calendar's stickers stay
+    /// draggable with every flag set). A pointer cannot hit what has no
     /// collider, whatever a subclass overrides, so this holds everywhere
-    /// rather than per class. droha, on Calendar, after a fix that set every
-    /// flag correctly: "stickers still moveable, but dimmed."
+    /// rather than per class.
     ///
     /// The rigidbody is the half that stops the cure being worse. A collider
-    /// is also what holds a physics object up, and the first version of this
-    /// removed it alone. droha, on SomethingEggstra Fridge: "i saw the eggs in
-    /// the background be dimmed and fall off of the screen." Five of six eggs
-    /// left the level. Stopping simulation pins the object exactly where it
-    /// is, so a locked puzzle piece stays part of the puzzle.
+    /// is also what holds a physics object up, so removing it alone drops
+    /// physics pieces off the screen (SomethingEggstra Fridge's eggs).
+    /// Stopping simulation pins the object exactly where it is, so a locked
+    /// puzzle piece stays part of the puzzle.
     ///
-    /// Both originals are remembered ONCE. Re-locking runs every pass, and a
-    /// second pass must not record "already disabled" as the state to put
+    /// Both originals are recorded when first frozen, and again only when the
+    /// game has turned them back on since. Re-locking runs every pass, and a
+    /// second pass must not record our own "disabled" as the state to put
     /// back when the ability finally arrives.
     ///
     /// A COVER IS NOT FROZEN AT ALL (solid, ObjectLock.IsCover). A locked door
     /// or drawer front that stops blocking the pointer lets whatever sits
-    /// behind it be grabbed through it: Tea Cabinet's locked doors did that
-    /// (droha, 2026-09-25). Keeping the collider alone is not enough - Unity
+    /// behind it be grabbed through it, as through Tea Cabinet's locked doors.
+    /// Keeping the collider alone is not enough - Unity
     /// staff: "When not simulated, any attached Collider2D ... also do not
     /// participate in the physics simulation. Raycasts won't see them." So a
     /// cover keeps its body too, and only the flags and the tint lock it;
@@ -1051,9 +1020,9 @@ internal static class AbilityLocks
             // What is recorded is the GAME'S state: as first frozen, then "on"
             // whenever the game has turned it back on since (ours is off, so on
             // is never ours). PawPrints' Clearables start off and the game turns
-            // them on after we first freeze them; the first record put them
-            // back off, dead, once their ability came (tools/probe-lock-roundtrip.py,
-            // 2026-09-27).
+            // them on after we first freeze them; the first record alone would
+            // put them back off, dead, once their ability came
+            // (tools/probe-lock-roundtrip.py).
             if (rb != null)
             {
                 var rid = rb.GetInstanceID();
@@ -1073,8 +1042,8 @@ internal static class AbilityLocks
         // earlier pass froze, before the vote made it a cover, gets them back
         // here. Sticky Drawer's gum and stickers are held by another group
         // while the level loads and then by the drawer alone; frozen at load,
-        // they stayed without collider or body as locked covers once every
-        // ability was withheld (tools/probe-lock-roundtrip.py, 2026-09-27).
+        // they would stay without collider or body as locked covers once
+        // every ability is withheld (tools/probe-lock-roundtrip.py).
         // Reverse order: give it something to stand on first. On now means
         // the game turned it on after our last write: it stands.
         if (col != null && _colliders.TryGetValue(col.GetInstanceID(), out var wasOn))
@@ -1085,15 +1054,12 @@ internal static class AbilityLocks
         if (rb != null && _bodies.TryGetValue(rb.GetInstanceID(), out var wasSim))
         {
             // A PIECE OF A DRAWER SET GETS ITS PHYSICS BACK whatever was
-            // recorded. Sewing Box pieces recorded "stopped" when first
-            // frozen, and putting that back left them dead with their ability
-            // held: droha, 2026-09-26, with Ordering given back, "i can move 1
-            // of the 3 zippers, and 1 of the safteypins, and none of the
-            // needles, but they look colored in". They start stopped and the
-            // game turns them on after our first freeze, as PawPrints' do;
-            // the record now follows that (above), and without this line
-            // Sewing Box comes back whole (tools/probe-lock-roundtrip.py,
-            // 2026-09-27). It stays as the fail-open fallback.
+            // recorded. Sewing Box pieces start stopped and the game turns
+            // them on after our first freeze, as PawPrints' do; the record
+            // follows that (above), so Sewing Box comes back whole without
+            // this line (tools/probe-lock-roundtrip.py). It stays as the
+            // fail-open fallback: a stale "stopped" put back leaves pieces
+            // dead, coloured in but immovable, with their ability held.
             if (!rb.simulated) rb.simulated = inDrawer || wasSim;
             _bodies.Remove(rb.GetInstanceID());
         }
@@ -1120,12 +1086,12 @@ internal static class AbilityLocks
     /// A locked scrubbed-open object (a cupboard door, Wilting Flowers'
     /// flowers) does not scrub.
     ///
-    /// The flags do not stop it: droha, 2026-09-26, Tea Cabinet without
-    /// Gadgets, "the cabinet doors are dimmed, but i can move them now". The
-    /// door keeps its collider on purpose (a cover, so nothing behind it can be
-    /// grabbed through it), so the drag reaches AnimScrubObject's own
-    /// handlers; they are refused while the object is locked. SetScrubPosition
-    /// is left alone: the game also uses it to place the door on load.
+    /// The flags do not stop it: Tea Cabinet's dimmed doors scrub open with
+    /// Gadgets missing. The door keeps its collider on purpose (a cover, so
+    /// nothing behind it can be grabbed through it), so the drag reaches
+    /// AnimScrubObject's own handlers; they are refused while the object is
+    /// locked. SetScrubPosition is left alone: the game also uses it to place
+    /// the door on load.
     /// </summary>
     [HarmonyPatch(typeof(AnimScrubObject), nameof(AnimScrubObject.ScrubPickedUp))]
     [HarmonyPrefix]
@@ -1162,19 +1128,17 @@ internal static class AbilityLocks
     /// <summary>
     /// A locked drawer does not move when the GAME moves it either.
     ///
-    /// The flags only stop the player. droha, 2026-09-26, Jewelry Box without
-    /// Drawer: "when i complete the rings it still opens up the drawer
-    /// automatically that's greyed out ... i also can't close it". DevTools
-    /// trace: the rings solving runs DrawerLockTriggerControllerSolved on each
-    /// drawer, the game's own unlock, and on the Brooches Drawer that calls
-    /// OpenDrawer(null). Closing is refused too: Kitchen Utensils Drawers
-    /// swaps its drawers (DoDrawerSwap = CloseDrawer on one, OpenDrawer on the
-    /// other), and refusing only the open left both shut with nothing
-    /// reachable. So both are refused while the drawer is locked, whatever
-    /// asked, and the latest move is remembered with its callback: once the
-    /// drawer unlocks it is made (ReplayRefusedDrawer), so the level still
-    /// moves on when the ability arrives. The game's own unlock is left to
-    /// happen.
+    /// The flags only stop the player. On Jewelry Box without Drawer, the
+    /// rings solving runs DrawerLockTriggerControllerSolved on each drawer
+    /// (DevTools trace), the game's own unlock, and on the Brooches Drawer
+    /// that calls OpenDrawer(null): the greyed drawer opens and then cannot be
+    /// closed. Closing is refused too: Kitchen Utensils Drawers swaps its
+    /// drawers (DoDrawerSwap = CloseDrawer on one, OpenDrawer on the other),
+    /// and refusing only the open leaves both shut with nothing reachable. So
+    /// both are refused while the drawer is locked, whatever asked, and the
+    /// latest move is remembered with its callback: once the drawer unlocks it
+    /// is made (ReplayRefusedDrawer), so the level still moves on when the
+    /// ability arrives. The game's own unlock is left to happen.
     /// </summary>
     [HarmonyPatch(typeof(Drawer), nameof(Drawer.OpenDrawer))]
     [HarmonyPrefix]
@@ -1242,12 +1206,10 @@ internal static class AbilityLocks
     ///
     /// The drawer saves its contents' interactable state as it closes and puts
     /// it back as it opens (SetContainedObjectsInteractable, both ways; DevTools
-    /// trace: and drawers:, 2026-09-26). droha, Sewing Box with Ordering given
-    /// back: "i can't move the saftypins that are in drawers, even thought the
-    /// drawer and saftypins are both colored in and moveable", and opening and
-    /// closing never cleared it, since each close saved the dead state again.
-    /// Reproduced with DevTools: lock, close, unlock, open left Zipper (2) and
-    /// SafetyPin (5) not interactable. So each piece saved while locked is
+    /// trace: and drawers:). On Sewing Box, lock, close, unlock, open leaves
+    /// Zipper (2) and SafetyPin (5) coloured in but not interactable, and
+    /// opening and closing never clears it, since each close saves the dead
+    /// state again. So each piece saved while locked is
     /// noted here, and freed in the drawer's save when it unlocks
     /// (FreeSavedState). While it stays locked the save is left alone: opening
     /// then gives back the lock's own state.
@@ -1277,9 +1239,9 @@ internal static class AbilityLocks
 
     // DrawerExpandable, the one Drawer subclass, has its own
     // SetContainedObjectsInteractable (interop metadata). DO NOT PATCH IT:
-    // patched, it ran 100 times on the title screen before any level loaded,
-    // threw NullReferenceException in Harmony's wrapper each time, and the
-    // game crashed on both launches (2026-09-26, 20:43 and 20:45). A method
+    // patched, it runs on the title screen before any level loads, throws
+    // NullReferenceException in Harmony's wrapper each time, and the game
+    // crashes. A method
     // of a drawer running on the title screen says its native code is shared
     // with other methods, so a patch on it hooks them too. It is not needed:
     // DevTools drawers: on all 31 levels with drawers found only Daggers' four
@@ -1317,25 +1279,22 @@ internal static class AbilityLocks
     /// <summary>
     /// Set the flags on the object's OWN class, not just the base class.
     ///
-    /// WHY THIS IS NOT JUST obj.SetInteractable. droha found Fruit Stickers'
-    /// objects greyed out and draggable anyway, and the game's class layout
-    /// explains it: StickerObject derives from LevelObject and re-declares
-    /// SetInteractable and PreventSelection as NEW rather than override.
-    /// Calling them through a LevelObject reference writes the base class's
-    /// fields while the sticker reads its own, so every flag is set and
-    /// nothing consults them. The object still went grey, because the tint is
-    /// on the renderer and that is not shadowed - which is precisely why this
-    /// looked correct for so long.
+    /// WHY THIS IS NOT JUST obj.SetInteractable. A subclass can re-declare a
+    /// gate as NEW rather than override it. Calling it through a LevelObject
+    /// reference then writes the base class's copy while the object reads its
+    /// own, so every flag is set and nothing consults them - and the object
+    /// still goes grey, because the tint is on the renderer. This finds such
+    /// gates per class (Shadowed) and sets them too. StickerObject's
+    /// PreventSelection is get-only, so there is nothing to set on it (the
+    /// log reads "StickerObject -> base flags only"); a sticker is held by
+    /// the collider freeze (Freeze).
     ///
     /// It is the SAME MISTAKE as the one ExtraLists fixes, one level down:
     /// a base-typed reference cannot see what a subclass redeclares. So the
     /// cure is the same - find the real class, cast to it, and call the
     /// members that actually belong to the object.
     ///
-    /// The collider freeze (Freeze) is the other half of a lock: flags alone
-    /// do not stop every class, and the collider alone once dropped
-    /// SomethingEggstra Fridge's eggs off the screen, which is why Freeze
-    /// stops the rigidbody first.
+    /// The collider freeze (Freeze) is the other half of a lock.
     ///
     /// Cached per CLASS. Most classes shadow nothing and cost one lookup ever.
     /// </summary>
@@ -1363,15 +1322,13 @@ internal static class AbilityLocks
 
         // DELIBERATELY NOT FOLLOWED: the LevelObjects this one holds.
         //
-        // An earlier version walked them, reasoning that a sticker's drag
-        // lives on its pluckObj. It was unnecessary - the collider freeze
-        // already stops the sticker - and it was actively dangerous. The log
-        // it printed gave the game away: "ContainableObject holds its own
-        // LevelObject(s): _Container_k__BackingField, StartContainer,
-        // Container". An egg's container on SomethingEggstra Fridge is the
-        // strawberry basket, which belongs to the UNLOCKED Draggables group,
-        // so following the reference locked a piece the player had every
-        // right to move.
+        // A sticker's drag lives on its pluckObj, but the collider freeze
+        // already stops the sticker, and following references is actively
+        // dangerous. ContainableObject holds its own LevelObject(s)
+        // (_Container_k__BackingField, StartContainer, Container): an egg's
+        // container on SomethingEggstra Fridge is the strawberry basket, which
+        // belongs to the UNLOCKED Draggables group, so following the
+        // reference would lock a piece the player has every right to move.
         //
         // That is the direction with teeth. Locking too little leaves a check
         // earnable early; locking too much can make a puzzle impossible with
@@ -1383,13 +1340,10 @@ internal static class AbilityLocks
     /// <summary>
     /// Every interaction gate the object's OWN class redeclares.
     ///
-    /// SEARCHES PROPERTIES AS WELL AS METHODS, and that distinction is the
-    /// whole bug. The first attempt looked only for SetInteractable and
-    /// SetPreventSelection methods, found none on StickerObject, and reported
-    /// success while Calendar's stickers stayed draggable. What StickerObject
-    /// actually redeclares is the PROPERTY PreventSelection - LevelObject
-    /// declares one too, so the base call writes the base's copy and the
-    /// sticker goes on reading its own.
+    /// SEARCHES PROPERTIES AS WELL AS METHODS: a gate can be redeclared as a
+    /// bool property or as a Set method. Only a WRITABLE property counts; a
+    /// get-only redeclaration (StickerObject's PreventSelection) cannot be
+    /// set from here.
     ///
     /// The value each gate wants while locked differs - PreventSelection
     /// true, Interactable and Selectable false - so it is carried alongside
@@ -1444,10 +1398,9 @@ internal static class AbilityLocks
         }
         else
         {
-            // ONCE PER CLASS, and worth the line. Twice now a fix has been
-            // declared working on the strength of an absent log line, when
-            // the truth was that the class never reached this code at all.
-            // Saying what WAS seen makes the difference visible.
+            // ONCE PER CLASS, and worth the line: an absent log line cannot
+            // tell "nothing to do" from "never reached this code". Saying what
+            // WAS seen makes the difference visible.
             Plugin.Logger.LogInfo(
                 $"abilities: {cls} -> base flags only"
                 + (concrete == null ? " (no wrapper type found)" : ""));
@@ -1476,9 +1429,8 @@ internal static class AbilityLocks
     /// <summary>
     /// Apply the settled state, once per object. Returns how many were touched.
     ///
-    /// The count is now DISTINCT objects rather than controller-object pairs,
-    /// so a level with shared objects stops over-reporting. It reads lower than
-    /// it used to on exactly the levels this fix is about.
+    /// The count is DISTINCT objects rather than controller-object pairs, so
+    /// a level with shared objects does not over-report.
     /// </summary>
     private static int ApplyWanted(Dictionary<int, ObjectLock> votes,
                                    Dictionary<int, LevelObject> byId)
@@ -1491,19 +1443,17 @@ internal static class AbilityLocks
 
             // A DRAWER THAT SLIDES FOLLOWS ITS DRAWER LOCK, even when another
             // group frees it. Daggers' four drawers are also held by a
-            // Draggables group, so they slid open while their Box stayed
-            // locked: droha, 2026-09-26, "i would expect the box and drawers
-            // to be tied together so they're both not draggable if you can't
-            // do either". Locked as a cover, so nothing in it can be grabbed
-            // through it. Trays and boxes with no travel are not this case.
+            // Draggables group, so they would slide open while their Box stays
+            // locked; a box and its drawers lock together. Locked as a cover,
+            // so nothing in it can be grabbed through it. Trays and boxes with
+            // no travel are not this case.
             var heldByDrawerLock = !isLocked && pair.Value.DrawerSetLocked && Slides(obj);
             if (heldByDrawerLock) isLocked = true;
 
             // A DRAWER PIECE THE GAME ITSELF WILL NOT LET THE PLAYER PICK UP
             // IS NOT LOCKED AT ALL, if it cannot slide either. Sewing Box's box
-            // "can't move in the first place" (droha, 2026-09-25), and locking
-            // it greyed it at 60% over everything in it: "the whole box and
-            // drawers are greyed out" (2026-09-26). The game's own
+            // cannot be moved in the first place, and locking it would grey it
+            // at 60% over everything in it. The game's own
             // PreventSelection tells it from the trays and boxes a player
             // carries (GameHoldsStill); travel could not, since no tray has
             // any. Once flagged, the flags are ours, so a piece we locked stays
@@ -1515,14 +1465,11 @@ internal static class AbilityLocks
                 // The flags only on an object WE lock, and back once when it
                 // unlocks - the rule the tint and the freeze already follow.
                 // Writing "interactable" to every free object on every pass
-                // overrode flags the game drives itself. Fruit Stickers, with
-                // nothing locked, crashed with a stack overflow while stickers
-                // were dragged: twice in the run (droha, 2026-09-25), and again
-                // on 0.4.1 after 10 s of dragging (2026-09-26). This build ran
-                // a minute of sticking, peeling and dragging off with no crash.
-                // It also stopped the ControllerChanged re-dims that ran these
-                // writes every frame of a drag; which of the two was the
-                // trigger is not separated.
+                // overrides flags the game drives itself, and was one of two
+                // suspects in a stack overflow on Fruit Stickers while stickers
+                // were dragged with nothing locked; the other, re-dimming on
+                // ControllerChanged, is not subscribed either (see
+                // AttachGameEvents).
                 if (isLocked)
                 {
                     // THE GAME'S OWN INTERACTABLE is kept while we hold the
@@ -1538,14 +1485,15 @@ internal static class AbilityLocks
                 else if (_flagged.Remove(pair.Key))
                 {
                     // Back to the game's own Interactable, not "true": putting
-                    // true back made pieces the game keeps fixed movable once
-                    // their ability arrived - Sewing Box's Curved Needles
-                    // Container, Wilting Flowers' Dirt (tools/probe-lock-roundtrip.py,
-                    // 2026-09-27). A piece the game freed while we held it
-                    // comes back free, and one it has set since our last write
-                    // keeps its value. Selection is only ever ours to undo:
-                    // SetPreventSelection does not map onto a field we could
-                    // read back (DevTools state:), so it goes back to false.
+                    // true back makes pieces the game keeps fixed movable once
+                    // their ability arrives - Sewing Box's Curved Needles
+                    // Container, Wilting Flowers' Dirt
+                    // (tools/probe-lock-roundtrip.py). A piece the game freed
+                    // while we held it comes back free, and one it has set
+                    // since our last write keeps its value. Selection is only
+                    // ever ours to undo: SetPreventSelection does not map onto
+                    // a field we could read back (DevTools state:), so it goes
+                    // back to false.
                     var give = obj.m_interactable
                                || !_gameInteractable.TryGetValue(pair.Key, out var own) || own;
                     _gameInteractable.Remove(pair.Key);
@@ -1574,7 +1522,7 @@ internal static class AbilityLocks
     /// the flags are the game's, and asked again on every pass (DrawerChanged
     /// and EnteredPhase run one), so a piece the game frees later is locked
     /// then. A drawer with travel always locks, whatever its flags say for
-    /// the moment. Measured 2026-09-26 with Drawer revoked: Sewing Box's Box (a
+    /// the moment. With Drawer revoked: Sewing Box's Box (a
     /// tray) and the fixed Main Tray and Main Box read preventSelection=True;
     /// Lunch Tray's four trays and Nesting Boxes' twelve boxes, which the
     /// player carries, read False (a baseline group frees those anyway), and
@@ -1591,8 +1539,8 @@ internal static class AbilityLocks
 
             var travel = Travel(drawer);
             // What can MOVE decides, not the flags: Jewelry Box's Main Box is
-            // IsSlidingDrawer with no travel, and locking it greyed the whole
-            // box over the drawers' contents (screenshot, 2026-09-26). A tray
+            // IsSlidingDrawer with no travel, and locking it would grey the
+            // whole box over the drawers' contents. A tray
             // moves by being carried, so it is still only if the game will not
             // let it be picked up; anything else with no travel cannot move.
             var slides = travel > 0.05f;
@@ -1656,8 +1604,9 @@ internal static class AbilityLocks
     ///
     /// GetIl2CppType().Name is an interop type resolution plus a native string
     /// marshal, and every pass (each frame of a hold, each event) would ask it
-    /// for every controller for a value that is fixed for the object's lifetime. Keyed by instance id, and
-    /// cleared with the rest of the state when a run ends.
+    /// for every controller for a value that is fixed for the object's lifetime.
+    /// Keyed by instance id, and cleared with the rest of the state when a run
+    /// begins (Reset).
     /// </summary>
     private static readonly Dictionary<int, string> _classes = new();
 
@@ -1689,7 +1638,7 @@ internal static class AbilityLocks
         // A SCRUB OBJECT CAN DRAW NOTHING ITSELF. Wilting Flowers' flowers are
         // logic only; the flower on screen is the SpriteRenderer on their
         // animationToScrub, a separate object under "Scrubbers" (DevTools
-        // tree:Flower, 2026-09-26). The cupboard doors draw their own, so
+        // tree:Flower). The cupboard doors draw their own, so
         // this is only for an object with nothing else to grey.
         if (obj.renderer == null && count == 0) PaintScrubPicture(obj, isLocked);
 
@@ -1697,13 +1646,12 @@ internal static class AbilityLocks
         // subrenderers: its own SpriteRenderer when renderer is another one
         // (Eggs), and every sprite under it that is no other object's.
         // Drawers first: Bathroom Drawer's own renderer is off while it is
-        // shut and its Floor child draws it (droha, 2026-09-26, "the drawer is
-        // not dimmed"), and Craft Supplies draws a knob on a grandchild. Then
-        // everything: Candles' candles are drawn by Body, Holder and Tip
-        // children and stayed in full colour while locked, as did Spice Jars'
-        // lids and Pencils' wood and lead (tools/probe-lock-roundtrip.py,
-        // 2026-09-27). Not another object's sprites, not shadows, and not a
-        // sprite that is not drawing (target outlines).
+        // shut and its Floor child draws it, and Craft Supplies draws a knob
+        // on a grandchild. Then everything: Candles' candles are drawn by
+        // Body, Holder and Tip children, as are Spice Jars' lids and Pencils'
+        // wood and lead (tools/probe-lock-roundtrip.py). Not another object's
+        // sprites, not shadows, and not a sprite that is not drawing (target
+        // outlines).
         Paint(obj.GetComponent<SpriteRenderer>(), isLocked);
         PaintArtUnder(obj.transform, isLocked);
     }
@@ -1758,10 +1706,10 @@ internal static class AbilityLocks
             {
                 // A sprite that draws nothing is not greyed: clear by design,
                 // or about to fade in. Greyed, Daggers' clear drawer masks
-                // drew grey boxes, and given back opaque (the old guard) they
-                // and Books (Randomized)' clear book sprites turned solid
-                // (tools/probe-lock-roundtrip.py, 2026-09-27). One that shows
-                // up later is greyed then.
+                // draw grey boxes, and given back opaque they and Books
+                // (Randomized)' clear book sprites turn solid
+                // (tools/probe-lock-roundtrip.py). One that shows up later is
+                // greyed then.
                 _tinted.Remove(id);
                 _original.Remove(id);
                 _fadingIn.Add(id);
@@ -1769,7 +1717,8 @@ internal static class AbilityLocks
             }
             // First sight of the game's colour. A sprite that was clear and
             // now shows is fading in, and what it fades to is opaque: taking
-            // the part-way colour made Radial Dance Party's Cat Toys vanish.
+            // the part-way colour would make Radial Dance Party's Cat Toys
+            // vanish.
             if (!_original.ContainsKey(id))
             {
                 _original[id] = _fadingIn.Remove(id) ? new Color(now.r, now.g, now.b, 1f) : now;

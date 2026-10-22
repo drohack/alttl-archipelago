@@ -59,9 +59,7 @@ public partial class DevToolsBehaviour
     /// So a human can LOOK at them somewhere other than inside the game.
     /// The grid command puts candidates on screen, which answers "does this
     /// read at icon size", but comparing a dozen options properly means
-    /// having the images in hand - droha, reasonably: "is there a way for
-    /// me to see these easily? You're just kind of giving the icon name and
-    /// a description."
+    /// having the images in hand.
     ///
     /// THROUGH A RENDER TEXTURE, because the game's textures are not
     /// readable. Reading sprite.texture directly throws on an imported
@@ -149,8 +147,7 @@ public partial class DevToolsBehaviour
             // FLIPPED IN Y. Graphics.Blit writes the RenderTexture upside
             // down on D3D relative to the source, while sprite.textureRect
             // is measured from the bottom of the source. Reading at the
-            // rect as given returned a neighbouring sprite from the atlas -
-            // asking for stacked books and getting a bottle opener.
+            // rect as given returns a neighbouring sprite from the atlas.
             var y = source.height - Mathf.RoundToInt(rect.y) - h;
             readable.ReadPixels(new Rect(rect.x, y, w, h), 0, 0, false);
             readable.Apply();
@@ -191,15 +188,15 @@ public partial class DevToolsBehaviour
     ///
     /// A sprite name says nothing about silhouette, colour or how it reads
     /// at twenty pixels, and the question this exists for is exactly that:
-    /// droha, on picking art for the ability pills, "look for ones easy to
-    /// distinguish at a glance". That cannot be answered from a name list,
+    /// which art is easy to tell apart at a glance. That cannot be answered
+    /// from a name list,
     /// and it cannot be answered by extracting textures either - the game's
     /// are not readable without a RenderTexture round trip. Putting them on
     /// the screen the game is already drawing sidesteps both problems.
     ///
-    /// Each entry is drawn twice - large enough to identify, and at pill
-    /// size - because an icon that is obvious at 56 pixels and mud at 20 is
-    /// no use for a legend.
+    /// Each entry is drawn twice - at 96 to identify it and at 26 to see it
+    /// small (reference pixels on a 1920x1080 canvas) - because an icon that
+    /// is obvious large and mud small is no use for a legend.
     ///
     ///     spritegrid:Badge1-Books1,Badge5-Broom
     ///     spritegrid:off
@@ -326,14 +323,12 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Every loaded sprite whose name contains a substring.
     ///
-    /// EXISTS SO NOBODY GUESSES A SPRITE NAME AGAIN. The mod borrows the
-    /// game's art by name in two places, and the comment history on
-    /// Badges.FindStar records two wrong guesses before the right name was
-    /// found. Asking the runtime what it has costs one command.
+    /// EXISTS SO NOBODY GUESSES A SPRITE NAME. The mod borrows the game's art
+    /// by name, and asking the runtime what it has costs one command.
     ///
-    /// The immediate use is the ability strip: it draws lettered pills
-    /// because the mod ships no art, and the question of whether the game
-    /// already has a per-mechanic icon is answerable rather than arguable.
+    /// It is how the ability strip's icons were found (the mod now ships them
+    /// as PNGs; docs/reference/ability-icons.md): whether the game has a
+    /// sprite for something is answerable rather than arguable.
     ///
     ///     sprites star        everything with "star" in the name
     ///     sprites             everything, which is a lot

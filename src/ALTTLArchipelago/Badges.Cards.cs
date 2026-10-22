@@ -16,12 +16,11 @@ namespace ALTTLArchipelago;
 /// does not. Splitting them would mean three passes and three caches that could
 /// disagree about what a card is currently showing.
 ///
-/// NO VEIL, droha 2026-09-25: a locked card and a beaten one with nothing
-/// reachable are both just the red square - "the player can always hover to
-/// see stars, or see x/n beaten in the top right corner". The veil it used to
-/// draw marked "not playable yet", which the game's own look cannot say for a
-/// level repeated in several slots; clicking such a card still explains itself
-/// with a toast.
+/// NO VEIL: a locked card and a beaten one with nothing reachable are both
+/// just the red square; the player can hover to see stars, or read the goal
+/// counter in the top right corner. Nothing marks "not playable yet", which
+/// the game's own look cannot say for a level repeated in several slots;
+/// clicking such a card still explains itself with a toast.
 /// </summary>
 internal static partial class Badges
 {
@@ -42,10 +41,8 @@ internal static partial class Badges
     /// Keyed by slot rather than by track position on purpose. Position is not
     /// stable: a pack arriving inserts a divider, and every card after it
     /// shifts by one, so a position-keyed entry silently starts describing its
-    /// neighbour. The badge survives that today only because the entry is also
-    /// checked against the badge still being on screen and a rebuild destroys
-    /// it - which is a second mechanism covering for the first. Slot is a
-    /// bijection with the non-divider cards and needs no covering.
+    /// neighbour, caught only by the on-screen check in Refresh. Slot is a
+    /// bijection with the puzzle cards (Track.SlotAt) and needs no covering.
     /// </summary>
     private static readonly Dictionary<int, SlotStatus> _shown = new();
 
@@ -91,9 +88,8 @@ internal static partial class Badges
 
         // The CAMPAIGN track specifically. Archive and DLC menus have a
         // LevelsTrack too, and a plain search returns whichever exists - so
-        // while the Archive page was open, badges were painted onto ITS cards
-        // using our slot indices. That is what made a badge look stale until
-        // you entered a level and came back: it was never our track.
+        // while the Archive page is open, badges would be painted onto ITS
+        // cards using our slot indices.
         var track = Track.CampaignTrack();
         var items = track == null ? null : track.trackItems;
         if (items == null) return;
@@ -101,10 +97,9 @@ internal static partial class Badges
         // Nothing to repaint when no card is on screen.
         //
         // The level select is built once and cached, so trackItems stays
-        // populated for the whole session - which meant this full recompute ran
-        // every second while the player was inside a puzzle, looking at none of
-        // it. Track.TickTrackIntegrity has always had this check; the badge
-        // path never did.
+        // populated for the whole session - without this the full recompute
+        // would run every second while the player is inside a puzzle, looking
+        // at none of it.
         //
         // Safe to skip: the badges are repainted from scratch on the next tick
         // once the track is up again, which is the same thing that already
@@ -119,7 +114,7 @@ internal static partial class Badges
             // Track POSITION is not slot index. Pack dividers and the credits
             // card are cards too, so from the first divider onwards every badge
             // would report a different puzzle's state - and the dividers
-            // themselves wore one.
+            // themselves would wear one.
             var slot = Track.SlotAt(i);
             if (slot < 0)
             {
@@ -160,13 +155,12 @@ internal static partial class Badges
     ///
     /// The dividers are the game's own five chapter cards, reused - a run can
     /// have far more packs than the game has chapters, and reusing one is much
-    /// better than leaving fifty-eight cards in an unbroken block. What reuse
+    /// better than leaving every later pack in one unbroken block. What reuse
     /// costs is the number printed on the card: pack 6 borrows chapter 1's
     /// card and announces itself as "1".
     ///
     /// Found by VALUE rather than by name, because the chapter card's
-    /// hierarchy is not documented and guessing an object name has already
-    /// cost this project a day. Any label on the card whose text is just an
+    /// hierarchy is not documented. Any label on the card whose text is just an
     /// integer is the number; nothing else on a chapter card is.
     ///
     /// Reapplied every refresh rather than once: the game rebuilds these when
@@ -234,13 +228,8 @@ internal static partial class Badges
                 break;
             case SlotStatus.Beaten:
                 // PLAIN RED, the same as Locked. The star means everything on
-                // the card is done, and nothing else. droha, 2026-09-24, on the
-                // red-with-star this used to draw: "there should be no time
-                // that the level is fully completed and there's still things
-                // to get/are locked. it should just be red, red/green, green,
-                // yellow star; no overlapping." And 2026-09-25, on the veil
-                // that still told the two apart: "can we just have a red square
-                // for both?"
+                // the card is done, and nothing else: red, red/green, green,
+                // yellow star, never two at once.
                 AddFill(root, Red, 0f, 1f);
                 break;
             case SlotStatus.Complete:
@@ -369,9 +358,9 @@ internal static partial class Badges
     }
 
     /// <summary>
-    /// Borrow the star sprite and colour from the icon itself rather than
-    /// shipping art. Prefers the completion star actually used on cards, and
-    /// falls back to the locked-star icon, which every card carries.
+    /// Borrow the star sprite from the icon itself rather than shipping art,
+    /// tinted FallbackStar. Prefers the earned star ("-solved"), and falls
+    /// back to the first other star sprite on the card.
     /// </summary>
     private static (Sprite?, Color) FindStar(LevelIcon icon)
     {
@@ -382,10 +371,9 @@ internal static partial class Badges
         //   LTL-LevelSelect-Star-unsolved   an empty outline
         //   LTL-LevelSelect-Star-locked     a drab grey star
         //
-        // Both earlier attempts got this wrong. Walking a fixed path landed on
-        // "-locked" and drew a grey smudge; then "any star that is not locked"
-        // landed on "-unsolved" and drew a hollow outline. "Contains solved" is
-        // no good either, because "unsolved" contains "solved".
+        // A fixed path lands on "-locked" (a grey smudge), "any star that is
+        // not locked" lands on "-unsolved" (a hollow outline), and "contains
+        // solved" matches "unsolved" too.
         Sprite? fallback = null;
 
         foreach (var image in icon.GetComponentsInChildren<Image>(true))
@@ -401,13 +389,12 @@ internal static partial class Badges
                 // Tinted gold, NOT drawn as-is. The sprite is a white
                 // silhouette that the game tints at runtime, so drawing it
                 // untinted gives a white star that disappears against the
-                // pale cards - tried, and it vanished on four of six.
+                // pale cards.
                 //
-                // The game's own earned-star tint could not be read off a live
-                // card: it only draws that star on a SOLVED level, and writing
-                // save data with solve: sets the found count without setting
-                // solved. So this gold is ours, pending a real solved card to
-                // sample.
+                // The game's own earned-star tint is not read off a live card:
+                // it only draws that star on a SOLVED level, and writing save
+                // data with DevTools marksolved: sets the found count without
+                // setting solved. So this gold is ours.
                 return (sprite, FallbackStar);
             }
             fallback ??= sprite;
@@ -472,15 +459,14 @@ internal static partial class Badges
             // Number EVERY instance once a level is in the run more than once,
             // so a repeated pair reads "#1" and "#2" rather than a bare name
             // followed by "#2" - which looks like the same card twice at a
-            // glance, and was reported as exactly that.
+            // glance.
             //
             // Cosmetic only, and deliberately NOT matched in the location
-            // table: locations.instance_tag leaves the first instance
-            // unnumbered, and it must keep doing so. Location ids are
-            // positional (see the headers on locations.py and items.py), so
-            // emitting "#1" there would rename every location in the
-            // datapackage and invalidate every seed in flight. The label and
-            // the AP name therefore differ by this one suffix, on purpose.
+            // names: Core LocationNames.Instance (and locations.instance_tag)
+            // leave the first instance unnumbered. Those names are pinned by
+            // names.json and NamesExportTests, so a change there is a
+            // deliberate rename, not a side effect of this label. The label
+            // and the AP name therefore differ by this one suffix, on purpose.
             if (IsRepeated(seed, entry.LevelId)) text += $" #{entry.Instance}";
 
             var go = new GameObject(NameLabel);

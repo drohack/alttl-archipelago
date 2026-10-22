@@ -29,8 +29,8 @@ DIR = os.path.join(e2e.REPO, "testserver", "logs", "unlocks")
 TABLE = os.path.join(e2e.REPO, "apworld", "alttl", "data", "levels.json")
 
 #: Opening within this long of the first poll, with nothing solved, is the
-#: level still coming up (Sharp Pencils read stuck for ~58s; droha saw
-#: everything movable). Longer than this is a question for the player.
+#: level still coming up (a level can read stuck for ~58s while everything
+#: is already movable). Longer than this is a question for the player.
 INTRO = 60.0
 
 OPENERS = {"DrawerController", "DrawerExpandableController", "Cupboard",

@@ -1,27 +1,27 @@
 """Which ability gates can be bypassed, and what does it take to bypass them?
 
-THE QUESTION THE ZERO-ABILITY SWEEP CANNOT ANSWER. probe-toothless-gates.py
-finds gates whose objects are all shared with a BASELINE group - Books 3,
-Workbench, TrickOrTidy_ChocolateBars - because those leak even holding
-nothing. It is blind to the other shape: Spoons' Ordering group shares all
-seven spoons with a Stacking group, so it leaks the moment you hold Stacking
-and looks perfectly healthy when you hold neither.
+probe-toothless-gates.py finds gates whose objects are all shared with a
+BASELINE group, which leak even holding nothing. It cannot see the other
+shape: Spoons' Ordering group shares all seven spoons with a Stacking group,
+so it leaks the moment you hold Stacking and looks healthy when you hold
+neither. Archipelago items cannot be un-sent, so testing every partial
+holding live would need a server session each.
 
-Brute force is not available. Archipelago items cannot be un-sent, so every
-partial holding needs its own server session - about 35 for the non-DLC
-levels alone, each with a generate and a launch.
-
-It is a static question anyway. Given which controllers hold which objects,
-"is group G still gated when the player holds S" is arithmetic: G is bypassed
-when every object it manages is ALSO held by some controller that is either
-baseline or unlocked by something in S. So dump membership once and answer it
-for every subset at once.
+Given which controllers hold which objects, "is group G still gated when the
+player holds S" is arithmetic: G is bypassed when every object it manages is
+ALSO held by some controller that is either baseline or unlocked by
+something in S. So this dumps membership once and answers it for every
+subset at once.
 
 The dump comes from DevTools' `sharing:`, which walks a controller's full
 object set - ManagedObjects plus the collections its concrete class declares
-itself, since ManagedObjects alone missed Dirtyables' coins entirely.
+itself (ManagedObjects alone misses Dirtyables' coins).
 
     py -3.13 tools/probe-object-sharing.py [--dlc]
+
+Serves the newest seed in testserver/out-abilitytest on port 38281 unless a
+server is already up, launches the game, boots every multi-controller level
+(DLC ones only with --dlc), and writes docs/reference/gate-sharing.md.
 """
 import collections
 import json

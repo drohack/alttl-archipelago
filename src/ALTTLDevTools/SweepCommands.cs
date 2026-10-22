@@ -221,7 +221,7 @@ public partial class DevToolsBehaviour
                     ids.Append(name).Append('_').Append(s);
                 }
 
-                // Phase 0 S4. A controller that depends on another cannot be
+                // A controller that depends on another cannot be
                 // solved until that one is, so an ability lock on the
                 // dependency transitively blocks this controller too - which
                 // widens its access rule in the apworld.
@@ -284,10 +284,9 @@ public partial class DevToolsBehaviour
     /// </summary>
     private void StartGenSweep(string arg)
     {
-        // SEEDS FIRST. The doc used to read gensweep:<index>, so gensweep:1013
-        // named a level to a reader and 1013 seeds of every generator to the
-        // code - over sixteen thousand regenerations, with no way to stop
-        // them. The cap turns that misreading into a refusal.
+        // SEEDS FIRST. gensweep:1013 reads like a level index but asks for
+        // 1013 seeds of every generator - over sixteen thousand
+        // regenerations. The cap turns that misreading into a refusal.
         var parts = arg.Split(':');
         var seedCount = int.TryParse(parts[0].Trim(), out var n) ? Math.Max(1, n) : 6;
         if (seedCount > MaxSweepSeeds)
@@ -484,7 +483,7 @@ public partial class DevToolsBehaviour
     /// "stop": end whichever sweep is running - solutions, levelsweep or
     /// gensweep - and write the rows it has so far. Taken from the command
     /// file even mid-sweep; every other command waits in the file until the
-    /// sweep is over, as all of them did before this existed.
+    /// sweep is over.
     /// </summary>
     private void StopSweeps()
     {

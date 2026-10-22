@@ -8,13 +8,11 @@ namespace ALTTLArchipelago.Core;
 /// no index (0) and no reload, StartLevel on the level already loaded does
 /// nothing in the game. It asks that twice around a finished generator: just
 /// after the finish, and when it enters Gameplay_GameState again as the level
-/// select closes over the finished level (the quick gate of 2026-10-01: the
-/// caller il2cpp itself, "asked index=0 forceReload=False seed=-1"). The
-/// prefix read index 0 as a click, took the running level for the target and
-/// upgraded the call to that slot's seeded reload, so the finished generator
-/// relaunched about a second after "navigation: next" - 3 to 5 times in every
-/// gate since 2026-09-27, and on the DLC's own route after Trophy Cabinet and
-/// Water Glasses.
+/// select closes over the finished level (the caller il2cpp itself, "asked
+/// index=0 forceReload=False seed=-1"). Read as a click, index 0 would take
+/// the running level for the target and upgrade the call to that slot's
+/// seeded reload, relaunching the finished generator about a second after
+/// "navigation: next".
 ///
 /// A reload the game means says so. A Retry, a Cat Trap's reset and the
 /// harness's boot pass forceReload; the arrow passes another index; a card
@@ -37,12 +35,10 @@ public static class LaunchRequest
     /// so it is built rather than empty: stable per level, and always above 0.
     ///
     /// A negative seed reads as "no seed" to the game, and the generator comes
-    /// up empty - the soft lock the fallback exists to prevent. The old
-    /// formula, the index times 2654435761 cast to an int, wrapped negative
-    /// for 6 of the 20 generators (Books, Batteries, Post-It Notes, Trim
-    /// Plant, Microscope, DLC2 Figurines); Post-It Notes booted outside the
-    /// run came up empty 9 of 9 (2026-10-01). Masked to 31 bits, the seeds
-    /// that were already positive stay the same.
+    /// up empty - the soft lock the fallback exists to prevent. The index
+    /// times 2654435761 cast straight to an int wraps negative for several
+    /// generators (Books, Batteries, Post-It Notes, Trim Plant, Microscope,
+    /// DLC2 Figurines), so it is masked to 31 bits.
     /// </summary>
     public static int FallbackSeed(int levelIndex)
     {

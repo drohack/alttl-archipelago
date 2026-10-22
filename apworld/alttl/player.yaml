@@ -131,8 +131,9 @@ A Little to the Left:
   # 0 to 13.
   starting_abilities: 1
 
-  # Opening puzzles that must be solvable with what you start with. Ignored
-  # when ability_locks is off. 4 to 20.
+  # Opening puzzles that must be solvable with what you start with. With
+  # ability_locks off it still moves that many puzzles needing no mechanic
+  # into the opening. 4 to 20.
   guaranteed_open_slots: 5
 
   # ---- Items and checks -------------------------------------------------

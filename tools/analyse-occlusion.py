@@ -2,15 +2,14 @@
 
     py -3.13 tools/analyse-occlusion.py
 
-WHY THIS IS A SEPARATE STEP. probe-occlusion reports every pair of groups whose
-bounding boxes overlap, and raw that is almost all noise. Bounding boxes are
-axis-aligned, and a group whose objects are scattered across a level has a box
-that swallows the whole scene - so DLC1 Tea Cabinet's first run said "Teapot
-Stack is 99% inside Items Placements Draggables" when Items Placements is
-simply strewn everywhere. Mutual pairs give it away: Teapot was 86% inside Jam
-Jars while Jam Jars was 94% inside Teapot. Neither contains the other.
+Reads testserver/logs/occlusion-report.json (written by
+tools/probe-occlusion.py) and prints, per level, the groups that sit inside
+something that must be opened. Raw overlaps are almost all noise: bounding
+boxes are axis-aligned, so a group scattered across a level has a box that
+swallows the whole scene (DLC1 Tea Cabinet's Items Placements "contains"
+Teapot Stack, and Teapot and Jam Jars each "contain" the other).
 
-So two filters, and both are about what the number can honestly mean:
+So two filters:
 
   1. THE CONTAINER MUST BE AN OPENER. A drawer or a cupboard is a thing you
      open, and a group inside one is plausibly unreachable until it opens. A
@@ -18,11 +17,9 @@ So two filters, and both are about what the number can honestly mean:
   2. CONTAINMENT IS NOT MUTUAL. If A is inside B and B is inside A, the boxes
      are simply the same size and the relationship is nothing. Drop both.
 
-What survives is a candidate: a group whose objects sit inside something that
-has to be opened. Still not proof - a piece can rest beside an open drawer and
-overlap its footprint - but it is the only instrument this project has that
-could have caught the chalk, which read blocked=0 dimmed=0 the whole time it
-was unreachable.
+What survives is a candidate to hand-test, not proof: a piece can rest beside
+an open drawer and overlap its footprint. Why occlusion needs its own
+instrument: see probe-occlusion.py.
 """
 import json
 import os
@@ -44,13 +41,10 @@ OPENER_TYPES = {"DrawerController", "DrawerExpandableController", "Cupboard"}
 #: so the type list above misses them. Matched by name because that is what
 #: the game calls them and there is no better handle.
 #:
-#: DELIBERATELY NARROW. This began as ("drawer", "cupboard", "door", "lid",
-#: "box", "tray", "case") and those last four are puzzle OBJECTS, not things
-#: you open: MedicineCabinet's "Jar Lid" would have been promoted to a
-#: container and every shelf item overlapping it reported as trapped inside.
-#: A false opener does not just add noise, it manufactures exactly the finding
-#: this tool exists to look for - which is the failure mode that has already
-#: produced three confident wrong answers today.
+#: Deliberately narrow: words like "lid", "box", "tray" and "case" name puzzle
+#: OBJECTS, not things you open (MedicineCabinet's "Jar Lid" would become a
+#: container with every shelf item overlapping it reported as trapped). A
+#: false opener manufactures exactly the finding this tool looks for.
 OPENER_NAMES = ("drawer", "cupboard", "door")
 
 

@@ -3,10 +3,8 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// The one controller type that never carries a location.
-///
-/// Small, but it is the difference between a permanent false alarm and a
-/// gate that passes - see ControllerTypes for the measurement behind it.
+/// The one controller type that never carries a location; see ControllerTypes
+/// for the measurement behind it.
 /// </summary>
 public class ControllerTypesTests
 {

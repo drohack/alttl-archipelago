@@ -10,9 +10,8 @@ namespace ALTTLDevTools;
 /// that may throw, JSON escaping, finding a type by name, finding the live
 /// level-select track, and calling into the Archipelago mod by name.
 ///
-/// Imported with `using static ALTTLDevTools.Helpers;`. Four copies of Str,
-/// three JSON escapers and two FindTypes that disagreed with each other lived
-/// in the command files until 2026-09-28.
+/// Imported with `using static ALTTLDevTools.Helpers;`, so the command files
+/// do not grow copies that disagree with each other.
 /// </summary>
 internal static class Helpers
 {
@@ -62,12 +61,10 @@ internal static class Helpers
     /// A loaded type by name, for members:, xrefs:, trace: and the
     /// achievement report.
     ///
-    /// The game's own assembly first: `members:Match` found .NET's regex
-    /// Match before Candles' match (2026-09-27). An exact Name or FullName
-    /// match anywhere beats a case-insensitive one. An assembly that only
-    /// partly loads still offers the types it could load: the two copies this
-    /// replaces disagreed on both points, so `trace:` could miss a type that
-    /// `members:` found.
+    /// The game's own assembly first, so `members:Match` finds Candles' Match
+    /// rather than .NET's regex Match. An exact Name or FullName match
+    /// anywhere beats a case-insensitive one. An assembly that only partly
+    /// loads still offers the types it could load.
     /// </summary>
     internal static Type? FindType(string name)
     {
@@ -107,14 +104,11 @@ internal static class Helpers
     /// Null when the scene holds none. `live` says whether the one returned
     /// is on screen; a caller that clicks or scrolls must refuse a dead one.
     ///
-    /// Both halves were learned the hard way. FindObjectOfType returns one
-    /// arbitrary ACTIVE instance and picked an empty track, so every
-    /// position reported "not on the track". Widening to
-    /// FindObjectsOfTypeAll and taking the fullest one fixed that and broke
-    /// something quieter: the scene keeps stale tracks around, so after a
-    /// few menu transitions the fullest track is a LEFTOVER. Clicking its
-    /// icons resolves the level name perfectly and then does nothing at all,
-    /// because the icon is not the one on screen.
+    /// Why both halves: FindObjectOfType returns one arbitrary active
+    /// instance, which can be an empty track. And the scene keeps stale
+    /// tracks around, so after a few menu transitions the fullest track can
+    /// be a LEFTOVER: clicking its icons resolves the level name and then
+    /// does nothing, because the icon is not the one on screen.
     /// </summary>
     internal static LevelsTrack? FindLiveTrack(out int items, out bool live)
     {

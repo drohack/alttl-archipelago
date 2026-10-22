@@ -2,32 +2,25 @@
 
     py -3.13 tools/analyse-stuck.py
 
-TWO FILTERS, AND BOTH WERE LEARNED THE EXPENSIVE WAY on 2026-09-22.
+Reads testserver/logs/blocked-report.json (written by tools/probe-blocked.py)
+and proven-requirements.json, and prints the candidates, marking with `!` the
+ones on a level no hand test has settled. Two filters:
 
 FILTER ONE, in the probe itself: `stuck` rather than `blocked`. The `locks`
 command's `blocked` is `!Interactable || PreventSelection`, which fuses two
 different situations - a group gated behind something the player has not done,
 and a group already sitting in its correct place. Both are untouchable and only
-the first is a missing requirement. Fusing them made the count climb as levels
-settled, saturated whole content blocks, and flagged Workbench, a level droha
-finished holding NOTHING.
+the first is a missing requirement; counting both climbs as a level settles
+and flags levels that can be finished holding no abilities at all.
 
 FILTER TWO, here: a stuck group only matters if its requirement is a STRICT
 SUBSET of its level's. A group that already asks for everything its level asks
 for cannot be asking for too little, whatever the game does to its objects at
-boot. That is most of what survives filter one:
+boot.
 
-    Bowls      level needs []          Crack [], Pattern []      nothing to omit
-    Cat Frame  level needs [Rotating]  Straighten [Rotating]     equal
-    Calendar   level needs [Sticking]  Repeating Sequence [same] equal
-    Candles    level needs [Gadgets]   Candles Object [same]     equal
-
-All four are genuinely stuck and all four are already correct.
-
-WHAT SURVIVES BOTH IS A CANDIDATE, NOT A FINDING. The gate might be a phase the
+What survives both is a candidate, not a finding. The gate might be a phase the
 player reaches by playing, which is not a missing ability requirement at all.
-Only somebody playing the level settles that - which is how every real fix
-today was actually established.
+Only somebody playing the level settles that.
 """
 import json
 import os

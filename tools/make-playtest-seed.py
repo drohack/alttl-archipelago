@@ -1,24 +1,24 @@
 """Generate a seed for a human playtest, and say what is actually in it.
 
-Not the e2e's seed. That one is deliberately small and awkward - eight puzzles,
-two packs - to exercise the machinery quickly. This one is for playing.
+    py -3.13 tools/make-playtest-seed.py
 
-The point of the settings below is BREADTH: as many of the twelve abilities as
+Not the release gate's seed, which is small (release_e2e.PUZZLES puzzles in
+packs of release_e2e.PACK_SIZE) to exercise the machinery quickly. This one
+is for playing.
+
+The settings ask for BREADTH: as many of the twelve base-game abilities as
 the generator can be made to use. The lever for that is mechanic_coverage,
 because stacking, containers, drawers and jigsaws exist only as hand-made
-puzzles - at the default of 3 they appear by luck, and at 0 they cannot appear
-at all. Archive weight is raised for the same reason: generator puzzles are the
-randomized dailies and lean on a narrower set of mechanics.
+puzzles: mechanic_coverage is how many puzzles each of them is guaranteed
+(default 3), and at 0 they turn up only by luck. Archive weight is raised for
+the same reason: generator puzzles are the randomized dailies and lean on a
+narrower set of mechanics.
 
-It prints the ability spread afterwards rather than assuming it worked.
-
-AND IT ROLLS SEVERAL TIMES AND KEEPS THE BEST. The settings ask for breadth;
-whether a given roll delivers it is luck, and the part that matters most to a
-playtester is the part they see FIRST. droha asked for "new puzzle types
-earlier that we haven't talked about", which is a property of the opening ten
-cards, not of the 40. So each candidate is scored on how many distinct
-mechanics and how many not-yet-played levels appear early, and the winner is
-kept.
+It rolls CANDIDATES seeds and keeps the best, scored on how many untested
+puzzle types, distinct mechanics and not-yet-played levels (tools/
+tested-levels.txt) appear in the first EARLY cards, since a playtester sees
+those first. The winner is left as the only zip in testserver/out-playtest,
+and the run is printed in order with the ability spread.
 """
 import io
 import json
@@ -83,12 +83,8 @@ CANDIDATES = 12
 #: How far into the run counts as "early" for scoring.
 EARLY = 10
 
-#: Levels a human has actually played, read from tools/tested-levels.txt.
-#:
-#: A file rather than a set in here, because the list only grows and editing a
-#: literal in a scoring function is a poor place to record test coverage. The
-#: file carries the reasoning too - notably which levels a playthrough has
-#: PROVED safe, which is worth more than the fact that they were seen.
+#: Levels a human has actually played, read from tools/tested-levels.txt
+#: (a file, so the list can grow without editing this script).
 def _tested():
     path = os.path.join(REPO, "tools", "tested-levels.txt")
     out = set()
@@ -106,10 +102,10 @@ ALREADY_SEEN = _tested()
 def types_of(level_ids):
     """The distinct ObjectController classes those levels contain.
 
-    A "puzzle type" is the controller class, not the ability. There are 38
-    classes against 12 abilities, so scoring on abilities - which is what this
-    tool did first - counts Stackables and StackableGrid and TupperwareTower as
-    one thing when to a player they are three different puzzles.
+    A "puzzle type" is the controller class, not the ability. There are far
+    more classes than abilities, so scoring on abilities would count
+    Stackables and StackableGrid and TupperwareTower as one thing when to a
+    player they are three different puzzles.
     """
     levels = json.load(open(os.path.join(REPO, "apworld", "alttl", "data",
                                          "levels.json"), encoding="utf-8"))
@@ -152,31 +148,23 @@ print(json.dumps({'slots': [s['levelId'] for s in d['slots']],
 #: that contains none of these is a worse test than one that does, whatever
 #: else it has going for it.
 WANTED = {
-    # 1 location -> 11. Ten declared dances restored 2026-09-09.
+    # Ten declared dances, 11 locations.
     "Radial Dance Party",
-    # Six phases, the chain corrected and `Food` added.
+    # Six phases.
     "TupperwareNesting",
-    # The shared-object dimming fix.
+    # Objects shared between controller groups.
     "Coins 1 (Shape)", "Spoons", "Books 3", "TrickOrTidy_ChocolateBars",
     "Workbench",
 }
 
 
-#: Radial Dance Party used to be unreachable, and this is where that was
-#: discovered: eighteen rolls could not place it, because pool.py offered only
-#: "generator" and "archive" as sources and a campaign level could enter only
-#: through the mechanic-coverage reserve. base_weight fixed that at the source,
-#: so the scorer no longer needs to fight for it - it just needs to say that a
-#: recently-changed level is worth more than a novel one.
-
-
 def score(plan, abilities_of):
     """Reward variety, and reward it EARLY.
 
-    Three terms, in the order they matter to someone sitting down to test:
-    distinct mechanics in the opening cards, levels they have not seen before
-    in the opening cards, and distinct mechanics across the whole run as a
-    tie-break.
+    Untested puzzle types in the opening cards dominate; then distinct
+    mechanics in the opening cards, levels not seen before in the opening
+    cards, distinct mechanics across the whole run, and a small nudge per
+    WANTED level anywhere in the run.
     """
     early = plan["slots"][:EARLY]
     early_mechanics = set()
@@ -184,10 +172,8 @@ def score(plan, abilities_of):
         early_mechanics |= abilities_of.get(level_id, set())
     fresh = sum(1 for l in early if l not in ALREADY_SEEN)
 
-    # THE THING droha ACTUALLY ASKS FOR: puzzle types not yet tested, early.
-    # Controller classes rather than abilities, because that is the grain a
-    # player experiences - Stackables, StackableGrid and TupperwareTower all
-    # count as "Stacking" and are three quite different puzzles.
+    # The main term: puzzle types (controller classes, see types_of) not yet
+    # tested, early.
     by_level = types_by_level()
     tested = types_of(ALREADY_SEEN)
     early_new_types = set()
@@ -198,12 +184,8 @@ def score(plan, abilities_of):
     for level_id in plan["slots"]:
         whole |= abilities_of.get(level_id, set())
 
-    # Recently-changed levels are worth more than novelty: the point of this
-    # seed is to exercise what moved.
-    # Deliberately small. At 8 apiece these seven could contribute +56 and
-    # swamp the untested-types term they are supposed to sit beside - the
-    # winning roll had ONE new puzzle type in its opening and beat a candidate
-    # with four. They are worth a nudge, not a veto.
+    # Recently-changed levels get a nudge, not a veto: kept small so the
+    # seven of them cannot swamp the untested-types term.
     changed = sum(2 for l in plan["slots"] if l in WANTED)
 
     # Untested types in the opening dominate, which is what was asked for.
@@ -255,7 +237,7 @@ def main():
     for f in os.listdir(YAML_DIR):
         os.remove(os.path.join(YAML_DIR, f))
     # Old candidates and any previous seed, so nothing stale is left to host
-    # by accident - a stale zip beside a new one has cost a session before.
+    # by accident.
     for entry in os.listdir(OUT):
         full = os.path.join(OUT, entry)
         if os.path.isdir(full):

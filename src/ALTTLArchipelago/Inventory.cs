@@ -36,9 +36,9 @@ internal static class Inventory
     /// Hand tests only: count no Background Change Traps, so the backdrop
     /// stays the level's own. Nothing in the mod sets it; DevTools traps:off
     /// writes it by name and then calls Apply. Starts false every launch and
-    /// is never saved. The hand-test seed's filler is all background traps,
-    /// and one made a gold ring unreadable (droha, 2026-09-26: "can you turn
-    /// off traps while we're testing").
+    /// is never saved. The hand-test seeds draw Background Change Traps at
+    /// the default chance, and a changed backdrop can make a level's pieces
+    /// hard to read.
     /// </summary>
 #pragma warning disable CS0649 // assigned only by DevTools, by reflection
     internal static bool BackgroundTrapsOffForTesting;
@@ -51,39 +51,24 @@ internal static class Inventory
     ///
     /// This is the session boundary. It cannot be in <see cref="Begin"/>,
     /// because items start arriving before slot_data has been parsed - a
-    /// precollected starting ability landed a full step ahead of Ready in
-    /// testing - so Begin alone would throw those away.
+    /// precollected starting ability lands ahead of Ready - so Begin alone
+    /// would throw those away.
     ///
-    /// Without a boundary the list was cumulative across an in-session
-    /// reconnect: the server replays every item on connect, Receive appended
-    /// them a second time, and the counts doubled. Packs and Skips doubled
-    /// silently; traps announced themselves by firing a burst, since owed is
-    /// TrapsReceived minus the number already sprung. It never showed up in
-    /// testing because every reconnect test restarted the process, and a fresh
-    /// process starts with an empty list.
+    /// Without a boundary the list would be cumulative across an in-session
+    /// reconnect: the server replays every item on connect, Receive would
+    /// append them a second time, and the counts would double - traps by
+    /// firing a burst, since owed is TrapsReceived minus the number already
+    /// sprung.
     ///
-    /// DEFERRED rather than immediate, because the list is now PERSISTED.
-    /// SlotCache reads Received() to write the offline cache, so an empty list
-    /// while a live run holds items is a list that can be written to disk, and
-    /// the next offline start would come up on a locked track. An ATTEMPT is
-    /// not a session; only its success is.
+    /// DEFERRED rather than immediate, because the list is PERSISTED.
+    /// SlotCache reads Received() to write the offline cache, so a cache
+    /// write already pending from a recent item would serialise an emptied
+    /// list if the clear came with the attempt. An ATTEMPT is not a session;
+    /// only its success is.
     ///
     /// So the clear is armed here and fires at the first thing the NEW session
     /// produces, which is either an item or Begin. An attempt that fails
     /// produces neither, and the run in progress is untouched.
-    ///
-    /// HONESTLY MEASURED, because the first version of this comment claimed a
-    /// dramatic failure that does not happen. The immediate clear was run
-    /// against tools/offline-reconnect-test.py deliberately: pressing Connect
-    /// during an offline run against a dead server did NOT collapse the track
-    /// or lose the abilities. Nothing recounts, because the plain clear never
-    /// called Apply, so the displayed state stays stale-correct until the next
-    /// arrival. The exposure is narrower and quieter than that: a cache write
-    /// already pending from a recent item would serialise the emptied list.
-    ///
-    /// That is worth closing anyway - a value written to disk should never be
-    /// briefly wrong - but it is a precaution taken when items started being
-    /// cached, not a fix for a bug anybody saw.
     /// </summary>
     internal static void NewSession() => _clearPending = true;
 
@@ -181,13 +166,13 @@ internal static class Inventory
         HasCredits = counts.HasCredits;
 
         // Only the abilities that arrived as ITEMS. AbilityState holds the
-        // seed's starting abilities separately, because the server never
-        // resends those and clearing them here would lose them for good.
+        // seed's starting abilities separately, from slot_data, so a list that
+        // has not replayed them yet cannot clear them.
         var version = _abilities?.Version;
         _abilities?.SetHeld(counts.Abilities);
 
-        // An ability arriving mid-level frees its objects now. This used to
-        // wait for the dimmer's once-a-second pass; a replay moves nothing.
+        // An ability arriving mid-level frees its objects now, not at the
+        // dimmer's next pass; a replay moves nothing.
         if (_abilities != null && _abilities.Version != version)
         {
             AbilityLocks.AbilitiesChanged();
@@ -199,8 +184,7 @@ internal static class Inventory
 
         Track.SetPacksHeld(counts.Packs);
 
-        // A Hint Page arriving with the notepad open: its note said "No Hint
-        // Pages" until the page was turned.
+        // A Hint Page arriving with the notepad open (Hints.PagesChanged).
         if (HintPagesHeld != pagesBefore) Hints.PagesChanged();
 
         // Repaint now, not at the next level load. A Background Change Trap is

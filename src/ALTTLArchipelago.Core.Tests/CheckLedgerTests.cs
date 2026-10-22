@@ -47,9 +47,8 @@ public class CheckLedgerTests
     [Fact]
     public void AnOfflineCheckSurvivesTheServerSayingItDoesNotHaveIt()
     {
-        // THE bug this class exists to prevent. Adopting the server's view
-        // must not wipe what we earned offline, or the checks are lost the
-        // moment we reconnect.
+        // Adopting the server's view must not wipe what we earned offline, or
+        // the checks are lost the moment we reconnect.
         var ledger = new CheckLedger();
         ledger.Check("earned offline");
         ledger.AdoptServerChecks(new[] { "something else" });
@@ -122,13 +121,8 @@ public class CheckLedgerTests
     [Fact]
     public void LocallyRecordedChecksSurviveARestart()
     {
-        // The Beaten locations are Archipelago EVENT locations: the server has
-        // no address for them, so it never lists them back at login and they
-        // are never owed. That makes them the only checks nothing else can
-        // restore - and the credits goal is counted from them.
-        //
-        // Without this the beaten count returned to zero on every login and a
-        // run could only be finished in one unbroken session.
+        // The Beaten event locations, which nothing else restores (see
+        // CheckLedger's local set).
         var first = new CheckLedger();
         first.RecordLocal("Spoons - Beaten");
         first.RecordLocal("Telescope - Beaten");

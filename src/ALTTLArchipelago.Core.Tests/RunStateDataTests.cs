@@ -5,13 +5,6 @@ namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
 /// The run's sidecar file: what it holds, and when it has actually changed.
-///
-/// WHY THESE EXIST. The Core csproj records that the run state was one of four
-/// Unity-free files left stranded in the plugin with no tests, and that two of
-/// the five bugs a 2026-09-04 audit found were in exactly that untested code.
-/// One of the two was CreditsPlayed, whose loss meant a run finished offline
-/// never reported its goal - the multiworld waiting forever on a slot that had
-/// genuinely finished. It had no test then. It does now.
 /// </summary>
 public class RunStateDataTests
 {
@@ -30,8 +23,8 @@ public class RunStateDataTests
     [Fact]
     public void CreditsPlayedSurvivesTheRoundTrip()
     {
-        // THE 0.3.3 BUG, pinned. Finish offline, play the credits, quit,
-        // come back: the flag has to still be there or the goal is never sent.
+        // Finish offline, play the credits, quit, come back: the flag has to
+        // still be there or the goal is never sent.
         var state = new RunStateData();
         Assert.True(state.NoteCreditsPlayed());
 
@@ -53,9 +46,9 @@ public class RunStateDataTests
     [Fact]
     public void ARunFileWrittenBeforeAFieldExistedStillLoads()
     {
-        // Every key here predates creditsPlayed and hintPages. Both must
-        // degrade to their empty value rather than failing the load, because
-        // the alternative is a player losing a run to a mod update.
+        // No creditsPlayed or hintPages key. Both must degrade to their empty
+        // value rather than failing the load, or a player loses a run to a
+        // mod update.
         const string old = """
             {"owed":["A"],"skipsUsed":2,"trapsSprung":1,"beaten":["B"]}
             """;
@@ -74,9 +67,9 @@ public class RunStateDataTests
     [Fact]
     public void ARealRunFileFromBeforeCreditsPlayedStillLoads()
     {
-        // Copied verbatim from a sidecar on droha's machine, written by the
-        // mod before creditsPlayed existed. Synthetic JSON proves the parser
-        // works; this proves it works on what is actually out there.
+        // Copied verbatim from a real sidecar with no creditsPlayed key.
+        // Synthetic JSON proves the parser works; this proves it works on
+        // what is actually out there.
         const string onDisk =
             """{"owed":[],"skipsUsed":0,"trapsSprung":23,"beaten":[],"hintPages":[]}""";
 
@@ -135,7 +128,7 @@ public class RunStateDataTests
     [Fact]
     public void AResetNeedsATrapSinceTheLastOneAndSurvivesTheRoundTrip()
     {
-        // A run file from before the token existed: no keys, so 0 and 0.
+        // A run file with no reset keys: 0 and 0.
         var old = RunStateData.FromJson("{\"owed\":[],\"skipsUsed\":0}")!;
         Assert.Equal(0, old.BackgroundResetsUsed);
         Assert.Equal(0, old.BackgroundResetAt);
@@ -154,9 +147,8 @@ public class RunStateDataTests
     [Fact]
     public void SettingTheSameOwedListAgainReportsNoChange()
     {
-        // The write debounce. The flush that calls this runs on a timer, so
-        // without it an offline session re-saves an identical list every few
-        // seconds for as long as it is offline.
+        // The write debounce (RunStateData: every mutator returns whether
+        // anything changed).
         var state = new RunStateData();
 
         Assert.True(state.SetOwed(new[] { "A", "B" }));
@@ -167,8 +159,7 @@ public class RunStateDataTests
     [Fact]
     public void AReorderedListCountsAsAChange()
     {
-        // Order is content here, not incidental. Comparing as sets would make
-        // a reordered ledger compare equal and skip the write that records it.
+        // Order is content here, not incidental (RunStateData.Same).
         var state = new RunStateData();
 
         Assert.True(state.SetOwed(new[] { "A", "B" }));
@@ -322,8 +313,7 @@ public class RunStateDataTests
     }
 
     /// <summary>
-    /// The second player's Figurines "Sorting Items" was withheld and never filed: nothing
-    /// remembered it past the level (2026-09-25).
+    /// A withheld check is remembered past the level (RunStateData.Withheld).
     /// </summary>
     [Fact]
     public void AWithheldCheckSurvivesTheRoundTripUntilFiled()

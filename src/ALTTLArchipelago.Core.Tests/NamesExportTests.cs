@@ -4,7 +4,7 @@ namespace ALTTLArchipelago.Core.Tests;
 /// apworld/alttl/data/names.json must be what DataTools builds from the
 /// committed levels.json (NamesExport). After an intentional change,
 /// regenerate it with `dotnet run --project src/ALTTLArchipelago.DataTools --
-/// names` - and remember that it breaks seeds already in flight.
+/// names`.
 /// </summary>
 public class NamesExportTests
 {

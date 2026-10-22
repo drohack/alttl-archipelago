@@ -4,35 +4,30 @@
     PYTHONUNBUFFERED=1 py -3.13 -u tools/levelsweep.py --survey
     PYTHONUNBUFFERED=1 py -3.13 -u tools/levelsweep.py --dump
 
-With no argument it sweeps everything. With indices it sweeps only those,
-which is how a handful of levels get re-measured without paying twenty minutes
-for the other 168 - and merging rows is the normal way this table is
-maintained anyway, because a fresh full sweep regresses the hand-audited
-phased levels.
+With no argument it sweeps everything. With indices it sweeps only those, so
+a handful of levels can be re-measured and merged (merging rows is the normal
+way levels.json is maintained, because a fresh full sweep regresses the
+hand-audited phased levels). --survey runs the prefab walk instead and
+--dump the game's level dump (see SURVEY and DUMP below).
 
-WHY THIS IS A TOOL AND NOT A CHECKLIST. The sweep is the source of
-apworld/alttl/data/levels.json, and it has to be taken with ALTTLArchipelago
-not loaded: DailyGuard answers LevelInterface.IsDailyTidy and IsHolidayDaily
-with false while a run is active, so a sweep taken with the mod loaded reports
-that no level is a daily - which looks exactly like proof that none are. That
-result was very nearly written into levels.json.
-
-The documented workaround was "rename the plugin folder", and it does not
-work: BepInEx scans every subdirectory of plugins/ for DLLs and does not care
-what the folder is called. A sweep run under that advice came back with all 36
-daily flags false. So this MOVES the folder out of plugins/ entirely, and then
-reads the log back to confirm the mod never logged a line. A human following
-the same steps cannot easily check the last part, which is the part that
-failed.
+The sweep is the source of apworld/alttl/data/levels.json, and it has to be
+taken with ALTTLArchipelago not loaded: DailyGuard answers
+LevelInterface.IsDailyTidy and IsHolidayDaily with false while a run is
+active, so a sweep or dump taken with the mod loaded reports that no level is
+a daily. Renaming the plugin folder does not disable it - BepInEx scans every
+subdirectory of plugins/ for DLLs whatever the folder is called - so this
+MOVES the folder to BepInEx/_parked, and afterwards fails the run if the log
+holds any line tagged with the mod's name. The mod is moved back at the end.
 
 DLC. Levels belonging to a DLC the player does not own throw Il2CppException
 on load, so the sweep skips them - but it sweeps the ones they do own. Which
 DLCs were seen is printed, because a sweep that silently found none would
 produce a base-game table that looks complete.
 
-The output is written beside the log for a human to diff. It is deliberately
-NOT copied over levels.json: a changed controller name is a changed location
-name, which breaks every seed in flight, and that diff has to be read.
+Closes and launches the game. The output is copied to testserver/logs with a
+timestamp for a human to diff; it is deliberately NOT copied over
+levels.json: a changed controller name is a changed location name, and that
+diff has to be read.
 """
 import os
 import shutil
@@ -67,10 +62,9 @@ SURVEY = {
     "name": "alttl-solutions",
     "suffix": ".tsv",
 }
-#: --dump is the one check-game-facts.py reads. It is a single read of the
-#: game's own tables rather than a walk, so it is fast - but it is the run the
-#: parking matters most for: the mod answers IsDailyTidy with false during a
-#: run, and a dump taken with it loaded reports that no level is a daily.
+#: --dump is the one check-game-facts.py reads: a single, fast read of the
+#: game's own tables rather than a walk, and the run the parking matters most
+#: for (it carries the daily flags).
 DUMP = {
     "command": "dump",
     "done": "dump written to",
@@ -126,8 +120,8 @@ def wait_for(log, needle, timeout, phase, what):
     """A local wait loop.
 
     NOT e2e.Log.wait: that one prints through e2e.say, which numbers its lines
-    [n/7] for the gate's phases and overwrites the gate's progress file. A
-    second tool borrowing it reports someone else's phase count.
+    for the gate's phases ([setup n/4 ...], [gate n/3 ...]). A second tool
+    borrowing it reports someone else's phase count.
     """
     got = ""
     end = time.time() + timeout
@@ -221,14 +215,12 @@ def main():
             print("[3/6] waiting for the title screen to settle", flush=True)
             time.sleep(20)
 
-            # RECORD THE REGISTRATION TIMELINE IN THE SAME PASS. regstart is a
-            # global toggle on Level.RegisterObjectController, so it composes
-            # with the sweep for free - and the sweep is the only thing that
-            # boots all 173 levels, which is what makes the timeline worth
-            # having. Without it the question "does this level reveal
-            # controllers as you solve it, or is that entry a ghost" is
-            # answered by counting once and believing the count, which this
-            # project has got wrong three times.
+            # Record the registration timeline in the same pass. regstart is a
+            # global toggle on ObjectController.RegisterObjectController
+            # (RegistrationLog), so it composes with the sweep for free, and
+            # the sweep is the only thing that
+            # boots every level. The timeline answers "does this level reveal
+            # controllers as you solve it, or is that entry a ghost".
             #
             # Sweep mode only: the prefab survey never boots a level and the
             # dump never loads one, so neither registers anything.
@@ -315,9 +307,8 @@ def main():
             shape = f"INVALID JSON: {bad}"
     advice = {
         # The one that can destroy work. A fresh full sweep drops the phased
-        # controllers the 2026-09-08 audit restored by hand and puts back the
-        # prefab ghosts it removed, so copying it over levels.json silently
-        # undoes both.
+        # controllers the hand audit restored and puts back the prefab ghosts
+        # it removed, so copying it over levels.json silently undoes both.
         "levelsweep": ("MERGE it with tools/merge-levels.py, do not copy it "
                        "over apworld/alttl/data/levels.json - a fresh sweep "
                        "REGRESSES the hand-audited phased levels"),

@@ -5,7 +5,7 @@ namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
 /// Which login refusals are worth retrying. Getting this wrong either strands
-/// the player offline or spends nine seconds backing off from a typo.
+/// the player offline or keeps retrying a typo that can never succeed.
 /// </summary>
 public class RefusalsTests
 {
@@ -32,10 +32,7 @@ public class RefusalsTests
     [Fact]
     public void ARefusalTheLibraryDoesNotRecogniseIsRetried()
     {
-        // UnknownError means the server sent a code this library has no name
-        // for. That is a reason to be cautious, not a reason to conclude the
-        // player must fix something. Retrying an unknown refusal costs seconds;
-        // refusing to retry a transient one strands them offline.
+        // UnknownError: a code this library has no name for (Refusals.IsTerminal).
         Assert.False(Refusals.IsTerminal(
             new[] { ConnectionRefusedError.UnknownError }));
     }
@@ -53,9 +50,8 @@ public class RefusalsTests
     [Fact]
     public void NoCodesAtAllIsRetried()
     {
-        // A refusal with no codes carries no claim about why. It was arriving
-        // as null in practice, which is how the distinction got discarded in
-        // the first place.
+        // A refusal with no codes carries no claim about why. It can arrive as
+        // null in practice.
         Assert.False(Refusals.IsTerminal(null));
         Assert.False(Refusals.IsTerminal(Array.Empty<ConnectionRefusedError>()));
     }

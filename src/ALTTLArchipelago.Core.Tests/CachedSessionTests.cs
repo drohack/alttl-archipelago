@@ -149,9 +149,9 @@ public class CachedSessionTests
     }
 
     /// <summary>
-    /// A cache written by an older version has fields this one does not know
-    /// and lacks fields it expects. Both must survive, or every mod update
-    /// silently ends offline play for everyone mid-run.
+    /// A cache written by a newer version has fields this one does not know,
+    /// and one written by an older version lacks fields it expects. Both must
+    /// load, or a mod update or rollback silently ends offline play mid-run.
     /// </summary>
     [Fact]
     public void AnOlderOrNewerCacheStillLoads()
@@ -223,8 +223,8 @@ public class CachedSessionTests
     }
 
     /// <summary>
-    /// The list is copied on the way in. It is Inventory's live list at the
-    /// call site, and it keeps changing.
+    /// The list is copied on the way in, so a caller that keeps changing its
+    /// own list after the call does not change the cache.
     /// </summary>
     [Fact]
     public void TheItemListIsCopiedNotAliased()

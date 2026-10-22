@@ -1,18 +1,17 @@
 """Put each scheduler bug back and check test_scheduler.py notices.
 
-A TEST NOBODY HAS SEEN FAIL IS A TEST NOBODY HAS TESTED. test_scheduler.py
-passed the moment it was written, which proves nothing on its own - the
-assertions could be vacuous, or the anchor they pin could have moved. This
-re-introduces each real defect, one at a time, and fails if the suite stays
-green.
+A test nobody has seen fail is a test nobody has tested: the assertions could
+be vacuous, or the anchor they pin could have moved. This re-introduces each
+known defect in release_e2e.py, one at a time, runs test_scheduler.py, and
+fails if the suite stays green. release_e2e.py is restored afterwards.
 
-Every mutation below is a bug that actually shipped into a gate run on
-2026-09-20 and cost a fifteen-minute cycle to find. An anchor that no longer
-matches is reported as SKIP and counts as a failure: a mutation that cannot
-be applied is a test whose subject has moved, which is exactly when the
-suite quietly stops covering it.
+An anchor that no longer matches is reported as SKIP and counts as a failure:
+a mutation that cannot be applied is a test whose subject has moved.
 
     py -3.13 tools/mutate-scheduler.py
+
+Prints CAUGHT / MISSED / SKIP per mutation and a `Done: n/total` line; exits
+1 on any MISSED or SKIP, 2 if the suite fails unmutated.
 """
 import io
 import shutil
@@ -79,7 +78,7 @@ MUTATIONS = [
      '        for prefix in ("check: ", "beaten: "):',
      '        for prefix in ("check: ",):'),
 
-    # --- the three the 2026-09-20 audit found by reading, not running ---
+    # --- run options, the yaml, and the never-connected return ---
     ("--steady dead again, so a 'repeatable' run still gets cat traps",
      "cat_trap_chance: {0 if quick or steady else 25}",
      "cat_trap_chance: {0 if quick else 25}"),
@@ -99,7 +98,7 @@ MUTATIONS = [
      ') if dlc_on else ""',
      ') if False else ""'),
 
-    # --- the surprise-Skip refusal, 2026-09-21 ---
+    # --- the surprise-Skip refusal ---
     ("a surprise Skip bought again, draining the supply",
      "            surprise = (not forced",
      "            surprise = False and (not forced"),
@@ -117,7 +116,7 @@ MUTATIONS = [
      "                if current not in surprised:",
      "                if True:"),
 
-    # --- restored slots read from a count again, 2026-09-21 ---
+    # --- restored slots read from the transcript, not a count ---
     ("restored guessed from the count, so the wrong slot is marked",
      "    for i in beaten_slots(earlier, where):\n        restored.add(i)",
      "    for i in range(1):\n        restored.add(i)"),
@@ -127,7 +126,7 @@ MUTATIONS = [
     ("the count disagreement swallowed",
      "            if n != len(restored):",
      "            if False:"),
-    # --- the base gate's two, 2026-09-21 ---
+    # --- gated Skips and the stall path ---
     ("refusing on gated again, which stalled the base gate at 1 of 8",
      "            refuse = surprise",
      "            refuse = gated or surprise"),
@@ -201,8 +200,7 @@ MUTATIONS = [
      '        if done and "beaten:" not in (chunk + tail) and current not in restored:',
      "        if False:"),
 
-    # 2026-09-24: the full gate stalled at 13/15. Each row is one fact the
-    # paper plan or the Skip path now depends on.
+    # Each row below is one fact the paper plan or the Skip path depends on.
     ("paper run: an unforceable level never gives up its item to a Skip",
      "        unforced = (not buy and not got and slot not in beaten\n"
      "                    and spent < stock[\"supply\"])",
@@ -345,8 +343,7 @@ original = io.open(SRC, encoding="utf-8").read()
 #
 # A mutation counts as CAUGHT when the suite exits non-zero - and a suite
 # with a SYNTAX ERROR exits non-zero for every mutation, reporting a
-# perfect score while testing nothing. That happened: a stray newline in a
-# string literal broke test_scheduler.py and this printed 9 of 9.
+# perfect score while testing nothing.
 _baseline = subprocess.run(
     [sys.executable, os.path.join(HERE, "test_scheduler.py")],
     capture_output=True, text=True,
@@ -370,13 +367,11 @@ try:
             continue
         io.open(SRC, "w", encoding="utf-8", newline="\n").write(
             original.replace(old, new, 1))
-        # PYTHONDONTWRITEBYTECODE, and it is not paranoia. This loop
-        # rewrites release_e2e.py several times a second, and CPython
-        # invalidates a cached .pyc by mtime to the SECOND - so a mutation
-        # applied within the same second as the previous one can be tested
-        # against stale bytecode and reported as MISSED when the suite would
-        # have caught it. Seen exactly that: a mutation caught on one run and
-        # missed on the next with nothing else changed.
+        # PYTHONDONTWRITEBYTECODE: this loop rewrites release_e2e.py several
+        # times a second, and CPython invalidates a cached .pyc by mtime to
+        # the SECOND - so a mutation applied within the same second as the
+        # previous one can be tested against stale bytecode and reported as
+        # MISSED when the suite would have caught it.
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         r = subprocess.run(
             [sys.executable, os.path.join(HERE, "test_scheduler.py")],

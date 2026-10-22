@@ -9,9 +9,7 @@ namespace ALTTLArchipelago;
 /// slot, lit once collected.
 ///
 /// The game fills them from the level's save row, which a generator puzzle
-/// never writes: every LevelComplete in droha's run of 2026-09-25 logged
-/// found=0, Pencils' second solution too, 30 s after its first was checked,
-/// and droha saw only empty stars pop.
+/// never writes, so on a generator they would all pop empty.
 ///
 /// TWO MOMENTS, MEASURED ON PENCILS (RANDOMIZED). The stars pop during
 /// LevelCompleteEarly, before LevelComplete, which is where Checks files this

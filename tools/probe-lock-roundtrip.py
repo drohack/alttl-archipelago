@@ -32,10 +32,8 @@ drawer move made, and R and O equal to the control's R and O - the game's
 own Selectable first, so a piece that can no longer be picked up fails and
 one the game never let be picked up is reported.
 
-Seen to fail on every fix it covers: each was broken in turn and the probe
-run on the level it was found on (2026-09-27; docs/dev/testing.md has
-the count and the two fallbacks no level shows any more). A sticker's peel
-handle and a rag are in no controller's list; DevTools state: adds them with
+Each fix it covers has been seen to fail here when broken
+(docs/dev/testing.md). A sticker's peel handle and a rag are in no controller's list; DevTools state: adds them with
 `handleOf`, and they are expected locked as the pieces they act on are.
 
 Writes testserver/logs/lock-roundtrip/results.jsonl, one line per level and
@@ -87,9 +85,8 @@ DOOR_LEVELS = {"DLC1 Clock Cupboard", "DLC1 Tea Cabinet", "DLC1 Trophy Cabinet"}
 # (Randomized)'s symmetric seeds add Draggables over Shuffle's books.
 LOCKED_AS = {("Books (Randomized)", "Draggables"): "Shuffleables"}
 
-# Levels whose pieces the game tints 0.9 or 1.0 afresh on every load: over six
-# plain loads, 9 of Seed Pods' 24 and 10 of Clover's 19 changed by themselves
-# (2026-10-01). They reload on unlock (ObjectLock.ResetOnUnlockLevels), so
+# Levels whose pieces the game tints 0.9 or 1.0 afresh on every load (over six
+# plain loads, 9 of Seed Pods' 24 and 10 of Clover's 19 changed). They reload on unlock (ObjectLock.ResetOnUnlockLevels), so
 # after the round trip their renderer colour is the new load's, not ours.
 TINT_PER_LOAD = {"Seed Pods", "Clover"}
 
@@ -355,8 +352,8 @@ def check_locked(snap, control, level_id, withheld, cfg):
                 out.append(finding("REVIEW", "locked, with other live colliders", o, str(o["extraLive"])))
         drawn = [s for s in o["paint"] if visible(s)]
         if loaded:
-            # A sprite clear in the control must not be greyed into view:
-            # Daggers' clear drawer masks drew grey boxes while locked.
+            # A sprite clear in the control must not be greyed into view
+            # (Daggers' clear drawer masks would draw as grey boxes).
             clear = {x[0] for x in loaded.get("paint", []) if x[1] and x[5] is not None and x[5] < 0.05}
             boxes = [x[0] for x in o["paint"] if x[0] in clear and visible(x)]
             if boxes:
@@ -682,7 +679,7 @@ class Level:
             r, o = self.put_back(ctl0, cfg)
             # A level that reloaded on unlock is a fresh load, and these two
             # tint their pieces per load (TINT_PER_LOAD); without the reload
-            # the old FAIL stands.
+            # a colour difference still fails.
             after = noise
             if self.id in TINT_PER_LOAD and re.search(r"\] reset: .*unlocked mid-level", g.buf):
                 after = noise | {(key, "paint:renderer") for key in ctl0}

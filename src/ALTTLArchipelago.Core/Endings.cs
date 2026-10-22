@@ -20,17 +20,15 @@ public static class Endings
     ///
     /// Books (Randomized) picks two sorting rules per seed; a *_SYMMETRIC rule
     /// adds a second controller, Draggables, and Draggables_0 is that rule
-    /// done, WHEREVER THE SEED PUTS IT. Measured 2026-09-28 (DevTools
-    /// `boot:995:<seed>` then `rules`): both seeds on which two players
-    /// finished both rules and got one check chose the symmetric rule first
-    /// (HEIGHT_SYMMETRIC+IMAGE, WIDTH_SYMMETRIC+HEIGHT) and reported
-    /// Draggables_0 and Shuffle_1, where Shuffle_1 is the other rule. 16 of 40
-    /// swept seeds put it first, 5 second. The game gives Draggables
-    /// SolutionId 1 on both orders, so that field is no guide.
+    /// done, WHEREVER THE SEED PUTS IT (measured with DevTools
+    /// `boot:995:<seed>` then `rules`): a seed with the symmetric rule first
+    /// (HEIGHT_SYMMETRIC+IMAGE, WIDTH_SYMMETRIC+HEIGHT) reports Draggables_0
+    /// and Shuffle_1, where Shuffle_1 is the other rule. The game gives
+    /// Draggables SolutionId 1 on both orders, so that field is no guide.
     ///
     /// So Draggables_0 becomes the Shuffle entry of the symmetric rule's
     /// position; anything else, or rules that cannot be read, is left alone
-    /// and the table's alternatives answer as before.
+    /// and the table's alternatives answer.
     /// </summary>
     public static string Canonical(string levelId, string solutionId,
                                    string? firstRule, string? secondRule)

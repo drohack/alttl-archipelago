@@ -15,13 +15,15 @@ namespace ALTTLArchipelago.DataTools;
 /// into
 ///     Medicine Cabinet - Blue Bottles
 ///
-/// These strings end up in Archipelago location names, so like DisplayNames
-/// they are FROZEN once shipped. Changing one breaks seeds in flight.
+/// These strings end up in Archipelago location names; with DisplayNames they
+/// are the single source of those names (see DisplayNames). PartNameTests pins
+/// them so an unintended change shows up.
 ///
-/// Tidying can collide - Record Player has two controllers that both reduce to
-/// "Needle & Knobs" - so the whole level is tidied at once and any name that
-/// would collide keeps its raw form. Correctness beats prettiness: two
-/// locations sharing a name would merge two different checks.
+/// Tidying can collide - DLC2 Material Drawers has "Drawer Draggables" and
+/// "Drawer Controller", which both reduce to "Drawer" - so the whole level is
+/// tidied at once and any name that would collide keeps its raw form.
+/// Correctness beats prettiness: two locations sharing a name would merge two
+/// different checks.
 /// </summary>
 public static class PartNames
 {
@@ -77,8 +79,7 @@ public static class PartNames
             s = Regex.Replace(s, @"[\s_-]*" + w + @"\b", "", RegexOptions.IgnoreCase);
         }
         // Some authors put the type INSIDE brackets - "Height (Draggables)" -
-        // so stripping the word leaves "Height ()" behind. Five location names
-        // shipped looking like that before this line existed.
+        // so stripping the word leaves "Height ()" behind.
         s = EmptyBrackets.Replace(s, "");
         s = CamelBoundary.Replace(s, " ");
         s = string.Join(" ", s.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim(' ', '-', '_');

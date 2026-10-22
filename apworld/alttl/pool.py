@@ -11,8 +11,7 @@ from . import data, items, locations, rules, slots
 
 #: The game's finales (DevTools level dump, `isCredits`): the campaign's and
 #: one per DLC. A run ends on one of them, picked per seed among the base
-#: game's and the DLCs it is built for (droha, 2026-09-28: "if they are
-#: enabled it should randomize which credits is played at the end").
+#: game's and those of the DLCs it is built for.
 FINALES = {"": "Credits", "DLC1": "DLC1 Credits", "DLC2": "DLC2 Credits"}
 
 
@@ -53,30 +52,12 @@ def _pack_and_position(slot_index: int, boundaries: List[int]) -> str:
 def _free_checks(plan_slice, held) -> int:
     """Addressed checks in these slots that need no further ability.
 
-    Same SHAPE as rules.requirements for pack-free locations - a solution
-    needs the whole level's abilities, a part only its own group's - but
-    deliberately the DRAW view, not the enforced one.
-
-    THE DOCSTRING USED TO SAY "mirrors what rules.requirements will say" AND
-    IT DOES NOT. rules.requirements (through rules.ending_abilities) reads
-    enforced_abilities and enforced_part_abilities, which have
-    bypassedAbilities subtracted; the two
-    lines below read level.abilities and level.part_abilities, which do not.
-    They disagree on the 8 levels carrying a bypass (Books 3, Workbench,
-    TrickOrTidy_ChocolateBars, NeatStreak_Bathroom Drawer, both DLC1 Kitchen
-    Hanging Tools, DLC2 Junk Drawer Transforming, DLC2 Combs) and on the 9
-    controller groups inside them.
-
-    The direction is safe: a bypassed requirement still counted is a check
-    this function does NOT call free, so it under-counts, and the opening the
-    player gets is at least the opening this measured. It is left alone rather
-    than corrected because the correction is not cosmetic - it would grant
-    different starting abilities, so it changes generated seeds, and the
-    golden in test_regression pins the DRAW and not the grant, so nothing in
-    the suite would notice. Changing it is a deliberate seed-affecting call.
-
-    If rules.py's view of a requirement ever changes, change this with it or
-    the two drift further apart.
+    A solution needs the whole level's abilities, a part only its own
+    group's. Reads the DRAW view (level.abilities, level.part_abilities), not
+    the enforced view rules.requirements uses, so on a level with
+    bypassedAbilities it under-counts: the opening the player gets is at
+    least what this measured. Switching to the enforced view would change
+    which starting abilities are granted, and so change generated seeds.
     """
     total = 0
     for slot in plan_slice:
@@ -159,8 +140,8 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
     # no Jigsaw level is a dead item taking a slot from something useful.
     live = slots.abilities_in(world.plan) if ability_locks else set()
     # ALL_ABILITIES, so a DLC mechanic can become an item. Filtering through
-    # data.ABILITIES alone would silently drop Distributing from the pool
-    # while rules.py still required it, leaving DLC2 Pizza unreachable.
+    # data.ABILITIES alone would drop Distributing from the pool while
+    # rules.py still requires it, leaving DLC2 Pizza unreachable.
     world.live_abilities = [a for a in data.ALL_ABILITIES if a in live]
 
     count = min(o.starting_abilities.value, len(world.live_abilities))
@@ -174,19 +155,12 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
         world.random, world.plan, pack_size,
         o.guaranteed_open_slots.value, held)
 
-    # Make sure the opening offers enough to DO, not merely something.
-    #
-    # An earlier version only rescued an opening that was entirely locked. That
-    # is too weak for a small, starved run: a 79-puzzle seed has plenty of
-    # ability-free checks lying around, but 8 puzzles drawn from one event pack
-    # with no mechanic coverage may offer two or three, and the fill has
-    # nowhere to put its first items. Measured - that exact combination failed
-    # about one generation in forty, and relaxing ANY single one of those
-    # settings fixed it.
-    #
-    # So abilities are granted until the free opening holds OPENING_FLOOR
-    # checks, or until granting stops helping. Each grant is the ability that
-    # opens the most, so the fewest are needed.
+    # Make sure the opening offers enough to DO, not merely something: a
+    # small run (a few puzzles from one event pack, no mechanic coverage) can
+    # open with two or three free checks, too few for the fill to place its
+    # first items. So abilities are granted until the free opening holds
+    # OPENING_FLOOR checks, or until granting stops helping. Each grant is the
+    # ability that opens the most, so the fewest are needed.
     if ability_locks and world.plan:
         window = min(items.opening_size(len(world.plan), pack_size),
                      len(world.plan))
@@ -204,21 +178,10 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
                 if opened > gain:
                     best, gain = ability, opened
 
-            # A PLATEAU IS NOT A CEILING. Granting one ability at a time is
-            # greedy, and greedy stalls where an opening puzzle needs TWO
-            # abilities: neither alone opens anything, so both look worthless
-            # and the loop stops one short of the floor.
-            #
-            # Measured at 2 of 165 (config, seed) pairs in the stress sweep
-            # once the default run shrank to 70 puzzles - "5 free checks, 6
-            # reachable". Both were exactly this shape: single-step gain 5,
-            # best pair 6.
-            #
-            # So when no single grant helps, look one further. If some PAIR
-            # does better, grant the first half; the next pass then sees the
-            # second half pay and takes it normally. Only runs on the stall,
-            # and only over the live abilities, so the cost is a few hundred
-            # set lookups once per generation.
+            # Greedy single grants stall where an opening puzzle needs TWO
+            # abilities: neither alone opens anything. So when no single grant
+            # helps, look for a PAIR that does and grant its first half; the
+            # next pass sees the second half pay and takes it normally.
             if best is None or gain <= _free_checks(world.plan[:window], held):
                 best = _plateau_escape(world, window, held)
                 if best is None:
@@ -228,11 +191,10 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
             held.add(best)
             granted = True
 
-            # Reorder AGAIN with the wider ability set. The grant can make
+            # Reorder again with the wider ability set: the grant can make
             # levels elsewhere in the run solvable too, and without a second
-            # pass they stay stranded behind packs while the opening keeps the
-            # single puzzle that forced the grant. Caught by the stress sweep:
-            # 8-puzzle runs held two solvable levels and opened with one.
+            # pass they stay behind packs while the opening keeps the single
+            # puzzle that forced the grant.
             if granted:
                 world.plan = slots.open_the_start(
                     world.random, world.plan, pack_size,
@@ -242,18 +204,9 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
     world.requirements = rules.requirements(world.plan, pack_size, ability_locks,
                                             achievements)
 
-    # Nothing forces abilities early any more, and that is deliberate.
-    #
-    # An earlier version reserved early locations for two ability items to break
-    # a fill deadlock. It became the leading CAUSE of fill failures instead: the
-    # opening holds only a handful of locations, so reserving them left nowhere
-    # for the pack items that actually open the run, and generation warned
-    # "Ran out of early locations for early items" on the way to a FillError.
-    # Measured 2026-09-02 - removing it took "no archive" from 2/4 seeds to 4/4
-    # and "one pack only" from 1/4 to 4/4.
-    #
-    # The deadlock it was papering over was the over-approximated part
-    # requirements in rules.py, now fixed at the source.
+    # No ability is forced into early locations: the opening holds only a
+    # handful, and reserving them leaves nowhere for the pack items that open
+    # the run ("Ran out of early locations for early items", then FillError).
 
     world.location_names_in_use = []
     world.event_names_in_use = []
@@ -275,10 +228,9 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
 
     world.pack_size = pack_size
 
-    # Achievement checks hold progression like any check (droha, 2026-09-29:
-    # "then what's the point of enabling them?"): all 17 were seen firing in a
-    # run on 2026-09-28, each needs its puzzle's every mechanic, and a Skip
-    # sends them, so a hard one never has to block a run.
+    # Achievement checks hold progression like any check: each needs its
+    # puzzle's every mechanic (rules.requirements), and a Skip sends them, so a
+    # hard one never has to block a run.
     if achievements:
         world.location_names_in_use += [
             name for slot in world.plan
@@ -308,17 +260,10 @@ def create_items(world) -> None:
         pool.append(world.create_item(items.SKIP))
     remaining -= skips
 
-    # Traps are taken BEFORE hint pages, and the order is the whole meaning of
-    # cat_trap_chance. Hint Pages are far and away the largest tier - about 88
-    # of 168 slots in a default seed - so drawing them first left the trap
-    # percentage applying to a small residual, and cat_trap_chance = 25 bought
-    # twelve traps rather than thirty-four. The dial stopped meaning what its
-    # name says. Taking traps from the wider pool first restores that, and
-    # costs the hints nothing: full coverage is capped by the pages the seed
-    # actually contains, so it is the do-nothing filler underneath that
-    # shrinks.
-    # Both traps are shares of the same filler, so each dial means what it
-    # says whatever the other is set to. Together they cannot take more than
+    # Traps are taken BEFORE hint pages, so each trap chance is a share of all
+    # the filler rather than of what the (large) Hint Page tier leaves. Both
+    # traps are shares of the same filler, so each dial means what it says
+    # whatever the other is set to, and together they cannot take more than
     # there is.
     filler = remaining
     cats = filler * world.options.cat_trap_chance.value // 100
@@ -334,10 +279,9 @@ def create_items(world) -> None:
     hints = min(pages * world.options.hint_coverage.value // 100, remaining)
     remaining -= hints
 
-    # THE REST, SPLIT EVENLY between more Hint Pages and Background Reset
-    # Tokens (droha, 2026-09-28). Hint Pages stop at one per page the seed
-    # has - a page with no notepad to open is nothing - and the overflow is
-    # tokens.
+    # The rest is split evenly between more Hint Pages and Background Reset
+    # Tokens. Hint Pages stop at one per page the seed has - a page with no
+    # notepad to open is nothing - and the overflow is tokens.
     more_hints = min((remaining + 1) // 2, pages - hints)
     hints += more_hints
     remaining -= more_hints
@@ -360,8 +304,8 @@ def available_hint_pages(world) -> int:
     own notepad.
 
     The consequence worth stating: a slot whose level has no hint contributes
-    nothing, so at 100% coverage the pool holds exactly one item per page that
-    exists and can never mint a page there is nowhere to spend.
+    nothing, so at any coverage the pool holds at most one Hint Page per page
+    that exists and can never mint a page there is nowhere to spend.
     """
     return sum(slot.level.hint_images for slot in world.plan)
 
@@ -381,8 +325,8 @@ def hint_information(world, hint_data: Dict[int, Dict[int, str]]) -> None:
     holds a different puzzle in every seed. This is Archipelago's own answer to
     that, and it means a hint reads:
 
-        droha's Swapping is at Medicine Cabinet - Blue Bottles
-        in droha's World at Pack 2, puzzle 4.
+        <player>'s Swapping is at Medicine Cabinet - Blue Bottles
+        in <player>'s World at Pack 2, puzzle 4.
     """
     entries: Dict[int, str] = {}
     boundaries = items.pack_boundaries(len(world.plan), world.pack_size)
@@ -401,15 +345,16 @@ def hint_information(world, hint_data: Dict[int, Dict[int, str]]) -> None:
 def slot_data(world) -> Mapping[str, Any]:
     """The whole handoff to the mod. It cannot recompute the draw.
 
-    slot_requirements comes from the same function that built the access
-    rules, so the in-game marker cannot disagree with the generator.
+    "requirements" is world.requirements, the same computation that built
+    the access rules, so the in-game marker cannot disagree with the generator.
     """
     return {
         # The pair check. The mod refuses a seed whose apworld version does
         # not match its own, because location ids move between releases and a
         # mismatched pair sends the wrong checks without ever saying so.
-        # check-version.py binds this to the mod's assembly version at build
-        # time; this is what carries it to the player's machine.
+        # tools/check-version.py (run by CI and package-release.py) fails when
+        # this and the mod's assembly version disagree; this is what carries
+        # it to the player's machine.
         "world_version": data.WORLD_VERSION,
         "slots": [
             {
@@ -452,7 +397,8 @@ def slot_data(world) -> Mapping[str, Any]:
         "cupboards_and_drawers": bool(world.options.cupboards_and_drawers.value),
         "seeing_stars": bool(world.options.seeing_stars.value),
         # The finale the run ends on (FINALES), launched by the mod in place of
-        # the base game's credits. Absent from a 0.4.3 seed: the base game's.
+        # the base game's credits. The mod reads an empty value as the base
+        # game's.
         "credits": world.credits_level,
         # Controller GameObject name -> group display name, for the levels this
         # run actually uses.
@@ -462,7 +408,7 @@ def slot_data(world) -> Mapping[str, Any]:
         # only ever sees a solved GameObject. Recomputing the merge in C# would
         # be a second implementation of a rule that decides what a location IS.
         # Keyed by level rather than by slot because it is a property of the
-        # level, and 16 of 79 slots in a typical run are repeats.
+        # level, and a generator can be drawn more than once.
         "controller_groups": {
             level_id: dict(sorted(data.BY_ID[level_id].controller_group.items()))
             for level_id in sorted({slot.level.level_id for slot in world.plan})

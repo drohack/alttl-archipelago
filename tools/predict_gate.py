@@ -1,4 +1,4 @@
-"""What will the release gate say? Answered in seconds, not fifteen minutes.
+"""What will the release gate say? Answered in seconds, without the game.
 
     py -3.13 tools/make-seed.py [--dlc]
     ALTTL_SEED_DIR=testserver/out-base py -3.13 tools/predict_gate.py
@@ -8,14 +8,10 @@ abilities and Skips come out of the seed, and the scheduler is a pure
 function. So the assertions that follow from the run itself can be
 computed before the game is ever launched.
 
-THE GATE'S OWN PRE-FLIGHT, NOT A SECOND MODEL. This asks
+The gate's own pre-flight, not a second model: this asks
 release_e2e.judge_seed - the production paper run the gate refuses a seed
-on and then follows visit for visit - and preflight_skips. It used to run
-tools/test_run_model.py's abstract model instead, which treated an
-unforceable level as forcing nothing at all: on 2026-09-28 it predicted a
-stall on Desktop Computer (whose parts the harness does force; only its
-completion needs a Skip) for a seed the gate's pre-flight cleared 15/15.
-Two models of one run can only ever disagree.
+on and then follows visit for visit - and preflight_skips. A separate model
+of the same run could only ever disagree with the gate.
 
 WHAT IT CANNOT PREDICT, listed rather than silently skipped: the
 connection, the arrow, the pause exit, solve exceptions, the error census,

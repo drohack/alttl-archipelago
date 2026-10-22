@@ -3,24 +3,30 @@
 Not a substitute for playing: solve: flips a controller's solved flag rather
 than moving pieces, so this exercises the PROGRESSION loop - checks fire, the
 server returns packs and abilities, more of the track opens - and not the
-puzzles themselves. That loop is where every bug this session found lived.
+puzzles themselves.
+
+    py -3.13 tools/playthrough.py [--keep]
+
+Needs the game running and connected. Prints three steps per level and a
+`Done:` line; stops at the credits unlock or after MAX_LEVELS levels.
 
 The loop is Play -> solve -> Menu -> Play, which is deliberately the set of
-routes that have been verified to work:
+routes known to work:
 
-- Play answers Gameplay_GameState.GetLevelIndex and opens the farthest slot
-  with something doable, so it advances on its own as the run progresses.
+- Play answers Gameplay_GameState.GetLevelIndex and opens the first slot
+  with something doable (Track.FirstPlayableSlot), so it advances on its own
+  as the run progresses.
 - The post-completion screen offers only Continue, Retry and Menu. Continue is
   NOT used: when the next slot is a daily-pool level the game routes it by kind
-  and drops the run onto the Daily Tidy page, which is a real bug and not
-  something the driver should paper over by accident.
+  and drops the run onto the Daily Tidy page, and the driver should not paper
+  over that by accident.
 - Clicking track cards is avoided too. It works, but only from a level select
   that is actually up, and after a completion it is not.
 
 Controls are pressed with `press:`, which dispatches a real pointer click.
 `clickbutton:` invokes Button.onClick and is not the same thing: the tutorial
-modal's confirm IS a Button, has nothing on onClick, and reported four
-successful clicks while staying on page 1 of 3.
+modal's confirm IS a Button but has nothing on onClick, so clickbutton: does
+nothing to it.
 
 This drives real saves - it beats levels - so it runs inside harness_env, which
 puts the player's save folder and BepInEx config back on exit. Pass --keep to
@@ -110,12 +116,12 @@ def main():
         # Clear anything modal, get to the title, then press Play.
         #
         # Both, in that order, because neither alone is enough. The Menu
-        # button is the real route out of the post-completion RetryUI, and
-        # setting Title_GameState does NOT escape that screen - Play then
-        # picked a slot and the game never left the retry UI, so it looked like
-        # Play was broken. But the Menu button does not exist on the Daily Tidy
-        # page, which is where a daily-pool level dumps the run, and there only
-        # menu:title gets out. Pressing a control that is absent is harmless.
+        # button is the real route out of the post-completion RetryUI;
+        # setting Title_GameState does NOT escape that screen, and Play then
+        # never leaves the retry UI. But the Menu button does not exist on the
+        # Daily Tidy page, which is where a daily-pool level dumps the run, and
+        # there only menu:title gets out. Pressing a control that is absent is
+        # harmless.
         dev("press:Confirm Button", 1.5)
         dev("press:Menu Button", 3.0)
         dev("menu:title", 2.5)
@@ -171,10 +177,9 @@ def main():
 
 if __name__ == "__main__":
     if "--keep" in sys.argv:
-        # An escape hatch, not a default. Some sessions exist precisely to
-        # leave a part-played run behind to inspect, and a harness that always
-        # deletes its own output cannot serve them - but the deletion has to be
-        # the thing you opt out of, or it is the thing that gets forgotten.
+        # An escape hatch, not a default: for a session meant to leave a
+        # part-played run behind to inspect. Restoring stays the default so
+        # it cannot be forgotten.
         print("-- --keep: the environment will NOT be restored --", flush=True)
         main()
     else:

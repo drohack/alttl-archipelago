@@ -3,10 +3,7 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// One Skip, from the press to the charge. droha, 2026-09-25: a Skip must
-/// work on every level - the game's own skip, or for a level it will not
-/// skip, release the locations, spend the Skip and go back to the level
-/// select - and it is spent exactly once, only when it did something.
+/// One Skip, from the press to the charge (SkipFlow).
 /// </summary>
 public class SkipFlowTests
 {
@@ -24,9 +21,9 @@ public class SkipFlowTests
     [Fact]
     public void ASkipTheGameCompletesInsideNeedsNothingMoreWhateverItsFlagSays()
     {
-        // Radial Dance Party, 2026-09-25: Skippable False, yet the game
-        // completed the skip inside SkipLevel and raised LevelSkipped. No
-        // fallback on top of that - it would charge a second time.
+        // Radial Dance Party: Skippable False, yet the game completes the
+        // skip inside SkipLevel and raises LevelSkipped. No fallback on top
+        // of that - it would charge a second time.
         var flow = new SkipFlow();
         flow.Request(3, 1, true);
 

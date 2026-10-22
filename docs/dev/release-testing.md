@@ -9,8 +9,8 @@ working tree; this is the only one that tests the artifacts.
 ## When to run it, and when not to
 
 **This is a release gate, not an iteration loop.** A real game, a real
-MultiServer, fifteen puzzles played to the credits: about 10 minutes (9.9 on
-2026-09-27, down from 18.9 that morning; see "Where the time went" below).
+MultiServer, fifteen puzzles played to the credits: about 10 minutes (see
+"Where the time went" below).
 
 ### What each mode covers
 
@@ -22,8 +22,8 @@ missed by it.
 | install from the release files, seed checked on paper | yes | yes | yes |
 | arrow session: the next-level arrow, the pause-menu Exit, two launches | yes | no | yes, and only this |
 | 15 puzzles played to the credits, goal reported and seen by the server | yes | yes | no |
-| ability locks on: gates met and refused (5 on the 2026-09-27 seed) | yes | no | - |
-| cat traps on: puzzles knocked over mid-solve (2 on that seed) | yes | no | - |
+| ability locks on: gates met and refused | yes | no | - |
+| cat traps on: puzzles knocked over mid-solve | yes | no | - |
 | checks asserted | 30 | 28 | 2 |
 
 `--quick` exists for iterating on the harness, where locks and traps are
@@ -52,7 +52,7 @@ fixed pauses and waits that could not end early:
 
 ## It moves only the way a player can
 
-Since 2026-10-01 every visit leaves and enters a level by the player's own
+Every visit leaves and enters a level by the player's own
 buttons, never a DevTools shortcut (`boot:`, `menu:title`, `replayselect`):
 
 - a finished level: the retry panel's Menu, then the pause menu's Levels;
@@ -66,19 +66,16 @@ buttons, never a DevTools shortcut (`boot:`, `menu:title`, `replayselect`):
 The old route (post-level Level Select, Close, a forced `menu:title`, then
 `boot:`) also pressed the post-level Level Select on a level the mod had
 already moved on from - a button no player can reach. It built the track
-twice and left it drawn over the title (the DLC gate of 2026-10-01). A test
+twice and left it drawn over the title. A test
 of a route no player takes is not a test of the mod. `boot_level` and
 `to_title` stay in `tools/release_e2e.py` for the probes, which measure one
 level; the gate's own functions (`play`, `check_arrow`, `to_track`,
 `open_slot`) are pinned by `test_scheduler.py` to use none of them.
 
-On 2026-09-08 it was run roughly twelve times to land one set of playtest
-fixes. In about ten of those the question was only "did this small change break
-progression or add an error", which needs none of the fifteen puzzles, the
-throwaway arrow session, or the goal report. It also reads badly at that size:
-cat traps and a live server make every run vary, so a flaky arrow session cost
-one run outright and muddied two others - noise mistaken for signal, because
-the instrument was much larger than the question.
+Most questions are only "did this small change break progression or add an
+error", which needs none of the fifteen puzzles, the throwaway arrow session,
+or the goal report. The full run also reads badly at that size: cat traps and
+a live server make every run vary, so noise is easily mistaken for signal.
 
 What to reach for instead is the smallest rung of the test ladder in
 `CLAUDE.md` that can see the bug: Core tests, the apworld suite, the fill
@@ -101,15 +98,16 @@ says why it passed over any other, for example:
 
 With the arrow check in the run (not `--quick`), a seed must also open with a
 slot that ends on the panel's arrow: one the session can finish. Generators
-count since 2026-10-01: every run level now ends the same way, by the
-panel's route, and the forced finish no longer relaunches a generator. A seed
+count: every run level ends the same way, by the panel's route, and the
+forced finish does not relaunch a generator. A seed
 whose opening holds only levels forcing cannot finish is skipped:
 
     seed N: no slot in the opening ends on the arrow (every one is a level
        forcing cannot finish), so the arrow check would test nothing
 
-`tools/make-seed.py` uses the same walk, so `test_harness_data.py` reads
-exactly the seed the gate will play. No seed in 20 clearing refuses the run.
+`tools/make-seed.py` uses the same walk and writes `testserver/out-base`
+(`out-dlc` with `--dlc`); pointed at it (`ALTTL_SEED_DIR=testserver/out-base`),
+`test_harness_data.py` reads exactly the seed the gate will play. No seed in 20 clearing refuses the run.
 `tools/predict_gate.py` then reads that seed's pre-flight as the assertions
 it implies.
 
@@ -118,9 +116,8 @@ every level forced alone by `tools/probe-forceable.py --all` (then
 `--recheck` and `--groups-rest`, about four hours on 2026-09-24): which
 levels forcing cannot finish, how long each takes to complete, which finish
 on one group and in what controller order, which register fewer controllers
-at load than the table lists. Every stop of the 2026-09-24 gates was one of
-those, found one full run at a time; `test_scheduler.py` now fails in
-milliseconds if the harness disagrees with the fixture. Re-measure when
+at load than the table lists. `test_scheduler.py` fails in milliseconds if
+the harness disagrees with the fixture. Re-measure when
 levels.json changes; `tools/probe-forceable.py [--dlc]` re-checks just one
 seed's levels. `--skip-all` adds each level's `skip` field: what the game's
 own SkipLevel does to it alone, with no run up.
@@ -131,22 +128,19 @@ in-game setup on its own, in about three minutes.
 
 ### It never goes to the Daily Tidy page
 
-A check of its own since 2026-10-01: the run's log must hold no
+A check of its own: the run's log must hold no
 `SetGameState: DailyTidy_GameState` and no daily-guard rescue. A player
-cannot open that page in a run, and every finished generator used to go
-there and be pulled out (the quick gate of 2026-10-01: 6 of 6). The mod now
-answers the game's own decision (`DailyDecision`), so the rescue is a
-backstop that should never run, and it warns when it does.
+cannot open that page in a run. The mod answers the game's own decision
+(`DailyDecision`), so the rescue is a backstop that should never run, and it
+warns when it does.
 
 ### No puzzle opens under the post-level panel
 
-A check of its own since 2026-10-02: no `Initialized Level:` while the game
-is still in `RetryUI_GameState`. Every route off the panel leaves that state
-first; a Skip on a level the game sends straight on (Cupcakes, Water
-Glasses) did not, and the next puzzle opened with the panel over it. The
-13:33 DLC gate that day passed with two of them because the harness
-recovered; the next stopped on one. Core `AfterPuzzleRoute` now keeps the
-game's own route for such a Skip.
+A check of its own: no `Initialized Level:` while the game is still in
+`RetryUI_GameState`. Every route off the panel leaves that state first; a
+Skip on a level the game sends straight on (Cupcakes, Water Glasses) would
+open the next puzzle with the panel over it, so Core `AfterPuzzleRoute` keeps
+the game's own route for such a Skip.
 
 ## Reading it while it runs
 
@@ -171,27 +165,25 @@ On each level it forces only what the mod has not greyed AND the seed's logic
 has reached (`not forcing X - the seed's logic has not reached it`), the same
 rule the paper plan uses. A group greyed although the table calls it free is
 an understated requirement, the kind that softlocks a seed, and shows up as
-the run falling behind its plan (Fruit Stickers, 2026-09-24). Radial Dance
+the run falling behind its plan (Fruit Stickers' Remove Stickers). Radial Dance
 Party registers nothing until a player starts it, so seeds holding it are
 passed over; it is played by hand.
 
 A Skip works on every level. With no run up, the game's own SkipLevel
 completes all 173 levels inside the call and raises LevelSkipped
-(`probe-forceable.py --skip-all`, 2026-09-25). In a run it will not skip a
+(`probe-forceable.py --skip-all`). In a run it will not skip a
 generator level: Pencils reads `Skippable` False there and nothing happens.
 So where the game has not skipped by the time SkipLevel returns and the level
 says it is not skippable, the mod releases every location on the card,
 spends the Skip and goes back to the run's track. The harness may buy a Skip
 on any level, and stops the run if one does nothing.
 
-**A short reproducer must do REAL solves.** Three were written during that
-session and all three used DevTools' `complete` instead of solving the
-controllers. `complete` does not produce the post-level state a real solve
-does, so `replayselect` did not land where it lands in a real run, and all
-three came back clean while the bug reproduced every time in the full e2e.
-Three false negatives in a row is what drove the twelve full runs.
+**A short reproducer must do REAL solves.** DevTools' `complete` does not
+produce the post-level state a real solve does, so `replayselect` does not
+land where it lands in a real run, and a reproducer built on `complete` comes
+back clean while the bug reproduces in the full e2e.
 
-`--quick` answers that question instead: the same fifteen puzzles, no
+`--quick` answers "did this edit break anything" instead: the same fifteen puzzles, no
 throwaway arrow session, ability locks and cat traps off, every correctness
 check kept - the error census, the
 mod-versus-harness reconciliation, the campaign-save isolation. What it gives
@@ -222,10 +214,10 @@ can the harness get past a level it cannot force-solve?
 not finish a PHASED one - PawPrints registers five controllers, all five
 solve, all five checks fire, and `PawPrintsPhaseLevel` still never raises
 `LevelComplete`, because its phase machine wants the real solve path. The mod
-is right to bank no Beaten token. Phased campaign levels became drawable in
-0.3.1, so a run that draws one used to stall for nineteen rounds and then fail
-six assertions that had nothing wrong with them. The gate spends a Skip
-instead, which since 0.3.1 finishes the slot and counts toward the credits.
+is right to bank no Beaten token. A run that draws a phased level would
+stall on it and fail assertions that have nothing wrong with them, so the
+gate spends a Skip instead, which finishes the slot and counts toward the
+credits.
 
 It loads `release_e2e.py` and calls the real `solve_level`, deliberately: the
 bug it guards against WAS a copy that had drifted out of step. Expect
@@ -283,7 +275,7 @@ abilities cannot see that. It is why an earlier TupperwareTower playthrough
 did not settle the question: it was done when that level's abilities were
 overstated.
 
-**Result, 2026-09-15.** Both levels beaten by hand, both with `0 locked`:
+**Result.** Both levels beaten by hand holding the declared set, both with `0 locked`:
 
 | Level | Held | Outcome |
 |---|---|---|
@@ -312,15 +304,13 @@ the same shape as every other finding in this file.
 The dump has to be taken with the mod **moved out of `BepInEx/plugins`
 entirely**, because the daily guard answers `IsDailyTidy` false while a run is
 active - a dump taken with the mod loaded reports zero daily levels and looks
-like proof there are none. That has already nearly been written into
-`levels.json` once. Renaming the folder does not disable it; BepInEx scans
+like proof there are none. Renaming the folder does not disable it; BepInEx scans
 every subdirectory.
 
-**`tools/levelsweep.py` does the parking now**, which is the half that used to
-be left to memory. It moves the folder out, launches with DevTools only, runs
-the command, closes, and then **reads the log back to prove the mod never
-logged a line** before restoring it. A person following the same steps cannot
-easily check that last part, and it is the part that failed.
+**`tools/levelsweep.py` does the parking.** It moves the folder out, launches
+with DevTools only, runs the command, closes, and then **reads the log back to
+prove the mod never logged a line** before restoring it. A person following
+the same steps cannot easily check that last part.
 
     py -3.13 tools/levelsweep.py --dump      # for check-game-facts.py
     py -3.13 tools/levelsweep.py --survey    # the prefab walk
@@ -336,13 +326,9 @@ So it is a release step, and it belongs here rather than in someone's memory:
 Skip it for a release that touched none of those three. Say so in the notes if
 you skip it, for the same reason as the hand-solve above.
 
-**Never copy a fresh sweep over `levels.json`.** A full sweep is a worse copy
-of that file than the one in the tree: it drops the phased controllers the
-2026-09-08 audit restored by hand and puts back the prefab ghosts it removed -
-measured 2026-09-17, it disagreed on five levels and the shipped side was right
-every time. Merge new rows in with `tools/merge-levels.py`, which appends only
-levels the table does not already have and refuses to write if an existing row
-would change.
+**Never copy a fresh sweep over `levels.json`**: it drops the phased
+controllers restored by hand and puts back the prefab ghosts. Merge new rows
+in with `tools/merge-levels.py`; see `level-data.md`.
 
 ### DLC
 
@@ -362,8 +348,7 @@ That last one has a failure mode worth knowing: a locked level does **not**
 throw or return false. `LevelManager.SetActiveLevel` redirects to the DLC level
 select and returns, so a broken gate looks like a puzzle that simply never
 opens. The probe is sized so a gated level is always drawn - twenty slots from
-Seeing Stars alone, measured 20 of 20 - rather than rolling seeds and hoping,
-which an earlier version did and missed twelve times running.
+Seeing Stars alone - rather than rolling seeds and hoping.
 
 ### The other in-game checks
 
@@ -372,7 +357,7 @@ are in [testing.md](testing.md):
 
 - **Hint Pages** - the erasing needs hands on a mouse.
 - **Cat traps** - worth re-reading for any release that touched `Traps.cs`:
-  the trap has been wrong three times, and each time it passed a test first.
+  a trap change can pass its tests and still be wrong in play.
 - **Ability locks** - run `tools/probe-lock-roundtrip.py` on any release that
   touched `AbilityLocks.cs` or `ObjectLock.cs`.
 - **Background Reset Token, navigation after a puzzle** - the checks listed
@@ -452,21 +437,20 @@ the whole file (Thunderstore refuses a text file over 100000 characters; the
 whole changelog is over 200000). It is not a GitHub asset.
 
 - **Upload the zip from the same run as the GitHub assets.** A rebuild from
-  the same source does not give byte-identical DLLs (1.0.0, 2026-10-02:
-  three of five differed), so a later rebuild would not be what GitHub
+  the same source does not give byte-identical DLLs, so a later rebuild would not be what GitHub
   players run.
 - Upload by hand at thunderstore.io (Upload), under the **drohack** team, to
   the "A Little to the Left" community, categories **Mods** and
   **AI Generated** (Thunderstore's Global Rules). The package:
   [drohack/A_Little_to_the_Left_Archipelago](https://thunderstore.io/c/a-little-to-the-left/p/drohack/A_Little_to_the_Left_Archipelago/);
-  1.0.0 was the first upload (2026-10-02). The package name cannot change.
+  The package name cannot change.
 - r2modman lists a new version once Thunderstore rebuilds the community's
   listing index (`/c/a-little-to-the-left/api/v1/package-listing-index/`;
-  about 30 minutes for 1.0.0) and the manager's own copy is refreshed
+  about 30 minutes) and the manager's own copy is refreshed
   (Settings, Refresh online mod list).
 - Then install and launch it once through r2modman. The game starts with
-  r2modman's doorstop arguments (checked 2026-09-30: title screen, no
-  dialog), unlike the Unity arguments in testing.md. An r2modman install
+  r2modman's doorstop arguments (title screen, no dialog), unlike the Unity
+  arguments in testing.md. An r2modman install
   runs from its profile, not the game folder: its log is
   `%APPDATA%/r2modmanPlus-local/ALittleToTheLeft/profiles/<profile>/BepInEx/LogOutput.log`,
   its config beside it, and it has no DevTools.
@@ -505,10 +489,10 @@ SKIP_REQUIREMENTS_UPDATE=1 python Generate.py --player_files_path <yaml dir> --o
 to install a drifted requirement and dies on EOF, which looks exactly like an
 unrelated failure.
 
-**5. Serve.**
+**5. Serve** (still in `Archipelago/`).
 
 ```
-SKIP_REQUIREMENTS_UPDATE=1 python Archipelago/MultiServer.py --port 38281 <out dir>/AP_*.zip
+SKIP_REQUIREMENTS_UPDATE=1 python MultiServer.py --port 38281 <out dir>/AP_*.zip
 ```
 
 **6. Play.** Launch the game by running the exe directly, no arguments. Open
@@ -519,7 +503,7 @@ name, and press Connect.
 
 | Claim | Where you see it |
 |---|---|
-| the mod loaded | `features live: save redirect, connection pane, track, skips, hints, navigation, daily guard, title screen, ability locks, card stars, section stars, overview strip, success stars, retry panel, steam achievements, cursor guard` in `BepInEx/LogOutput.log`, and no `PATCH FAILED` |
+| the mod loaded | `features live: save redirect, connection pane, track, skips, hints, navigation, daily guard, daily decision, title screen, ability locks, index hold, card stars, section stars, overview strip, success stars, retry panel, steam achievements, cursor guard, post-it cameras` in `BepInEx/LogOutput.log`, and no `PATCH FAILED` |
 | the seed came through | `connected. 15 puzzles, 2 packs of 5, beat 15 to unlock the credits` |
 | the track is gated | `track: 15 puzzles, 5 open, 2 packs` - five of fifteen, not all fifteen |
 | checks reach the server | `checks: sent 1, 0 still owed` |
@@ -555,33 +539,23 @@ mod. The ones worth knowing about, all recorded in comments at the site:
 - **A patched class does not mean a patch was installed.** `Plugin` patches
   class by class from a hand-written list, and a class that is never added to
   that list has NONE of its Harmony attributes applied - silently, with a
-  perfectly normal startup. `DlcGuard` shipped that way through the whole DLC
-  feature: two prefixes, neither ever installed, while the file accumulated
-  comments explaining why one of them "never fires". The game announced it at
-  every launch and nothing read the line:
-
-      features live: save redirect, connection pane, track, skips, hints,
-                     navigation, daily guard, title screen
-
-  Eight names, and `dlc guard` was not one of them. Two checks now cover it,
-  and BOTH are needed because each sees a failure the other cannot:
-  `tools/check-patches.py` reads the source and fails when a Harmony class is
-  never registered or a `Tick` is never called (it cannot see runtime), and
-  `release_e2e.patch_problem()` reads the launch and fails on `PATCH FAILED` /
-  `FEATURES DISABLED` or a missing feature (a class can be registered, carry
-  attributes, and still be refused at runtime - registering `DlcGuard`
-  produced `PATCH FAILED, dlc guard IS DISABLED: IL Compile Error`). Every
-  probe calls the second one before it measures anything.
+  perfectly normal startup; only the launch's `features live:` line shows it.
+  Two checks cover it, and BOTH are needed because each sees a failure the
+  other cannot: `tools/check-patches.py` reads the source and fails when a
+  Harmony class is never registered or a `Tick` is never called (it cannot
+  see runtime), and `release_e2e.patch_problem()` reads the launch and fails
+  on `PATCH FAILED` / `FEATURES DISABLED` or a missing feature (a class can be
+  registered, carry attributes, and still be refused at runtime). Every probe
+  calls the second one before it measures anything.
 - **A green build does not mean the game is running your code.** The deploy
   step cannot overwrite a loaded DLL, so building while the game is open
-  leaves a fresh `bin/Release/ALTTLArchipelago.dll` and a STALE one in
+  leaves a fresh `bin/Debug/ALTTLArchipelago.dll` (deploying builds are Debug)
+  and a STALE one in
   `BepInEx/plugins/`, and the build still prints "Build succeeded". Any test
   launched afterwards measures the old mod and reports a clean, plausible,
-  wrong answer. This cost a false negative on 2026-09-18: a check for the
-  thirteenth ability icon read `badges: loaded 12 ability icon(s)`, which was
-  a correct reading of a DLL that predated the icon. When a measurement
+  wrong answer. When a measurement
   disagrees with a change you just made, compare the mtime and size of the
-  deployed DLL against `bin/Release/` BEFORE debugging the change.
+  deployed DLL against `bin/Debug/` BEFORE debugging the change.
 - **A log line you care about can be consumed by an unrelated wait.** The pack
   announcement arrives mid-puzzle, so the harness re-derives progress from the
   whole transcript rather than the newest chunk.
@@ -590,28 +564,17 @@ mod. The ones worth knowing about, all recorded in comments at the site:
   screen, and `clicktrack` starts nothing until the track is the live one
   on screen. The gate reads the open menus, not the state, to decide its
   next press (`route_step`). DevTools `pause` enters `Menu_GameState` and
-  pauses the game, as a player's Esc does (measured against droha's Esc,
-  2026-10-01). Its old form only raised the menu-open event, which left the
-  state at `Gameplay_GameState`; a Reset or Skip from that menu then
-  switched to gameplay "already active" and nothing took the menu down,
-  a pause no player can reach. The gate no longer boots; the
-  notes below on `boot:` and the unwind apply to the probes that still do.
-- **The next-level arrow once poisoned the session it was pressed in.**
-  Measured as a pair, everything else identical: with a single press, 2 of 8
-  beaten and 103 exceptions; without one, 8 of 8 and none.
-
-  That was measured while the arrow launched through the mod's own
-  `GoToNext` (since deleted), which started a level without releasing the
-  previous one, and while the gate opened levels with `boot:`, whose teardown
-  only sees ACTIVE levels. The left-over level's `CheckWinCondition` stayed
-  subscribed to the event bus and the next level's solves died inside it.
-
-  Both causes are gone. The arrow is now the game's own `RetryMenu.NextLevel`
-  (Navigation lets the game advance), and since 2026-10-01 every run puzzle
-  with nothing left to find moves on through that same call, a dozen times a
-  gate, and the gate never boots. `check_arrow()` still verifies the arrow in
-  a session of its own, which also checks a fresh launch's pause-menu Exit;
-  merging the two would need a gate run to show it is safe.
+  pauses the game, as a player's Esc does; `pause:event` only raises the
+  menu-open event (see `devtools.md`). The gate does not boot; the notes
+  below on `boot:` and the unwind apply to the probes that do.
+- **A launch that does not release the previous level poisons the session.**
+  The left-over level's `CheckWinCondition` stays subscribed to the event bus
+  and the next level's solves die inside it. The arrow is the game's own
+  `RetryMenu.NextLevel` (Navigation lets the game advance), every run puzzle
+  with nothing left to find moves on through that same call, and the gate
+  never boots. `check_arrow()` still verifies the arrow in a session of its
+  own, which also checks a fresh launch's pause-menu Exit; merging the two
+  would need a gate run to show it is safe.
 
 - **A probe that boots unwinds to the TITLE after every puzzle, not just out
   of the level.** `replayselect` -> `menu:levels` -> `menu:title`, and only

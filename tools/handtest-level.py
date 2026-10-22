@@ -7,7 +7,7 @@
 
     --setup-only   serve the seed and stop; the player opens the game
     --locks-off    ability_locks false: the mod's lock code does nothing
-    --boot         for a game already open: set 720p, boot the level
+    --boot         for a game already open: boot the level (window size untouched)
     --keep-game    leave the game running; switch seeds from the mod's pane
     --in-run       want the level IN the run's opening, to open from the track
     --achievements the seed has the achievement checks (yaml `achievements`)
@@ -20,21 +20,19 @@ every setup. It is MultiServer's stdin: its console thread retries readline()
 at end of file, so a line appended later is read like `tail -f`. --grant
 appends `/send <slot> <Ability>` lines to it.
 
-WHY THIS IS THE ONLY INSTRUMENT THAT HAS NEVER BEEN WRONG. Four automated
-detectors were built on 2026-09-22 and three of them reported confident wrong
-answers across dozens of levels: a collider census, a `freeze` walking the
-wrong object list, and a `blocked` count that fused "gated" with "already
-placed". Every real correction that day came from droha playing a level, and
-the probes' only honest role was choosing WHICH level to play.
+Deliberately small: it generates a seed granting exactly the abilities asked
+for, serves it on the hand-test port, launches the game (session-muted by
+release_e2e.launch_game; DevTools `unmute` gives the sound back), sets 720p,
+boots the level from the title, checks exactly one level is loaded, and stops.
+What happens next is a person trying to do the puzzle.
 
-So this is deliberately small. It generates a seed granting exactly the
-abilities asked for, serves it, launches, boots the level, and stops. What
-happens next is a person trying to do the puzzle.
+Unless --keep-game, it closes the game and deletes every save_ap_* file in the
+save folder (harness_env.mod_files), a live seed's too; take a snapshot first.
 
 THE SEED. ability_locks ON, so the mod's real lock is what gates - not a
-DevTools freeze, which only disables colliders and answered "unreachable" for
-the wrong reason once already. starting_abilities 0 with start_inventory
-naming the ones to hold, so what is held is KNOWN rather than drawn.
+DevTools freeze, which only disables colliders. starting_abilities 0 with
+start_inventory naming the ones to hold, so what is held is KNOWN rather than
+drawn.
 
 THE QUESTION IS ALWAYS THE SAME: holding only these, can the group be
 FINISHED? Not touched, not dragged - finished. Reaching a piece and completing
@@ -120,8 +118,8 @@ def run_contains(seed_zip, index):
     """Whether the level under test is one of the run's own slots.
 
     If it is, the mod relaunches it with the run's seed the moment a boot
-    starts it, and the two launches together left a loading screen looping
-    (Water Glasses, 2026-09-23). So a hand test wants it OUT of the run.
+    starts it, and the two launches together can leave a loading screen
+    looping. So a hand test wants it OUT of the run.
     """
     with open(os.path.join(e2e.REPO, "apworld", "alttl", "data",
                            "levels.json"), encoding="utf-8") as fh:
@@ -148,17 +146,15 @@ def run_opens(seed_zip, index):
 def seed_for(abilities):
     """One generation seed per held set, so each hand test has its own save.
 
-    A single fixed seed gave every test the same save_ap_<slot>_<seed> file,
-    which could only be cleared with the game closed.
+    A single fixed seed would give every test the same save_ap_<slot>_<seed>
+    file, which can only be cleared with the game closed.
     """
     return 20260922 + zlib.crc32("+".join(sorted(abilities)).encode()) % 100000
 
 
 def main():
     # Flags stripped BEFORE the ability list, because Archipelago takes
-    # start_inventory names literally: "--setup-only" went straight into the
-    # yaml and generation died with "Item '--setup-only' ... is not a valid
-    # item name. Did you mean 'Swapping' (25% sure)".
+    # start_inventory names literally and fails generation on a flag.
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--grant" in sys.argv:
         if not args:
@@ -169,7 +165,8 @@ def main():
     index = int(args[0])
     abilities = args[1:]
 
-    # The player opened the game after --setup-only: set 720p, boot, stop.
+    # The player opened the game after --setup-only: boot, stop. Their window
+    # keeps its size (set_size=False).
     if "--boot" in sys.argv:
         # The game is running, so NOT before_launch (it deletes the log):
         # read once to skip everything already written.
@@ -179,13 +176,10 @@ def main():
 
     # --keep-game: the player switches seeds from the mod's own pane
     # (Disconnect, then Connect), which rebuilds the run from the new seed.
-    # droha, 2026-09-23, after four restarts in a row: "doesn't just
-    # connecting to a new server set the new seed/abilities?"
     keep = "--keep-game" in sys.argv
     # --in-run: the opposite of the default. For a level that is nearly
     # always drawn (the Seeing Stars generators), find a seed that OPENS it at
-    # the start instead, and let the player open it from the track. droha:
-    # "again do you need to generate a seed? can't you just load the level?"
+    # the start instead, and let the player open it from the track.
     in_run = "--in-run" in sys.argv
 
     print(f"[1/5] clearing the way", flush=True)
@@ -216,10 +210,8 @@ def main():
 
     # HOLDING EXACTLY WHAT WAS ASKED, checked in the seed itself. The
     # generator grants starting abilities when a run's opening is thin, and
-    # starting_abilities: 0 does not stop that. On 2026-09-23 the Fridge seed
-    # quietly granted Stacking - the one ability that run existed to withhold.
-    # So read the seed's slot_data, and move to the next seed if it grants
-    # anything beyond the request.
+    # starting_abilities: 0 does not stop that. So read the seed's slot_data,
+    # and move to the next seed if it grants anything beyond the request.
     seed = None
     for attempt in range(80):
         for name in os.listdir(OUT_DIR):
@@ -287,7 +279,7 @@ def main():
             break
         time.sleep(1)
     e2e.write_config()
-    e2e.write_devtools_config(mute=False)   # droha plays this one: keep the sound
+    e2e.write_devtools_config(mute=False)   # launch_game still mutes it
 
     if "--setup-only" in sys.argv:
         print("", flush=True)
@@ -326,26 +318,22 @@ def main():
     #
     # playerPrefs.resolution is a position in a list the game rebuilds per
     # monitor, so the same number is 1280x720 on one display and 1920x1080 on
-    # another - which is exactly why droha kept setting 720p and getting
-    # something else. The setting was never failing to persist; a
-    # non-portable number was persisting perfectly. `setres` takes a literal
-    # size and sidesteps the whole problem.
+    # another. `setres` takes a literal size and sidesteps that.
     #
     # Done AFTER connect so the mod's settings sync has already run, and left
-    # to the player's own next change to undo - droha: "i don't care if your
-    # tests set it back. but i just don't want it at 4k".
+    # to the player's own next change to undo.
     return setres_and_boot(log, index, abilities)
 
 
 def setres_and_boot(log, index, abilities, set_size=True):
-    """720p, then the level. Shared by a launch and by --boot.
+    """720p (only for a launch this tool made), then the level. Shared by a
+    launch and by --boot.
 
-    --boot exists because --setup-only leaves the launch to the player, and
-    that path used to skip this step entirely: droha opened the game for a
-    hand test on 2026-09-23 and got 4K again.
+    --boot is the second half of --setup-only, which leaves the launch to the
+    player.
     """
-    # A game the PLAYER opened keeps the player's size (droha set 1920x1080);
-    # only a launch this tool made is forced to 720p.
+    # A game the PLAYER opened keeps the player's size; only a launch this
+    # tool made is forced to 720p.
     if set_size:
         print("[5/5] setting the window to 720p", flush=True)
         e2e.dev("setres:1280x720", settle=3.0)
@@ -354,8 +342,8 @@ def setres_and_boot(log, index, abilities, set_size=True):
                 print("      " + line.split("] ", 1)[-1], flush=True)
 
     # TITLE FIRST. Booting over a FINISHED level loads the new one twice, and
-    # one copy can survive every cleanup until the game restarts (Spoons and
-    # Record Player, 2026-09-23). From the title a boot has always been clean.
+    # one copy can survive every cleanup until the game restarts. Booting
+    # from the title avoids that case.
     print(f"      booting index {index} (via the title)", flush=True)
     log.new()
     e2e.dev("menu:title", settle=3.0)
@@ -365,11 +353,9 @@ def setres_and_boot(log, index, abilities, set_size=True):
         if "waiting on" in line or "locks: " in line:
             print("      " + line.split("] ", 1)[-1], flush=True)
 
-    # EXACTLY ONE LEVEL, or nobody plays. 2026-09-23: a --boot from the title
-    # screen left two MedicineCabinet(Clone)s alive, and droha found it before
-    # any tool did: "i've got multiple levels loaded again.... please stop
-    # doing that". Two live copies means two sets of drop targets, so any
-    # verdict from that session would be worthless.
+    # EXACTLY ONE LEVEL, or nobody plays. Even a boot from the title can leave
+    # two copies alive, and two live copies means two sets of drop targets, so
+    # any verdict from that session would be worthless.
     e2e.dev("livelevels", settle=2.0)
     count = None
     for line in log.new().splitlines():

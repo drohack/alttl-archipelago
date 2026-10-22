@@ -7,8 +7,8 @@ the crop needs adjusting; the raw frames under docs/images/raw do not change.
 The box is in pixels of a 1920x1080 frame. The mod's overlay is scaled to that
 same reference, so the strip lands in the same place at any 16:9 window size:
 a 16:9 frame is cropped at its own size with the box scaled to it, then
-scaled down to the box's size (always a 400x190 strip), and any other shape is scaled to 1920x1080 first rather than
-cropped blind.
+scaled down to the box's size, and any other shape is scaled to 1920x1080
+first rather than cropped blind.
 
     py -3.13 tools/crop-ability-strip.py [shot name ...]
 
@@ -65,10 +65,8 @@ def main():
     if not os.path.isdir(RAW):
         raise SystemExit(f"no frames in {RAW} - run capture-ability-strip.py")
 
-    # Named shots only, when asked. The raw frames are whatever was captured
-    # last, and the two strips and the DLC icon come from DIFFERENT runs - so
-    # regenerating all three from one set of frames is usually wrong. Passing
-    # a name is how you say which one you actually mean.
+    # Named shots only, when asked: the two strips and the DLC icon come from
+    # different runs (see the module docstring).
     wanted = set(sys.argv[1:])
     shots = [s for s in SHOTS if not wanted or s[0] in wanted]
     unknown = wanted - {s[0] for s in SHOTS}

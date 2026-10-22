@@ -6,22 +6,21 @@ namespace ALTTLArchipelago.Core;
 /// <summary>
 /// Everything the server told us last time, so the run can start without it.
 ///
-/// The problem this solves: an unreachable server at launch used to mean no
-/// run at all. Ready never fired, so the track never went up, and the player
-/// got the vanilla game with a finished campaign sitting in a save they could
-/// not reach. A mid-session drop, meanwhile, keeps playing perfectly well. The
-/// two cases disagreed for no reason.
+/// Without it an unreachable server at launch would mean no run at all: Ready
+/// never fires, so the track never goes up, while a mid-session drop keeps
+/// playing perfectly well. This makes the two cases agree.
 ///
-/// TWO THINGS ARE CACHED, and the second is easy to miss. slot_data alone
-/// brings the run up with zero packs and no abilities - a locked track, which
-/// is worse than no track. The received ITEM LIST is what makes an offline
-/// start the same run the player left.
+/// THE ITEM LIST IS CACHED TOO, and it is the part easy to miss. slot_data
+/// alone brings the run up with zero packs and no abilities - a locked track,
+/// which is worse than no track. The received ITEM LIST is what makes an
+/// offline start the same run the player left; Checked makes it show the
+/// same cards.
 ///
 /// Caching items is safe because of a property the mod already relies on:
 /// Inventory counts the whole list from scratch on every change rather than
-/// reacting to arrivals, and the session boundary clears the list before the
-/// socket opens. So when a server is finally reached it REPLACES this list
-/// rather than adding to it - the same property that fixed pack doubling.
+/// reacting to arrivals, and the session boundary (Inventory.NewSession)
+/// clears the list at the new session's first item or Ready. So when a
+/// server is finally reached it REPLACES this list rather than adding to it.
 ///
 /// Only the last session is kept. An offline start has to choose a run before
 /// it can know a seed, and "the one you were just playing" is the only answer
@@ -80,8 +79,8 @@ public sealed class CachedSession
     /// <summary>
     /// The locations the server had (CheckLedger.ServerCheckedForSaving), so
     /// an offline start shows the cards, stars and goal count the online run
-    /// showed. Restored as collected, never owed. Empty in a cache written
-    /// before this field existed.
+    /// showed. Restored as collected, never owed. Empty in a cache that does
+    /// not carry the field.
     /// </summary>
     [JsonPropertyName("checked")]
     public List<string> Checked { get; set; } = new();

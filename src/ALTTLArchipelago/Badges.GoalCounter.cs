@@ -20,9 +20,9 @@ internal static partial class Badges
     /// <summary>
     /// How far along the goal is, on the level select.
     ///
-    /// droha asked for a "levels beaten / needed" counter: the number only
-    /// appeared in a toast that scrolls away, so the one screen where you
-    /// decide what to play next never said how close you were.
+    /// Otherwise the number appears only in a toast that scrolls away, and the
+    /// one screen where you decide what to play next never says how close you
+    /// are.
     ///
     /// READS THE GOAL, not the beaten count. A star seed wants stars, one per
     /// solution found, and a counter that always said "beaten" would be
@@ -68,9 +68,8 @@ internal static partial class Badges
 
         _counter.gameObject.SetActive(true);
 
-        // THE STAR GOAL GETS THE STAR, not the word. droha: "for star goal we
-        // should have 0/50 [star icon]s instead of it saying stars or beaten."
-        // It is the game's own level-select star, the one a card lights for
+        // THE STAR GOAL GETS THE STAR, not the word: "0 / 50" and a star
+        // icon. It is the game's own level-select star, the one a card lights for
         // each solution found, so the counter and the cards are plainly
         // counting the same thing (CheckRouter.RunStars).
         //
@@ -101,12 +100,10 @@ internal static partial class Badges
     /// <summary>
     /// Borrow the level select's own star for the counter.
     ///
-    /// By name from the loaded sprites, which is how FindStar below reaches
-    /// the same art on a card - except that one scans a LevelIcon's children
-    /// and there is no card here to scan. The names were read out of the
-    /// running game with the DevTools `sprites` command rather than guessed:
-    /// that command exists because this file's history contains two wrong
-    /// guesses at a sprite name.
+    /// By name from the loaded sprites, which is how FindStar (Badges.Cards.cs)
+    /// reaches the same art on a card - except that one scans a LevelIcon's
+    /// children and there is no card here to scan. The names were read out of
+    /// the running game with the DevTools `sprites` command.
     ///
     /// Several candidates, in preference order. The level-select star first
     /// because matching the card is the whole point; the others are there so
@@ -145,9 +142,8 @@ internal static partial class Badges
     /// <summary>
     /// The first loaded sprite matching any of these names, or null.
     ///
-    /// FindObjectsOfTypeAll because a sprite on an inactive object is still
-    /// a perfectly good sprite, and the level select is inactive at the
-    /// moment this runs.
+    /// FindObjectsOfTypeAll because it also returns sprites that only
+    /// inactive objects use, which a search of active objects would miss.
     /// </summary>
     private static Sprite? FindSpriteNamed(params string[] names)
     {

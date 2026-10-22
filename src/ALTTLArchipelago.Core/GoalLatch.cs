@@ -10,34 +10,28 @@ namespace ALTTLArchipelago.Core;
 /// - REPORT, for the server: sent once per session, and re-attempted on the
 ///   next one until it lands.
 ///
-/// THIS LATCH CANNOT CLOSE ON AN ACKNOWLEDGEMENT, and it used to claim it did.
-/// The client library exposes SetGoalAchieved with no async or callback form,
-/// so "the send left" is the strongest signal available and nothing can wait
-/// for more. What makes that safe is the other half: the credits-played flag
-/// is persisted, so a reconnect re-arms this latch and sends again, and a
-/// repeated goal is idempotent to the server. Re-attempting until it sticks is
-/// the compensation for having no ack - not a comment claiming one exists.
+/// THIS LATCH CANNOT CLOSE ON AN ACKNOWLEDGEMENT. The client library exposes
+/// SetGoalAchieved with no async or callback form, so "the send left" is the
+/// strongest signal available and nothing can wait for more. What makes that
+/// safe is the other half: the credits-played flag is persisted, so a
+/// reconnect re-arms this latch and sends again, and a repeated goal is
+/// idempotent to the server. Re-attempting until it sticks is the
+/// compensation for having no ack.
 ///
 /// The condition is "nothing left to beat AND the Credits item is held". That
 /// opens the credits card and is said to the player at once.
 ///
-/// REPORTING WAITS FOR THE CREDITS TO BE PLAYED, AND ONLY FOR THAT. This used
-/// to fire at the same instant, on the reasoning that a finished seed is
-/// finished and a multiworld should not wait on someone watching an animation.
-/// In play it read as the run ending without an ending: droha beat the puzzle
-/// that granted the item and "that instant it said i completed the game. I
-/// didn't have to go out and play the credits at all", with the credits card
-/// left on the track as something already made pointless.
+/// REPORTING WAITS FOR THE CREDITS TO START, AND ONLY FOR THAT: the card
+/// loading (Credits.NotePlayed). Reporting at the same instant would end the
+/// run without an ending, leaving the credits card on the track as something
+/// already made pointless. So the ending is something you do: reach the card
+/// and click it.
 ///
-/// So the ending is something you do: reach the card, click it, watch it.
-///
-/// NO TIMEOUT. A five-minute fallback was built first and then removed on
-/// droha's explicit call - "there should be no fallback. the user needs to
-/// click on the credits level to finish". A run that reports itself after a
-/// wait is the same run ending on its own that this change exists to stop; it
-/// would just do it more quietly. The cost is real and accepted: a player who
-/// wins and never plays the credits never reports, and a multiworld waiting on
-/// that slot waits.
+/// NO TIMEOUT, by design: the player has to click the credits level to
+/// finish. A run that reports itself after a wait is the same run ending on
+/// its own, just more quietly. The cost is accepted: a player who wins and
+/// never plays the credits never reports, and a multiworld waiting on that
+/// slot waits.
 /// </summary>
 public sealed class GoalLatch
 {
@@ -47,8 +41,8 @@ public sealed class GoalLatch
 
     /// <param name="creditsAlreadyPlayed">
     /// True when the run's saved state says the credits were played in an
-    /// earlier session. Without this a reconnect or relaunch lost the fact and
-    /// the goal could never be reported - see RunState.CreditsPlayed.
+    /// earlier session. Without this a reconnect or relaunch would lose the
+    /// fact and the goal could never be reported - see RunState.CreditsPlayed.
     /// </param>
     public GoalLatch(bool creditsAlreadyPlayed)
     {
@@ -60,9 +54,8 @@ public sealed class GoalLatch
 
     /// <summary>
     /// Should the player be told the credits are open, right now? True at most
-    /// once per latch, and never once they have been played: "play them to
-    /// finish the run" on a finished run was every session start's toast,
-    /// offline and online (the 0.4.3 run).
+    /// once per latch, and never once they have been played, or every session
+    /// start on a finished run would say "play them to finish the run".
     /// </summary>
     public bool ShouldAnnounce(int remaining, bool hasCreditsItem)
     {
@@ -83,8 +76,8 @@ public sealed class GoalLatch
     /// Should the goal be sent to the server right now?
     ///
     /// Ask every poll while it returns true. It keeps returning true until
-    /// <see cref="Sent"/> confirms one landed, because the run can be won while
-    /// disconnected and a send that never left is not a report.
+    /// <see cref="Sent"/> records that one left, because the run can be won
+    /// while disconnected and a send that never left is not a report.
     ///
     /// Won is not enough on its own: the credits have to have been played.
     /// There is no clock here and no wall-clock read anywhere in this type,

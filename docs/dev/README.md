@@ -75,7 +75,7 @@ The full ladder, with the cost of each rung, is in `CLAUDE.md`.
 `.github/workflows/ci.yml` runs, with no game installed: Core built and
 tested; the version check, SlotData defaults, `check-docs.py`,
 `check-patches.py` and `check-devtools.py`; an ASCII-only scan of every
-source and doc file; the world's unit tests and fill stress against the
+`.md`, `.cs`, `.py`, `.csproj`, `.yml`, `.yaml` and `.json` file; the world's unit tests and fill stress against the
 minimum and latest Archipelago releases; Archipelago's own world compliance
 suite; the packaged `.apworld` loading and generating a real seed; and a check
 that packaging refuses a version mismatch.

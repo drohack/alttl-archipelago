@@ -24,11 +24,9 @@ internal static partial class Badges
     /// <summary>
     /// The tiles, in the same order as _pillOrder.
     ///
-    /// HELD, NOT LOOKED UP BY INDEX. The repaint used to walk the strip's
-    /// children by position, which was true right up until a backing panel
-    /// was added as the first child - and then every icon drew under its
-    /// neighbour's label. Books appeared over SWP's slot reading STK, and
-    /// the twelfth tile had nothing in it at all. An index into a child
+    /// HELD, NOT LOOKED UP BY INDEX. Walking the strip's children by position
+    /// breaks as soon as anything else (a backing panel) is a child: every
+    /// icon would draw under its neighbour's label. An index into a child
     /// list is a fact about the hierarchy; this is a fact about the strip.
     /// </summary>
     private static readonly List<RectTransform> _pillTiles = new();
@@ -48,15 +46,9 @@ internal static partial class Badges
     /// <summary>
     /// Three letters per mechanic. Short enough to fit, long enough to guess.
     ///
-    /// LETTERS FIRST, ICONS LATER, and both in the end.
-    /// droha's call was to build the pills with text first and then go looking
-    /// for icons, because the game's own sprites are borrowed by name and that
-    /// had twice been guessed wrong in this file. The looking was done with the
-    /// DevTools `sprites` and `spriteexport` commands, and it succeeded: the
-    /// mod now ships thirteen icons of its own as embedded resources, which
-    /// LoadPillArt draws. See docs/reference/ability-icons.md for where each picture
-    /// came from. The letters stayed: they are the caption UNDER each icon, so
-    /// a picture nobody recognises still names its mechanic.
+    /// They are the caption UNDER each icon (LoadPillArt draws the icons), so
+    /// a picture nobody recognises still names its mechanic. See
+    /// docs/reference/ability-icons.md for where each picture came from.
     /// </summary>
     private static readonly Dictionary<string, string> PillText =
         new(StringComparer.Ordinal)
@@ -79,28 +71,26 @@ internal static partial class Badges
         };
 
     /// <summary>
-    /// A borrowed item sprite per mechanic, and how it was chosen.
+    /// The icon per mechanic (a PNG shipped in Icons/, LoadPillArt), and how
+    /// it was chosen.
     ///
     /// THE GAME HAS NO ABILITY ART. Abilities are the mod's invention, so
     /// there is nothing to look up - the Icon- family is per-LEVEL card art,
-    /// not per-mechanic. What the game does have is a large set of small
-    /// single-object badge sprites, and those are what these are.
+    /// not per-mechanic. The pictures are single objects from the game's own
+    /// art (docs/reference/ability-icons.md).
     ///
-    /// CHOSEN BY LOOKING, not by reading names. droha: "look for ones easy
-    /// to distinguish at a glance." A name says nothing about silhouette or
-    /// how something reads at twenty pixels, so the DevTools `spritegrid`
-    /// command drew batches of candidates on screen at full size and at
-    /// icon size, and three rounds of that threw out everything thin or
-    /// low-contrast - a hammer, nails, callipers, a key, dice and scissors
-    /// all vanish when small - and everything that collided with a
-    /// neighbour on colour.
+    /// CHOSEN BY LOOKING, not by reading names, to be easy to tell apart at a
+    /// glance. A name says nothing about silhouette or how something reads at
+    /// twenty pixels, so candidates were drawn on screen with the DevTools
+    /// `spritegrid` command at full size and at icon size, and everything thin
+    /// or low-contrast - a hammer, nails, callipers, a key, dice and scissors
+    /// all vanish when small - and everything that collided with a neighbour
+    /// on colour was left out.
     ///
     /// The mapping is a metaphor, not a fact, which is why the letters stay
-    /// underneath. Two coins changing hands for Swapping, a record for
-    /// Rotating because it spins, a floppy disk for Gadgets, a sponge for
-    /// Tidying, a box for Drawer, gem shards for Jigsaw because they fit
-    /// together. Nobody would guess all twelve; with the label under each
-    /// one nobody has to.
+    /// underneath: a record for Rotating because it spins, a lightbulb for
+    /// Gadgets, a breadtag for Tidying, gingerbread for Jigsaw. Nobody would
+    /// guess them all; with the label under each one nobody has to.
     /// </summary>
     private static readonly Dictionary<string, string> PillSprite =
         new(StringComparer.Ordinal)
@@ -138,23 +128,20 @@ internal static partial class Badges
     /// Load the ability icons from PNGs shipped inside this DLL.
     ///
     /// SHIPPED RATHER THAN FOUND, and that is the whole reason this is
-    /// simple. Six of the twelve are objects out of the puzzles that use
-    /// each mechanic, and those are Addressable assets: the game loads a
+    /// simple. Several are objects out of the puzzles that use each
+    /// mechanic, and those are Addressable assets: the game loads a
     /// level's art when the level opens and releases it when it closes. So
     /// they are not in memory on the level select, which is the one screen
-    /// that needs them - measured, six of twelve resolved there and the
-    /// other six drew as lettered plates.
+    /// that needs them. Taking them as they pass and holding a reference
+    /// would fill the strip in only as the player happened to visit the right
+    /// puzzles.
     ///
-    /// The alternative was to take them as they passed and hold a reference,
-    /// which meant the strip filled in gradually as a player happened to
-    /// visit the right puzzles. droha: "can we just save those as png and
-    /// use them in game? That way we don't have to do all this run around."
-    ///
-    /// WHERE EACH ONE CAME FROM. Six are badge elements, which are the small
-    /// item pictures that sit on a badge rather than an assembled badge, so
-    /// the badges themselves stay free for whatever they might become. Six
-    /// are objects lifted out of a puzzle that uses that mechanic and
-    /// nothing else, so the picture and the lock mean the same thing:
+    /// WHERE EACH ONE CAME FROM (docs/reference/ability-icons.md). Six are
+    /// badge elements, which are the small item pictures that sit on a badge
+    /// rather than an assembled badge, so the badges themselves stay free for
+    /// whatever they might become. Seven are objects lifted out of a puzzle
+    /// built around that mechanic, so the picture and the lock mean the same
+    /// thing:
     ///
     ///   Books        Badge1-Books2        badge element
     ///   Cartridges   Badge2-NES           badge element
@@ -168,6 +155,7 @@ internal static partial class Badges
     ///   Drawer       Drawer-Top+Bottom    Tool Drawer (Drawer Chores)
     ///   Wreath       Wreath               Wreath (Good Tidings)
     ///   Gingerbread  GingerbreadMan       Cookies Jigsaw (Good Tidings)
+    ///   Pizza        Pizza                Pizza (Seeing Stars)
     /// </summary>
     private static void LoadPillArt()
     {
@@ -219,16 +207,14 @@ internal static partial class Badges
         }
         catch (Exception e)
         {
-            // The strip falls back to lettered plates, which is what it
-            // looked like before there was any art at all.
+            // The strip falls back to lettered plates.
             Plugin.Logger.LogWarning($"badges: could not load the icons: {e.Message}");
         }
     }
 
     // Sized against a 1280x720 window, which is where this was judged by
     // eye. The overlay scales a 1920 reference down by two thirds, so 54
-    // here is about 36 real pixels. At the 34 it was first built with, the
-    // art landed at 23 pixels and most of the point of having art was lost.
+    // here is about 36 real pixels; much smaller and the art stops reading.
     private const float PillWidth = 58f;
 
     private const float PillHeight = 72f;
@@ -247,7 +233,7 @@ internal static partial class Badges
     /// Tiles per row. Twelve in a line is a long thin ribbon across the top
     /// of the screen; six by two is a block the eye takes in at once, and it
     /// leaves the corner it sits in looking like one thing rather than a
-    /// banner. droha's call.
+    /// banner.
     ///
     /// The row count is derived, not fixed, so a seed carrying Seeing Stars'
     /// Distributing wraps to a third row by itself - six, six and one.
@@ -284,11 +270,9 @@ internal static partial class Badges
     }
 
     /// <summary>
-    /// Which mechanics you hold, as a row of pills on the level select.
-    ///
-    /// droha: "show ability locks on the level select - icons for the twelve
-    /// mechanics, so you can see at a glance which you hold." Until now the
-    /// only way to know was to open a puzzle and see what was greyed out.
+    /// Which mechanics you hold, as a row of pills on the level select, so you
+    /// can see at a glance without opening a puzzle to find what is greyed
+    /// out.
     ///
     /// ALL OF THEM, ALWAYS, with the locked ones dimmed rather than absent.
     /// The strip never changes width, so a pill does not move under your eye
@@ -374,15 +358,13 @@ internal static partial class Badges
     /// Ordered by Core.Abilities.StripOrder, alphabetically with the DLC
     /// mechanic last, rather than by the dictionary. Only this seed's
     /// mechanics get a pill, so a seed without some has a shorter strip and
-    /// the rest close up: compact, droha's call (2026-09-30), over fixed
-    /// slots. Returns false if the pieces are not ready yet, and the poll
-    /// tries again.
+    /// the rest close up: compact rather than fixed slots. Returns false if
+    /// the pieces are not ready yet, and the poll tries again.
     ///
     /// Every DLC mechanic is in StripOrder too: a DLC mechanic is an ability
-    /// item like any other and needs a pill. Iterating the base twelve would
-    /// have drawn a strip with no Distributing pill while the item existed and
-    /// gated DLC2 Pizza, so the one thing the strip is for - seeing what you
-    /// hold - would have been silently wrong for that mechanic.
+    /// item like any other and needs a pill. Iterating only the base twelve
+    /// would leave no Distributing pill while the item exists and gates DLC2
+    /// Pizza.
     /// </summary>
     private static bool BuildPills()
     {
@@ -408,11 +390,8 @@ internal static partial class Badges
         _pills.anchorMin = new Vector2(0f, 1f);
         _pills.anchorMax = new Vector2(0f, 1f);
         _pills.pivot = new Vector2(0f, 1f);
-        // CENTRED IN THE GAP, not just clear of it. At the left edge the
-        // strip sat on top of the level select's own X - droha: "the icons
-        // cover up the X in the level select, if they can fit between that
-        // and the chapter headers that would be nice... can they be centered
-        // between the X and chapter 1 title?"
+        // CENTRED IN THE GAP between the level select's own X and the first
+        // chapter heading, so it covers neither.
         //
         // Measured off the screen at 1280x720 and converted to these units,
         // which are a 1920 reference: the X ends near 187 and the chapter
@@ -457,8 +436,8 @@ internal static partial class Badges
             // than to a square. These pictures are not square - the egg
             // carton is five times wider than it is tall - and a square box
             // with preserveAspect centres the drawing inside it, so a flat
-            // object floated in the middle of its tile with a gap under it.
-            // droha: "the egg carton should be bottom aligned, not top."
+            // object would float in the middle of its tile with a gap under
+            // it.
             //
             // Fitting the rect to the art and pinning it to the bottom puts
             // every icon on one baseline, which is also how the objects sit

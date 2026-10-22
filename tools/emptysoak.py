@@ -1,21 +1,26 @@
 """Hammer level loads looking for the blank-level bug.
 
-The bug: a level opens with nothing in it and every input ignored. It has never
-been reproduced on demand, so there is nothing to fix from. Checks.cs already
-arms a watchdog that logs "LEVEL LOADED EMPTY: <id>" when a level comes up with
-no objects; this just gives it many chances to fire.
+    py -3.13 tools/emptysoak.py
 
-Deliberately hostile ordering. The one report we have came from opening a later
-card after moving around the menus, and levels that load slowly are the obvious
-suspects, so this interleaves heavy and light levels and re-visits rather than
-walking the table in order. A soak that only ever loads levels the same way
-reproduces only the paths that already work.
+The bug: a level opens with nothing in it and every input ignored. It has
+never been reproduced on demand. Checks.cs arms a watchdog that logs
+"LEVEL LOADED EMPTY: <id>" when a level comes up with no objects; this gives
+it many chances to fire. The game must be open with DevTools loaded and a
+run started, online or offline: the watch runs only while one is active
+(Checks.TickEmptyLevelWatch).
+SOAK_ROUNDS, SOAK_PER_ROUND and SOAK_DWELL (env) set the rounds, loads per
+round and seconds per level.
 
-Reports every empty hit AND the total loads attempted, because "no hits" is only
-meaningful next to how many chances it had.
+Deliberately hostile ordering: it interleaves heavy and light levels and
+re-visits, shuffled, rather than walking the table in order. A soak that only
+ever loads levels the same way reproduces only the paths that already work.
+
+Reports every empty hit AND the total loads attempted, because "no hits" is
+only meaningful next to how many chances it had.
 
 Boots levels directly, which writes save state, so it runs inside harness_env
-and puts the save folder and BepInEx config back on exit.
+and puts the save folder and BepInEx config back on exit (and closes the
+game; see harness_env.Environment).
 """
 import json
 import os
@@ -97,16 +102,8 @@ def main():
             dev(f"boot:{idx}")
             loads += 1
             # Dwell longer than the watchdog's own threshold, or this proves
-            # nothing.
-            #
-            # Checks.cs only reports a level empty after it has stayed empty for
-            # a CONTINUOUS 6 seconds, ticked once a second. The first version of
-            # this soak moved on after 0.4 to 1.2 seconds, so the counter never
-            # reached 6 and the watchdog could not have fired however broken the
-            # level was. It ran 40 loads and reported "0 empty", which was not a
-            # result - it was the harness measuring nothing and saying it was
-            # fine. Hostile ordering is still worth having, but not at the cost
-            # of making the detector unreachable.
+            # nothing: Checks.cs only reports a level empty after it has stayed
+            # empty for a CONTINUOUS 6 seconds, ticked once a second.
             time.sleep(DWELL)
             out = log.new()
             if "LEVEL LOADED EMPTY" in out:

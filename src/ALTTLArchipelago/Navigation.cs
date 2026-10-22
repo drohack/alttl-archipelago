@@ -13,10 +13,10 @@ namespace ALTTLArchipelago;
 /// The game answers that CONTEXTUALLY, from where the level came from: finish
 /// an archive puzzle and you go back to the Archive, finish a daily one and you
 /// go to Daily Tidy. That is exactly right in vanilla and exactly wrong here,
-/// because a run is drawn from all three sources at once. In play it meant
-/// beating a puzzle dropped you on the Archive page - which looks like a broken
-/// level select, with no chapters and the wrong levels on it, and reads as a
-/// bug in the track rather than as a different screen.
+/// because a run is drawn from all three sources at once. Left alone, beating
+/// a puzzle can drop you on the Archive page - which looks like a broken level
+/// select, with no chapters and the wrong levels on it, and reads as a bug in
+/// the track rather than as a different screen.
 ///
 /// While a run is on, every puzzle belongs to the run, so every puzzle returns
 /// to the run's track.
@@ -45,11 +45,9 @@ internal static class Navigation
     /// Any ordinary campaign level, used only as the level we claim to be
     /// leaving so the game routes us to the campaign track.
     ///
-    /// PREFERABLY ONE THE RUN DOES NOT CONTAIN. This used to take the first
-    /// campaign level it found - index 1, Cat Frame - and that was safe only
-    /// by accident: campaign levels were almost never in a seed, because 57 of
-    /// the 69 could not be drawn at all. Now that the campaign is a rollable
-    /// source, the first one found is quite often one of the run's own cards.
+    /// PREFERABLY ONE THE RUN DOES NOT CONTAIN. The campaign is a rollable
+    /// source, so the first campaign level found (index 1, Cat Frame) is
+    /// quite often one of the run's own cards.
     ///
     /// That matters because this level is handed to GoToLevelSelectForLevel on
     /// every pause-menu Levels press, which can leave it as the active level
@@ -60,7 +58,7 @@ internal static class Navigation
     ///
     /// A level outside the run cannot be mistaken for a slot, so prefer one.
     /// Falling back to any campaign level if the run somehow holds them all is
-    /// fine: the old behaviour is still better than no route to the track.
+    /// fine: that is still better than no route to the track.
     /// </summary>
     private static LevelInterface? CampaignLevel(LevelManager? manager)
     {
@@ -159,10 +157,9 @@ internal static class Navigation
                 // Hint is restored too. The game hides it while a level is
                 // still loading, so opening the pause menu early - which is
                 // exactly what someone does when they already know the puzzle
-                // - showed a menu with no Hint entry at all, and it only
-                // appeared after resuming and pausing again. On a puzzle with
-                // no hint the entry now reads "no hint" rather than being
-                // absent, which is a better answer than silence either way.
+                // - would show no Hint entry until resuming and pausing again.
+                // On a puzzle with no hint the entry reads "no hint" rather
+                // than being absent, which is a better answer than silence.
                 var wanted = child.name.StartsWith("Levels", StringComparison.Ordinal)
                              || isSkip || isHint;
                 if (!wanted || child.gameObject.activeSelf) continue;
@@ -277,8 +274,7 @@ internal static class Navigation
     /// Recolour the pause screen, if the player has been sent a Background
     /// Change Trap.
     ///
-    /// Two things about finding it are not obvious, and both were got wrong
-    /// first:
+    /// Two things about finding it are not obvious:
     ///
     /// It is NOT a sibling of the buttons. The pause menu is laid out as
     /// Main Menu/Buttons beside Main Menu/Theme/&lt;theme&gt;/Background, so
@@ -332,17 +328,17 @@ internal static class Navigation
     /// What to put beside the Hint entry: how many are held, or a plain note
     /// that this puzzle has no hint to uncover in the first place.
     ///
-    /// Saying "no hint" matters more than it looks. Six of the game's levels
-    /// have an empty notepad, and without this the player opens it, finds
-    /// nothing, and cannot tell whether the puzzle has no hint or whether the
-    /// mod ate it.
+    /// Saying "no hint" matters more than it looks. On a level with an empty
+    /// notepad (in levels.json only DLC2 Ghost Cat has no page at all) the
+    /// player would otherwise open it, find nothing, and be unable to tell
+    /// whether the puzzle has no hint or the mod ate it.
     /// </summary>
     private static string HintTag()
     {
         // Hints.PagesHere, not LevelInterface.HintImages. The two disagree on
         // any level with a randomizer - Pencils reports no images and still
-        // has two pages - and reading the wrong one told the player a puzzle
-        // had no hint while its notepad opened a real one.
+        // has two pages - and reading the wrong one would call a puzzle
+        // hintless while its notepad opens a real one.
         if (Hints.PagesHere() == 0) return "no hint";
         return $"{Hints.Available}";
     }
@@ -351,11 +347,10 @@ internal static class Navigation
     /// <summary>
     /// Write a small tag in front of a menu entry's own label.
     ///
-    /// A sibling text object is NOT the way to do this, and that is settled
-    /// by having tried: ConnectionPane records two attempts that both lost to
-    /// the menu's layout, because the entries are right-aligned inside a rect
-    /// wider than the word. Prefixing the label the menu already positions
-    /// sidesteps the whole problem.
+    /// Not a sibling text object, which loses to the menu's layout (see
+    /// ConnectionPane): the entries are right-aligned inside a rect wider than
+    /// the word. Prefixing the label the menu already positions sidesteps the
+    /// whole problem.
     ///
     /// Rewriting the text means killing the localiser first, or the next
     /// refresh puts the stock string back. Note the entry named "Skip..."
@@ -377,18 +372,16 @@ internal static class Navigation
     /// <summary>
     /// Keep the counts on screen while the pause menu is open.
     ///
-    /// Writing them once in the ShowHideMenuItems postfix is not enough, and
-    /// this is the second time that lesson has been learned on this menu. The
+    /// Writing them once in the ShowHideMenuItems postfix is not enough. The
     /// entries carry a LocalizeStringEvent which refreshes AFTER the postfix
-    /// runs and rewrites the label with the plain caption, so the count
-    /// appeared for a frame and then vanished - the probe showed "Hint" and
-    /// "Let It Be" with no tag at all.
+    /// runs and rewrites the label with the plain caption, so the count would
+    /// show for a frame and then vanish.
     ///
-    /// ConnectionPane's answer was to destroy the localiser
-    /// (ConnectionPane.SetLabel). That works and is wrong here: its label is
-    /// written once and never revisited, whereas these two are permanent
+    /// ConnectionPane destroys the localiser (ConnectionPane.SetLabel). That
+    /// works there and is wrong here: its label is
+    /// written once and never revisited, whereas these three are permanent
     /// objects under Menus/Main Menu, so destroying their localiser would
-    /// freeze both entries in whatever language was loaded at the time, for
+    /// freeze all three entries in whatever language was loaded at the time, for
     /// the rest of the session, including after the run ends.
     ///
     /// Re-applying instead lets the localiser win a frame and win it back the
@@ -397,7 +390,7 @@ internal static class Navigation
     /// markup.
     ///
     /// Only runs while a run is on AND the menu is actually open, and only
-    /// touches two cached transforms - no scene search, nothing while playing.
+    /// touches the three cached entries - no scene search, nothing while playing.
     /// </summary>
     internal static void TickMenuCounts()
     {
@@ -435,9 +428,9 @@ internal static class Navigation
     ///
     /// Needed because the tag is not transient. The label is a persistent
     /// object under Menus/Main Menu rather than something rebuilt per open, so
-    /// a count written during a run stayed on the entry afterwards - a player
-    /// who left the run found a stray "0" beside Let It Be in an ordinary
-    /// game, with nothing to remove it.
+    /// a count written during a run would stay on the entry afterwards - a
+    /// stray "0" beside Let It Be in an ordinary game, with nothing to remove
+    /// it.
     /// </summary>
     private static void Restore(Transform entry)
     {
@@ -454,16 +447,10 @@ internal static class Navigation
     /// The entry's own caption, without any tag of ours.
     ///
     /// Remembered on first sight rather than parsed back out of the label each
-    /// time. Parsing worked, but it meant the caption only survived as long as
-    /// our own markup stayed well formed, and there was nothing to restore
-    /// from once a run ended.
+    /// time, so it does not depend on our own markup staying well formed and
+    /// is there to restore from once a run ends.
     ///
-    /// The localiser is deliberately NOT destroyed here, which is where this
-    /// started. ConnectionPane destroys it (ConnectionPane.SetLabel) because
-    /// its label is written once and never revisited; this one is rewritten on
-    /// every menu open, so it can simply lose a race with the localiser and
-    /// win it again a moment later. Destroying it would freeze these two
-    /// entries in whatever language the player happened to be using.
+    /// The localiser is deliberately NOT destroyed; see TickMenuCounts.
     /// </summary>
     private static string Caption(TextMeshProUGUI label)
     {
@@ -512,28 +499,19 @@ internal static class Navigation
     /// <summary>
     /// Let the GAME advance to the next puzzle.
     ///
-    /// These used to call GoToNext, which launched the level itself with
-    /// StartLevel. That is why a playtester saw the puzzle they had just
-    /// finished still sitting behind the new one: StartLevel with forceReload
-    /// does NOT release the level being left, and nothing else did either.
-    /// DevTools has known this for a while and says so in its own boot
-    /// command - "forceReload alone leaves the previous level ALIVE, and its
-    /// listeners stay subscribed" - which is also why one arrow press used to
-    /// poison a whole test session and why the e2e gives the arrow a throwaway
-    /// game of its own.
+    /// Not by launching the level ourselves: StartLevel with forceReload does
+    /// NOT release the level being left, so the finished puzzle stays alive
+    /// behind the new one with its listeners still subscribed (DevTools' boot
+    /// command says the same). The game does the transition, and releases
+    /// what it is leaving.
     ///
-    /// GoToNext existed because vanilla routes by the level's KIND and a
-    /// daily-pool level (995-1000) went to the Daily Tidy page instead of the
-    /// run. DailyGuard now answers false to IsDailyTidy for the next level's
-    /// kind, and DailyDecision answers the leaving level's own (the game's
-    /// tween-out, 2026-10-01), so that reason is gone - the same obsolete
-    /// workaround that was removed from ReplayMenu.LevelSelect for the same
-    /// reason on the same day.
+    /// Vanilla routes by the level's KIND, which for a daily-pool level is the
+    /// Daily Tidy page; DailyGuard answers false to IsDailyTidy for the next
+    /// level's kind, and DailyDecision answers the leaving level's own (the
+    /// game's tween-out).
     ///
     /// What still has to be ours is WHICH level is next: AfterGetNextLevelIndex
-    /// answers the game's own question with the run's next open slot. The game
-    /// then does the transition, and releases what it is leaving, because that
-    /// is its job and it is better at it.
+    /// answers the game's own question with the run's next open slot.
     /// </summary>
     [HarmonyPatch(typeof(RetryMenu), nameof(RetryMenu.NextLevel))]
     [HarmonyPrefix]
@@ -547,11 +525,11 @@ internal static class Navigation
     {
         if (!Track.Active) return true;
 
-        // NOTHING PLAYABLE: the level select, not the game's own next level.
-        // Asked here, at the press, because the finished slot's check is
-        // filed by now - GetNextLevelIndex is also asked while the post-level
-        // screen builds, before it is. droha, 2026-09-26: "it would be more
-        // visually better to know when you are blocked".
+        // NOTHING PLAYABLE: the level select, not the game's own next level,
+        // so the player can see they are blocked. Asked here, at the press,
+        // because the finished slot's check is filed by now -
+        // GetNextLevelIndex is also asked while the post-level screen builds,
+        // before it is.
         if (Track.NextPlayableSlot() < 0)
         {
             ShowTrackFromThePostLevel(which);
@@ -578,9 +556,8 @@ internal static class Navigation
 
     /// <summary>
     /// Show the run's level select because nothing is playable, straight from
-    /// the post-level screen: the game's own post-level Level Select,
-    /// ReplayMenu.LevelSelect. droha, 2026-09-28: "it first goes to the main
-    /// menu? it should hopefully go directly to the level select".
+    /// the post-level screen rather than by way of the title: the game's own
+    /// post-level Level Select, ReplayMenu.LevelSelect.
     ///
     /// It makes the same call as the title's Levels button,
     /// SetGameState&lt;Levels_GameState&gt; (the interop's xref cache: both
@@ -670,9 +647,9 @@ internal static class Navigation
     /// Show the run's level select because nothing is playable, by way of the
     /// title: the title first, then its own Levels button once it has
     /// settled - the order a player takes. From the Daily page a track opened
-    /// directly drew with no Close button and its cards never launched
-    /// (DailyGuard, measured 2026-09-25), so the daily guard takes this route;
-    /// after a puzzle it is the fallback for ShowTrackFromThePostLevel.
+    /// directly is broken (see DailyGuard.Rescue), so the daily guard takes
+    /// this route; after a puzzle it is the fallback for
+    /// ShowTrackFromThePostLevel.
     /// </summary>
     internal static void ShowTrackByWayOfTitle(string why, bool toast = true)
     {
@@ -696,10 +673,8 @@ internal static class Navigation
     /// The second half of ShowTrackByWayOfTitle: once the title is up and
     /// still, press its Levels button.
     ///
-    /// TitleMenu.LevelSelect, not a forced Levels_GameState. The forced state
-    /// is what the daily guard used, and in the 0.4.2 playtest it once left
-    /// the title's own menu drawn under the track (droha's log, after
-    /// Post-It Notes #3; screenshot main-menu-level-select-bug). The title's
+    /// TitleMenu.LevelSelect, not a forced Levels_GameState: the forced state
+    /// can leave the title's own menu drawn under the track, and the title's
     /// own button tears its menu down the way a player's press does. The
     /// forced state stays as the fallback for a title with no TitleMenu.
     /// </summary>
@@ -716,19 +691,18 @@ internal static class Navigation
             var state = gm?.GameState == null ? "" : gm.GameState.GetIl2CppType().Name;
             // THE MENU'S OWN TRANSITION TOO. GameManager.IsTransitioning says
             // nothing about the title menu sliding in, and a track opened half
-            // a second into it launched nothing (measured 2026-09-25); the
-            // same route taken seconds later worked.
+            // a second into it launches nothing; the same route taken seconds
+            // later works.
             var mm = gm?.menuManager;
             var menuBusy = mm == null || mm.IsTransitioning
                            || mm.ActiveMenu == null || !mm.ActiveMenu.Interactive;
-            // AND THE ACTIVE MENU MUST BE THE TITLE'S. Measured 2026-09-27:
-            // leaving the Daily page, the state read Title_GameState while the
-            // menu system's active menu was still the DailyTidyMenu, which is
-            // interactive - so "settled" passed, Levels was pressed on a title
-            // the menu system had not switched to, and the title stayed drawn
-            // under the track (the 0.4.2 playtest's screenshot). The patience
-            // below still presses once it runs out; TickTitleLeftUnder is the
-            // backstop for that case.
+            // AND THE ACTIVE MENU MUST BE THE TITLE'S. Leaving the Daily page,
+            // the state reads Title_GameState while the menu system's active
+            // menu is still the DailyTidyMenu, which is interactive - so
+            // "settled" would pass, Levels be pressed on a title the menu
+            // system has not switched to, and the title stay drawn under the
+            // track. The patience below still presses once it runs out;
+            // TickTitleLeftUnder is the backstop for that case.
             var onTitle = mm?.ActiveMenu?.TryCast<TitleMenu>() != null;
             if (gm == null || state != "Title_GameState" || gm.IsTransitioning || menuBusy
                 || (!onTitle && _trackAfterTitle > 1f))
@@ -774,13 +748,10 @@ internal static class Navigation
     /// After the track opens by way of the title: if the title's own menu is
     /// still up under it, take it down.
     ///
-    /// MEASURED, 2026-09-27: finishing the last playable puzzle (a generator,
-    /// so by the Daily page) and pressing the title's Levels left TitleMenu
-    /// active at alpha 1 under the LevelSelect (DevTools menus) - the 0.4.2
-    /// playtest's "title drawn under the level select" (screenshot
-    /// main-menu-level-select-bug), reproduced. A forced Levels_GameState did
-    /// the same in the playtest. MenuManager.DeactivateMenu is the menu
-    /// system's own way to take one down.
+    /// Coming from the Daily page, pressing the title's Levels can leave
+    /// TitleMenu active at alpha 1 under the LevelSelect (DevTools menus), and
+    /// so can a forced Levels_GameState. MenuManager.DeactivateMenu is the
+    /// menu system's own way to take one down.
     /// </summary>
     private static void TickTitleLeftUnder(float dt)
     {
@@ -812,13 +783,11 @@ internal static class Navigation
     /// Send an exit to the run's track, using the game's own routine.
     ///
     /// Taking the button over is the fix, not a shortcut around a tidier one.
-    /// FOUR tidier ones were tried against the running game and all four
-    /// failed: patching the navigation calls, and three separate ways of making
-    /// the game route itself off LevelInterface.IsArchived, plus filing the
-    /// run's completion data in the campaign list. Every one still landed on
-    /// the Archive. Whatever picks the destination is not the level's flags and
-    /// not its save list. The detail is in docs/history/verification-log.md - read it
-    /// before replacing this with something that looks cleaner.
+    /// Making the game route itself - patching the navigation calls,
+    /// LevelInterface.IsArchived, filing the run's completion data in the
+    /// campaign list - still lands on the Archive: whatever picks the
+    /// destination is not the level's flags and not its save list
+    /// (docs/history/verification-log.md).
     ///
     /// What works is calling GoToLevelSelectForLevel ourselves - the game's OWN
     /// routine, which does the teardown, the transition and the menu setup -
@@ -864,53 +833,29 @@ internal static class Navigation
     /// <summary>
     /// Let the GAME open the level select after a puzzle.
     ///
-    /// This used to redirect to GoToTrack, because vanilla routes by the
-    /// level's KIND and a daily-pool level sent the player to the Daily Tidy
-    /// page instead of the run. That routing is now answered where the game
-    /// decides it (DailyDecision; DailyGuard's IsDailyTidy answer alone did not
-    /// reach it), so that reason is gone - the game's own routing lands on the
-    /// campaign track, which is what the run has replaced.
+    /// Vanilla routes by the level's KIND, which for a daily-pool level is the
+    /// Daily Tidy page; that is answered where the game decides it
+    /// (DailyDecision), so the game's own routing lands on the campaign track,
+    /// which is what the run has replaced.
     ///
-    /// Why it matters that the game opens it: GoToLevelSelectForLevel produces
-    /// a level select WITHOUT its own Close button - measured, "no active
-    /// control named Close Button" on every attempt - and the same
-    /// half-opened menu is what MenuManager.TransitionMenuOut then cannot tear
-    /// down, which is the NullReferenceException this harness has been logging
-    /// all along. One cause, both symptoms.
-    ///
-    /// The pause menu's LevelSelect keeps its redirect: it fires mid-level,
-    /// where there is no completion to route from and the kind-based routing
-    /// never applied.
-    ///
-    /// KNOWN GAP, MEASURED 2026-09-17: a DLC puzzle lands on THAT DLC's own
-    /// level select, because the game routes by the level. A run made of
-    /// Seeing Stars puzzles drops the player into the Seeing Stars menu after
-    /// every puzzle, with the finished level still loaded behind it, and the
-    /// mod then tries to paint the run's cards onto a track it does not own:
-    ///
-    ///     track: card at position 17 but the plan covers 0 (39 cards on the track)
-    ///
-    /// REDIRECTING HERE DOES NOT FIX IT. Sending only the DLC case through
-    /// GoToTrack was tried and reintroduced exactly the failure described
-    /// above, in full: "no active control named Close Button" on every press,
-    /// then
+    /// Why it matters that the game opens it: GoToLevelSelectForLevel from
+    /// here produces a level select WITHOUT its own Close button ("no active
+    /// control named Close Button") - and the same half-opened menu is what
+    /// MenuManager.TransitionMenuOut then cannot tear down:
     ///
     ///     menu failed: Il2CppException: NullReferenceException
     ///       at MenuManager.TransitionMenuOut
     ///       at MenuManager.CloseActiveMenu
     ///
-    /// The half-built menu is a property of calling GoToLevelSelectForLevel
-    /// from here instead of letting this method run, so "only for DLC levels"
-    /// bought nothing.
+    /// One cause, both symptoms.
     ///
-    /// WHERE THE DLC DECISION IS NOT, measured: this method reads
-    /// LevelInterface.IsDLCLevel itself (DevTools xrefs, 2026-09-24/25), yet
-    /// neither an IsDLCLevel postfix answering false nor blanking the finished
-    /// level's DLC details for the length of this call (2026-09-25) kept the
-    /// DLC menu from being built. A GoToLevelSelectForLevel prefix and a
-    /// Gameplay_GameState.ContextualState postfix never ran on the route. The
-    /// scan stops at this method's eighth call, so the rest is unread. DlcGuard
-    /// still leaves the DLC menu once the game reaches it.
+    /// The pause menu's LevelSelect keeps its redirect: it fires mid-level,
+    /// where there is no completion to route from and the kind-based routing
+    /// never applied.
+    ///
+    /// A DLC puzzle still lands on THAT DLC's own level select from here.
+    /// DlcGuard leaves it for the track, and records what does not stop it at
+    /// the source.
     /// </summary>
     [HarmonyPatch(typeof(ReplayMenu), nameof(ReplayMenu.LevelSelect))]
     [HarmonyPrefix]
@@ -920,17 +865,15 @@ internal static class Navigation
         Plugin.Logger.LogInfo(
             "navigation: post-level Level Select, letting the game open it");
 
-        // A FINALIZER TO SWALLOW VANILLA'S EXCEPTION WAS TRIED HERE AND MUST
-        // NOT BE TRIED AGAIN.
+        // NO FINALIZER TO SWALLOW VANILLA'S EXCEPTION.
         //
         // ReplayMenu.LevelSelect raises a NullReferenceException on roughly
-        // one call in eight against a run's state, and absorbing it looked
-        // free: the menu is already open when it lands, so the log went clean
-        // and nothing visible changed. It was not free. The exception is the
-        // game ABORTING a routine partway; letting it return normally instead
-        // carries on from a state the game never intended to reach, and the
-        // run collapsed - 1 puzzle beaten instead of 8, with slots cycling
-        // "not finishable yet" forever and no blocking reason.
+        // one call in eight against a run's state, and absorbing it looks
+        // free: the menu is already open when it lands. It is not. The
+        // exception is the game ABORTING a routine partway; letting it return
+        // normally instead carries on from a state the game never intended to
+        // reach, and the run collapses, with slots cycling "not finishable
+        // yet" forever and no blocking reason.
         //
         // One logged exception per run is the cheaper half of that trade.
         return true;
@@ -969,17 +912,15 @@ internal static class Navigation
     /// End the credits with the game's own Credits.CreditsComplete, if they
     /// are what is running. True when it did.
     ///
-    /// Leaving the credits any other way left them playing under whatever
-    /// came next: droha, 2026-09-25, "when i exit out of the credits, and hit
-    /// play from the main menu, or go to a level in level select, the
-    /// credits still playing". Both pause-menu routes out, Exit and Levels,
-    /// come through here. The ending asks for the next level, which
-    /// AfterGetNextLevelIndex answers with the run's track.
+    /// Leaving the credits any other way leaves them playing under whatever
+    /// comes next - the title, or a level started from the level select.
+    /// Both pause-menu routes out, Exit and Levels, come through here. The
+    /// ending asks for the next level, which AfterGetNextLevelIndex answers
+    /// with the run's track.
     ///
     /// Found through the ACTIVE LEVEL first, then a scene search, then one
-    /// that includes inactive objects: the first version only tried
-    /// FindObjectOfType, which skips inactive objects, and droha's exit fell
-    /// through to the forced title with the credits still on screen.
+    /// that includes inactive objects: FindObjectOfType alone skips inactive
+    /// objects and can miss the credits, leaving them on screen.
     /// </summary>
     private static bool EndCreditsIfRunning(string which)
     {
@@ -1008,7 +949,7 @@ internal static class Navigation
             // mid-call; AfterGetNextLevelIndex answers by opening the track
             // right there, and the rest of the game's own routine then trips
             // over what it tore down: a NullReferenceException raised inside
-            // the native Credits.CreditsComplete (measured 2026-09-25). The
+            // the native Credits.CreditsComplete. The
             // credits have ended and the track is whole (Close button, cards
             // launch).
             Plugin.Logger.LogInfo(
@@ -1049,25 +990,13 @@ internal static class Navigation
     /// <summary>
     /// Make the pause menu's Exit leave the level.
     ///
-    /// MEASURED, not guessed. A probe on MainMenu.ExitGame was shipped first
-    /// precisely because two different causes were possible and the repairs
-    /// differ; the probe answered it:
-    ///
-    ///     navigation: Exit pressed (run active: True)
-    ///     clickbutton: invoking Exit Button (Button on Exit Button)
-    ///     after the press, 12 button(s) are active
-    ///
-    /// So the click lands, the handler runs, and nothing happens - the same 12
-    /// buttons are still on screen afterwards. That rules out the other
-    /// candidate, which was ConnectionPane having permanently hijacked the
-    /// game's shared modal confirm button (a real defect, fixed separately in
-    /// 0.3.1, but not this one).
-    ///
-    /// This is the failure class already recorded for LevelSelect in
-    /// docs/history/verification-log.md, "Beating a level can drop the run onto the
-    /// Daily Tidy page": the vanilla route decides where to go
-    /// from the level's KIND, and a run's levels are reached in a way that
-    /// leaves it with no answer, so it goes nowhere at all.
+    /// During a run vanilla Exit does nothing: the click lands, the handler
+    /// runs, and the same buttons are still on screen afterwards. It is the
+    /// failure class recorded for LevelSelect in
+    /// docs/history/verification-log.md, "Beating a level can drop the run
+    /// onto the Daily Tidy page": the vanilla route decides where to go from
+    /// the level's KIND, and a run's levels are reached in a way that leaves
+    /// it with no answer, so it goes nowhere at all.
     ///
     /// The title screen rather than the run's track, because Levels already
     /// goes to the track and two buttons doing the same thing would be worse
@@ -1087,24 +1016,18 @@ internal static class Navigation
             if (gm == null) return true;
 
             // THE CREDITS END THROUGH THEIR OWN ROUTINE. The credits scene has
-            // no ExitGameToTitle, so this fell to the forced title state
-            // below, and the credits sequence kept running under it: droha,
-            // 2026-09-25, "when i exit out of the credits, and hit play from
-            // the main menu, or go to a level in level select, the credits
-            // still playing". Credits.CreditsComplete is the game's own end of
-            // the credits. See EndCreditsIfRunning.
+            // no ExitGameToTitle, so this would fall to the forced title state
+            // below with the credits sequence still running under it. See
+            // EndCreditsIfRunning.
             if (EndCreditsIfRunning("pause menu Exit")) return false;
 
             // The game's OWN route out, not a forced state change.
             //
-            // The first version of this fix called
-            // SetGameState<Title_GameState> directly. That works, but it is
-            // the same thing DevTools' menu: command does, and watching that
-            // command fail seven times out of seven with a
-            // NullReferenceException inside MenuManager.TransitionMenuOut is
-            // not a foundation to build a player-facing button on: forcing the
-            // state slams past whatever the menu system was doing, and whether
-            // it survives depends on what happened to be open.
+            // SetGameState<Title_GameState> directly is what DevTools' menu:
+            // command does, and that command can fail with a
+            // NullReferenceException inside MenuManager.TransitionMenuOut:
+            // forcing the state slams past whatever the menu system was doing,
+            // and whether it survives depends on what happened to be open.
             //
             // ExitGameToTitle.BackToTitle() is the routine the game itself uses
             // to leave a game for the title screen, so the menu system unwinds
@@ -1120,17 +1043,12 @@ internal static class Navigation
                 return false;
             }
 
-            // Only if the game has no such component. Kept because a working
-            // Exit through a blunt route beats the button doing nothing, which
-            // is the bug being fixed.
-            // The SAME marker as the route above, plus how it got there.
+            // Only if the game has no such component: a working Exit through a
+            // blunt route beats the button doing nothing.
             //
-            // These logged different things, and the e2e asserted on the first
-            // one - so a run where the component was missing reported "the
-            // pause menu Exit leaves the level: FAIL" while Exit was in fact
-            // working perfectly through this branch. An assertion that depends
-            // on WHICH branch ran is testing the implementation, not the
-            // behaviour.
+            // The SAME log marker as the route above, plus how it got there,
+            // so a check on the marker tests the behaviour, not which branch
+            // ran.
             Plugin.Logger.LogInfo(
                 "navigation: pause menu Exit -> the title screen (forced; "
                 + "no ExitGameToTitle in the scene)");
@@ -1149,13 +1067,13 @@ internal static class Navigation
     /// Make "next" mean the next puzzle in the RUN.
     ///
     /// The arrow asks the level manager for the next index, which in vanilla is
-    /// the next campaign level - meaningless here, and it was sending players
-    /// at levels outside the run. Answering with the next OPEN, unfinished slot
+    /// the next campaign level - meaningless here, and a level outside the
+    /// run. Answering with the next PLAYABLE slot (Track.NextPlayableSlot)
     /// makes the arrow follow the track a player is actually playing.
     ///
     /// It also arms the pending slot, so the launch gets its baked seed and a
     /// forced reload. Without that a generator level reached through the arrow
-    /// comes up empty, exactly as it did from the level select.
+    /// comes up empty (see Track.BeforeStartLevel).
     /// </summary>
     [HarmonyPatch(typeof(LevelManager), nameof(LevelManager.GetNextLevelIndex))]
     [HarmonyPostfix]
@@ -1166,11 +1084,9 @@ internal static class Navigation
             if (!Track.Active) return;
 
             // THE CREDITS DO NOT HAVE A NEXT. They are the end of the run, and
-            // answering this with the next unfinished slot dropped the player
-            // straight into another puzzle the moment the ending finished -
-            // droha: "after it played the credits it loaded into a new level.
-            // Not what I was expecting... probably just dump them back to
-            // level select."
+            // answering this with the next unfinished slot would drop the
+            // player straight into another puzzle the moment the ending
+            // finished.
             //
             // Sent to the track rather than the title: the run is finished and
             // the level select is where you can see it, including the cards

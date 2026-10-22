@@ -5,10 +5,12 @@ namespace ALTTLArchipelago.Core.Tests;
 /// <summary>
 /// Assertions against the real shipped data table, not fixtures.
 ///
-/// The table is regenerated from the game by the DevTools levelsweep command,
-/// and a game update can silently change it. These tests are the tripwire:
-/// a changed controller name is a changed location name, which breaks seeds
-/// already in flight, so it should fail here loudly rather than quietly there.
+/// The table is measured from the game by the DevTools levelsweep command,
+/// merged in by tools/merge-levels.py and corrected by hand where the sweep is
+/// lossy (docs/dev/level-data.md), so it can change in more than one way.
+/// These tests are the tripwire: a changed controller name is a changed
+/// location name, so an unintended change should fail here loudly, and an
+/// intended one is re-pinned.
 ///
 /// The expected numbers come from docs/reference/content-report.md.
 /// </summary>
@@ -23,8 +25,8 @@ public class LevelTableTests
     }
 
     /// <summary>
-    /// 173 = the base game's 111 plus 62 from the two DLCs, measured
-    /// 2026-09-17 by a sweep taken with both installed.
+    /// 173 = the base game's 111 plus 62 from the two DLCs, measured by a
+    /// sweep taken with both installed.
     ///
     /// The 62 are 25 from Cupboards and Drawers and 37 from Seeing Stars.
     /// Neither DLC's cat interludes, boss credits or Star Finale are here:
@@ -64,9 +66,9 @@ public class LevelTableTests
 
     /// <summary>
     /// 294 = the base game's 162, plus 32 from Cupboards and Drawers and 100
-    /// from Seeing Stars. Seeing Stars alone carries more solutions than the
-    /// whole base campaign, which is what makes it the DLC that matters most
-    /// to a star goal.
+    /// from Seeing Stars. Seeing Stars alone carries three times the solutions
+    /// of Cupboards and Drawers, which is what makes it the DLC that matters
+    /// most to a star goal.
     /// </summary>
     [Fact]
     public void TotalSolutionsMatchTheContentReport()
@@ -102,20 +104,15 @@ public class LevelTableTests
     /// Levels whose puzzle pieces are not ordinary registered ObjectControllers
     /// at boot.
     ///
-    /// EMPTY NOW, AND THAT IS THE POINT. This set used to hold Radial Dance
-    /// Party, which reported zero controllers and was therefore excused from
-    /// the "every level registers something" rule. Two separate investigations
-    /// concluded its ten rings simply were not controllers.
-    ///
-    /// They are. RadialDanceParty declares ten phases - Radial Pencils 0
-    /// through Radial Chess 9 - and they are in the table. The level was never
-    /// bespoke in the way this list assumed; the sweep just could not see past
-    /// phase one, and an exception list let it not have to.
+    /// EMPTY, AND THAT IS THE POINT. A level that seems to register nothing
+    /// may only be phased: Radial Dance Party's ten rings are controllers
+    /// declared as phases (Radial Pencils 0 through Radial Chess 9), which a
+    /// sweep that cannot see past phase one misses. Look for phases before
+    /// excusing a level here.
     ///
     /// Kept as an empty set rather than deleted so the test below still reads
-    /// as a rule with a carve-out, and so a future level that genuinely needs
-    /// one has somewhere to go - with the warning above about what happened
-    /// last time attached.
+    /// as a rule with a carve-out, and so a level that genuinely needs one has
+    /// somewhere to go.
     /// </summary>
     private static readonly HashSet<string> BespokeLevels = new();
 
@@ -148,8 +145,8 @@ public class LevelTableTests
         Assert.Equal("Radial Pencils 0", radial.Phases[0]);
         Assert.Equal("Radial Chess 9", radial.Phases[9]);
 
-        // It teaches Rotating through the dances themselves now, rather than
-        // through an extraAbilities override.
+        // It teaches Rotating through the dances themselves, not through an
+        // extraAbilities override.
         Assert.Contains("Rotating", ControllerGroups.AbilitiesForLevel(radial));
         Assert.Empty(radial.ExtraAbilities);
     }
@@ -186,10 +183,9 @@ public class LevelTableTests
     {
         var t = Table();
         // AllWithDlc, not All: a DLC level reports the DLC's own abilities, so
-        // keying on the base twelve alone threw KeyNotFoundException the
-        // moment Distributing appeared. An ability that gates nothing is a
-        // dead item whichever list it came from, so the check widens rather
-        // than filters.
+        // keying on the base twelve alone would throw KeyNotFoundException on
+        // Distributing. An ability that gates nothing is a dead item whichever
+        // list it came from, so the check widens rather than filters.
         var gated = Abilities.AllWithDlc.ToDictionary(a => a, _ => 0);
 
         foreach (var l in t.Levels)
@@ -223,7 +219,7 @@ public class LevelTableTests
     {
         var t = Table();
 
-        // Verified by hand-solving during the Phase 0 gate.
+        // Verified by hand-solving.
         Assert.Equal(13, t.ById("MedicineCabinet")!.Controllers.Count);
 
         // A mutual pair collapses to one group, so a generator with two

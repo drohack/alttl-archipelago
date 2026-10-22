@@ -6,18 +6,14 @@ namespace ALTTLArchipelago.Core;
 /// Ready, then anything else.
 ///
 /// WHY. The server starts sending the moment the socket is up, before the
-/// mod has checked the seed. Two things went wrong because of that:
+/// mod has checked the seed. Delivered at once:
 ///
-/// - A REFUSED seed still delivered. droha's 0.4.1 log: "refusing the seed:
-///   this seed was built with the Cupboards and Drawers DLC ..." and, around
-///   it, "received item: Jigsaw", a "Received Jigsaw from Server" toast and
-///   "items: 1 restored on connect", while an offline run on another seed was
-///   the one being played.
-/// - Every reconnect replayed the run's old cat traps as new. The replay was
-///   handled BEFORE Ready loaded the run state that counts the traps already
-///   sprung: "trap: 26 cat(s) found nothing to knock over", then "run state:
-///   ... 25 trap(s) already sprung" (droha, 2026-09-25; the second player's log shows 40).
-///   On the title screen they hit nothing; in a level they would reset it.
+/// - A REFUSED seed would still deliver its items and toasts into whatever
+///   run is being played (an offline run on another seed, say).
+/// - Every reconnect would replay the run's old cat traps as new, because the
+///   replay would be handled BEFORE Ready loads the run state that counts the
+///   traps already sprung. On the title screen they hit nothing; in a level
+///   they would reset it.
 ///
 /// Items and Ready are queued as ONE action. Queued separately, a frame could
 /// fall between them, and the trap tick would run with the new items and the

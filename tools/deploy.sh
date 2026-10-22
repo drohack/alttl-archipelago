@@ -2,12 +2,10 @@
 #
 # Build the plugins and put them in the game folder.
 #
-# Closes the game first, always. The deploy step is a file copy into
+# Closes the game first (not with --no-kill). The deploy step is a file copy into
 # BepInEx/plugins, and Windows will not overwrite a DLL that a running process
 # has loaded - so building with the game open compiles cleanly, fails only in
-# the copy, and leaves the OLD plugin in place. That cost a full round of
-# testing against a build that did not contain the fix being tested, with a
-# green "0 Error(s)" on screen the whole time.
+# the copy, and leaves the OLD plugin in place.
 #
 # Exits non-zero on ANY error, including MSB3021/MSB3027 copy failures.
 set -euo pipefail
@@ -20,11 +18,10 @@ PLUGIN_DIR="$GAME_DIR/BepInEx/plugins/ALTTLArchipelago"
 
 # --no-kill compiles without closing a running game, and NEVER deploys.
 #
-# It used to rely on the copy failing while the game held the DLL. The copy
-# succeeds the moment the game is closed - after a crash, say - and droha's
-# next launch then loads an untested build mid-seed (2026-09-25: two crashes,
-# then a session on a dev DLL). SkipDeploy turns the csproj copy off, so a
-# compile check can only ever compile.
+# Relying on the copy failing while the game holds the DLL is not enough: the
+# copy succeeds the moment the game is closed (after a crash, say), and the
+# next launch loads an untested build mid-seed. SkipDeploy turns the csproj
+# copy off, so a compile check can only ever compile.
 KILL=1
 SKIP=()
 [ "${1:-}" = "--no-kill" ] && KILL=0 && SKIP=(-p:SkipDeploy=true)

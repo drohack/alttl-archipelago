@@ -15,20 +15,17 @@ namespace ALTTLArchipelago;
 /// within 2 s. In some loads the cameras stay on for good; then the textures
 /// are freed under them and Unity logs "Releasing render texture that is set
 /// as Camera.targetTexture!" once per note: 15 lines (DevTools trace:,
-/// cameras:, values:, 2026-10-01; 7 of 7 runs that logged them had the
-/// cameras on at load, none of the others).
+/// cameras:, values:; the runs that log them had the cameras on at load).
 ///
-/// When: only when the level starts straight after another level finishes
-/// (2 of 6 by the panel's route, 9 of 18 by the old Daily page rescue), never
-/// from a card (0 of 5). Why the notes' own snapshot leaves the cameras on is
-/// still open (docs/dev/backlog.md); this is the backup droha asked for
-/// alongside finding that out.
+/// When: only when the level starts straight after another level finishes,
+/// never from a card. Why the notes' own snapshot leaves the cameras on is
+/// not known; this is a backup until it is.
 ///
 /// WHERE: LevelManager.DestroyLevel, which every way out of a finished level
 /// ends in (the tween-out tail-calls it), and the level's own CleanUp, which
-/// a rebuild of the level over itself runs first. A CleanUp hook alone never
-/// fired: at a finish nothing in the randomizer or the pool is called (trace),
-/// the textures go with the level.
+/// a rebuild of the level over itself runs first. A CleanUp hook alone is not
+/// enough: at a finish nothing in the randomizer or the pool is called, the
+/// textures go with the level.
 ///
 /// Only during a run, and only the cameras the randomizer itself lists. The
 /// level is finished or being rebuilt at these points, so nothing on screen

@@ -6,11 +6,10 @@ namespace ALTTLDevTools;
 
 /// <summary>
 /// Log every call to GameManager.Pause and every focus change the game is
-/// told about. A paused game holds every gameplay event (measured
-/// 2026-09-24); three gate runs that day lost their events with the clock at
-/// 0 and nothing in the log said why. It cannot name the caller:
-/// Il2CppSystem.Diagnostics.StackTrace returned 0 frames here, even for the
-/// game's own Pause(false) at a level start (2026-09-25).
+/// told about. A paused game holds every gameplay event, with the clock at 0
+/// and nothing else in the log to say why. It cannot name the caller:
+/// Il2CppSystem.Diagnostics.StackTrace returns 0 frames here, even for the
+/// game's own Pause(false) at a level start.
 /// </summary>
 [HarmonyPatch]
 internal static class PauseTrace
@@ -32,7 +31,8 @@ internal static class PauseTrace
         return false;
     }
 
-    /// <summary>Patched by NAME: OnApplicationFocus is private.</summary>
+    /// <summary>Patched by a string name, so a rename in the game is not a
+    /// compile error; the startup `patched` line shows it bound.</summary>
     [HarmonyPatch(typeof(GameManager), "OnApplicationFocus")]
     [HarmonyPostfix]
     private static void AfterFocus(bool __0) => Report($"OnApplicationFocus({__0})");

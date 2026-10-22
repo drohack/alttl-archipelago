@@ -1,10 +1,9 @@
 """Access rules, and the slot_data that mirrors them.
 
-THE CONTRACT: requirements() is called by both set_all_rules and
-fill_slot_data. The in-game tracker therefore cannot disagree with the
-generator, because they are reading the same computation rather than two
-implementations of the same intent. This is the single best idea carried over
-from the cw4 world and it is worth protecting.
+THE CONTRACT: requirements() runs once, in pool._draw, and both set_all_rules
+and fill_slot_data read its result (world.requirements), so the in-game
+tracker cannot disagree with the generator: both read the same computation
+rather than two implementations of one intent.
 
 Each entry is the COMPLETE requirement for that location. A consumer must not
 AND it with anything else - a controller group is often solvable long before
@@ -22,8 +21,8 @@ def packs_needed(slot_index: int, boundaries: List[int]) -> int:
     """How many Progressive Puzzle Packs open the slot at this position.
 
     `boundaries` comes from items.pack_boundaries. A lookup rather than a
-    division because the blocks are not all equal: the first is free, and the
-    last is whatever remainder is left when the run does not divide evenly.
+    division because the last block is whatever remainder is left when the run
+    does not divide evenly.
     """
     for held, opens_up_to in enumerate(boundaries):
         if slot_index < opens_up_to:
@@ -111,8 +110,8 @@ def requirements(plan: List[slots.Slot], pack_size: int,
         level = slot.level
         packs = packs_needed(index, boundaries)
 
-        # A solution is an arrangement of the WHOLE level, so it needs every
-        # ability the level uses. A controller group needs only its own.
+        # Beaten needs the whole level's set; an ending may need only its
+        # group's (ending_abilities), and a part only its own.
         level_abilities = (sorted(level.enforced_abilities)
                            if ability_locks else [])
         for _id, suffix, _group in level.endings:
@@ -122,20 +121,10 @@ def requirements(plan: List[slots.Slot], pack_size: int,
 
         if level.has_parts:
             for part in level.part_locations:
-                # A controller group's OWN requirement, from names.json
-                # (written by src/ALTTLArchipelago.DataTools), not the
-                # level's. The difference is large and it is not cosmetic:
-                # across the 200 groups the level-wide set demands up to four
-                # abilities where the widest single group needs two, and 57
-                # groups need none at all. Paper Plane Supplies asked for four
-                # abilities per part when its largest group needs one. That
-                # over-approximation was strangling the fill as well as lying
-                # to the tracker.
-                #
-                # Numbers re-measured 2026-09-09. They previously read "106
-                # part locations" and "no group anywhere needs more than one",
-                # both of which had gone stale as dependencies and restored
-                # phases pushed requirements up.
+                # The group's OWN requirement (names.json, from DataTools),
+                # not the level's: the level-wide set is often much wider, and
+                # charging it to every part would over-constrain the fill and
+                # misreport the tracker.
                 part_abilities = (sorted(level.enforced_part_abilities.get(part, ()))
                                   if ability_locks else [])
                 out[locations.part_name(level, slot.instance, part)] = _entry(
@@ -175,11 +164,10 @@ def set_all_rules(world) -> None:
     # and structurally forces the fill to spread progression across the run
     # instead of letting it bunch at the start.
     #
-    # THE STAR GOAL COUNTS STARS - solutions found, as the level select counts
-    # them (droha, 2026-09-28: "it's number of solutions"). Each solution has
-    # a Star event beside it carrying that solution's own rule, so N stars
-    # are provably reachable exactly when N solutions are. Events have no id,
-    # so no location id moves; they exist only under that goal.
+    # The star goal counts solutions found, as the level select counts stars.
+    # Each solution has a Star event beside it carrying that solution's own
+    # rule, so N stars are reachable exactly when N solutions are. Events have
+    # no id; they exist only under that goal.
     if world.goal_is_stars:
         for slot in world.plan:
             for solution in locations.ending_names_for(slot.level, slot.instance):

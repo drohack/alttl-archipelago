@@ -2,13 +2,11 @@
 
     py -3.13 tools/merge-drawers.py <swept.json> [--write]
 
-WHY THIS IS A SEPARATE TOOL FROM merge-levels.py. That one appends whole rows
-and refuses to touch a levelId it already has, because a fresh sweep is a WORSE
-copy of the hand-audited rows: it cannot see Radial Dance Party's phases or
-TupperwareNesting's, and it would silently undo the 2026-09-08 phase audit.
-That caution is right and is not relaxed here.
-
-This tool has a much narrower contract, and the narrowness is the safety:
+Separate from merge-levels.py, which appends whole rows and refuses to touch
+a levelId it already has, because a fresh sweep is a worse copy of the
+hand-audited rows (it cannot see Radial Dance Party's or TupperwareNesting's
+phases). This tool has a much narrower contract, and the narrowness is the
+safety:
 
   * it writes exactly ONE key, `drawers`, and only where the row does not
     already have it
@@ -19,23 +17,16 @@ This tool has a much narrower contract, and the narrowness is the safety:
 So it cannot undo an audit, because it cannot change anything an audit
 produced.
 
-WHY IT NEEDS TO EXIST AT ALL. The sweep has always harvested each Drawer's
-UnlockOnSolvedControllers and OpenOnSolvedControllers - the game's own authored
-answer to "what must be solved before this opens". merge-levels.py projected
-that block away as something "nothing downstream reads". It was not read
-because it was never kept, and the cost showed up in play on 2026-09-21: a
-drawer's contents are not an ObjectController.dependencies edge, so every group
-inside every drawer was recorded as needing nothing, the generator put a
-Progressive Puzzle Pack behind a shut drawer, and the run died with no way out.
+The sweep harvests each Drawer's UnlockOnSolvedControllers and
+OpenOnSolvedControllers - the game's own answer to "what must be solved
+before this opens". A drawer's contents are not an
+ObjectController.dependencies edge, so without this block every group inside
+a drawer reads as needing nothing, and the generator can put progression
+behind a shut drawer. The hand-added drawer-content edges are pinned by
+test_a_drawer_cannot_be_emptied_before_it_opens (apworld test_generation.py).
 
-The eight drawer edges that DO exist in levels.json were hand-written from a
-playtest report - see test_a_drawer_cannot_be_emptied_before_it_opens, which
-pins them as a literal set across four base-game levels. Every DLC drawer level
-arrived afterwards with nothing. This is the measured version of that list.
-
-DRY RUN BY DEFAULT. It prints what it would change and writes nothing unless
---write is passed, because the one thing worse than missing data here is data
-nobody looked at.
+DRY RUN BY DEFAULT: it prints what it would change and writes nothing unless
+--write is passed.
 """
 import importlib.util
 import io
@@ -53,9 +44,7 @@ def _sibling(name, path):
 
     `import merge_levels` cannot work - the file is merge-levels.py and a
     hyphen is not a Python identifier. Loaded by path rather than copying
-    DRAWER_KEYS, because two lists of field names that must agree and live in
-    different files will eventually stop agreeing, and the failure would be a
-    silently narrower drawer block.
+    DRAWER_KEYS, so the two tools share one list of field names.
     """
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)

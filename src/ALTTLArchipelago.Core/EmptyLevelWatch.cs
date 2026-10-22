@@ -3,9 +3,9 @@ namespace ALTTLArchipelago.Core;
 /// <summary>
 /// What the "LEVEL LOADED EMPTY" watch treats as a puzzle that came up with
 /// nothing in it. A chapter card and the credits never have objects or
-/// controllers, so they never count: the base gate of 2026-09-25 flagged
-/// 01__Chapter_HomeSweetHome at the title after a Skip's fallback went back
-/// to the track, and the watch also shows the player a "failed to load" toast.
+/// controllers, so they never count: a chapter card can come up after a
+/// Skip's fallback goes back to the track (01__Chapter_HomeSweetHome), and the
+/// watch also shows the player a "failed to load" toast.
 /// </summary>
 public static class EmptyLevelWatch
 {

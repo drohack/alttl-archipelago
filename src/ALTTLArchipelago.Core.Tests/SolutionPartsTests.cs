@@ -3,9 +3,9 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// A solution is judged by the controllers its ending names, not the level's
-/// whole ability set. 0.4.2 playtest: Spoons' "Size-(Elastic)_0" was withheld
-/// for Stacking, Figurines' Solution 1 for Gadgets, Coins 1 for Stacking.
+/// SolutionParts, and the router and run state that use it. The ids are real
+/// ones: Spoons' "Size-(Elastic)_0", Figurines' SortingItemsDraggables_0 and
+/// Coins 1's Ordered_1.
 /// </summary>
 public class SolutionPartsTests
 {
@@ -30,11 +30,7 @@ public class SolutionPartsTests
     {
         // Pinned: a re-harvest of the fixture, a levels.json change or a
         // change to the matching rule moves this number, and it should be
-        // looked at when it does. Measured 2026-09-27: 198 of 219.
-        // 199 of 220 on 2026-10-02: Figurines' second sort,
-        // SortingItemsDraggables_1, from droha's play. 223 of 244 the same
-        // day: droha's hand test of ten levels' ending names, every one as
-        // the table guessed, and Ghost Cat's Indexables_0.
+        // looked at when it does.
         var table = LevelTable.FromJson(File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "levels.json")));
         int total = 0, named = 0;
@@ -87,7 +83,7 @@ public class SolutionPartsTests
 
         Assert.True(reloaded.RemoveWithheld("Spoons - Solution 2"));
         Assert.Empty(reloaded.NeedsFor("Spoons - Solution 2"));
-        // A run file from before this existed: no map, nothing needed.
+        // A run file with no map: nothing needed.
         Assert.Empty(RunStateData.FromJson("{\"withheld\":[\"X\"]}")!.NeedsFor("X"));
     }
 }

@@ -1,46 +1,21 @@
 r"""Hold the shipped level table up against the game's own dump.
 
-WHY THIS EXISTS
----------------
-
-This project keeps getting a number wrong, confidently, in prose. How many
-levels are randomizable. How many have hints. Which abilities gate a partial
-completion. And the one that cost three playtest sessions: how many levels are
-in the Daily Tidy pool - a code comment said six, the real answer is 36, and
-docs/reference/content-report.md had ALREADY said 36 in bold. The project knew and the
-code did not, because nothing connected the two.
-
-A comment cannot fail. A doc cannot fail. This can.
-
-Run it against a fresh DevTools dump and it reports every field where
-apworld/alttl/data/levels.json and the running game disagree.
+Reports every field where apworld/alttl/data/levels.json and the running
+game disagree, so a level fact (the Daily Tidy pool size, which levels have
+hints) is checked rather than asserted in prose.
 
     py -3.13 tools/check-game-facts.py [path-to-alttl-dump.json]
+
+Exits 0 on agreement, 1 on a disagreement, 2 when the dump is missing or was
+taken with the mod loaded.
 
 TAKE THE DUMP WITH THE MOD OFF
 ------------------------------
 
-Not a nicety. The mod's daily guard answers LevelInterface.IsDailyTidy and
-IsHolidayDaily with false while a run is active, precisely so the game stops
-routing the player to the Daily page - so a dump taken with the mod loaded
-reports zero daily levels and looks like proof that there are none. That
-happened, and the all-false result was very nearly written into levels.json.
-
-RENAMING THE PLUGIN FOLDER DOES NOT DISABLE IT. BepInEx scans every
-subdirectory of plugins/ for DLLs and does not care what the folder is called,
-so "BepInEx\plugins\_ALTTLArchipelago.off" loads exactly as before. An earlier
-version of this file recommended precisely that, and a level sweep run under it
-came back with all 36 daily flags false - the contamination this warning
-exists to prevent, produced by following the warning.
-
-Move the folder OUT of plugins entirely:
-
-    move BepInEx\plugins\ALTTLArchipelago  ->  BepInEx\_parked\ALTTLArchipelago
-    launch, let the sweep or dump write, close, move it back
-
-Then check before trusting the output: the BepInEx log must contain ZERO lines
-tagged "A Little To The Left Archipelago". DevTools alone is enough to produce
-the dump.
+The mod answers IsDailyTidy and IsHolidayDaily with false during a run, so a
+dump taken with it loaded reports zero daily levels. `py -3.13
+tools/levelsweep.py --dump` parks the mod and proves it was absent (see
+levelsweep.py for why and how). A dump stamped modLoaded=True is refused.
 
 FIELDS THAT MOVE ON THEIR OWN
 -----------------------------
@@ -48,8 +23,8 @@ FIELDS THAT MOVE ON THEIR OWN
 Two of the dump's numbers are answers to "what is true right now", not "what is
 true of this level", and comparing them is how you get an unstable constant:
 
-- DailyTidyManager.GetDailyTidyLevels(true) lists what is in rotation TODAY. It
-  returned 36 entries in one dump and 16 an hour later on the same day.
+- DailyTidyManager.GetDailyTidyLevels(true) lists what is in rotation now, and
+  its count changes within a single day.
 - isUnlocked, numSolutionsFound and isDailyTidy read live state and depend on
   which save is loaded. The sweep populates isDailyTidy correctly because it
   BOOTS each level; the dump reads it cold and gets false for everything.
@@ -84,9 +59,7 @@ TABLE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def coerce(value):
     """The dump writes every value as a JSON string. Compare like with like.
 
-    Skipping this step is not harmless: it makes every field disagree, which
-    reads as catastrophe and is really just False against "False". That false
-    alarm cost twenty minutes the first time.
+    Without it every field disagrees: False against "False".
     """
     if not isinstance(value, str):
         return value
@@ -109,7 +82,7 @@ def main(argv):
         return 2
 
     dump_raw = json.load(io.open(dump_path, encoding="utf-8"))
-    # DevTools stamps the dump since 2026-09-28; an older one has no stamp.
+    # DevTools stamps the dump with modLoaded; an older dump has no stamp.
     if coerce(dump_raw.get("modLoaded")) is True:
         print(f"FAIL: {dump_path} was dumped with the Archipelago mod loaded, "
               "so its daily flags are the mod's, not the game's", flush=True)
@@ -146,7 +119,7 @@ def main(argv):
     for field in sorted(compared):
         print(f"  checked {field}: {compared[field]} levels", flush=True)
 
-    # The derived fact that started all this, asserted rather than assumed.
+    # The daily pool, asserted rather than assumed.
     everyday = sum(1 for l in table if l.get("isDailyTidy"))
     holiday = sum(1 for l in table if l.get("isHolidayDaily"))
     from_dump = sum(1 for l in table

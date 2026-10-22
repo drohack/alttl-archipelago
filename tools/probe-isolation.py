@@ -1,10 +1,4 @@
-"""The five gate assertions nothing ever checked on their own.
-
-WHY THIS EXISTS. Phase 5 of the DLC plan says every part gets tested by
-itself and the gate runs LAST, once, to prove the parts compose. Nine of
-the twenty-five assertions had never been exercised outside a full
-fifteen-minute run. Three had probes sitting unused; these five had
-nothing at all:
+"""Five release-gate assertions, checked on their own in one short session.
 
     the game logged no unexplained errors
     the controller table matches every level played
@@ -12,15 +6,18 @@ nothing at all:
     the run credited no real daily
     no DLC puzzle was written to the campaign save
 
-Every one of them is a measurement over A SESSION, not over a run. None
-needs eight slots, a full item economy or a goal. Play one DLC level and
-they are all answerable - which is the whole point: a fifteen-minute gate
-was being used to answer a ninety-second question.
+Each is a measurement over A SESSION, not over a run: none needs a full run's
+slots, its item economy or a goal. This plays the chosen DLC slots in one session
+and prints a PASS/FAIL line per assertion and a `Done:` summary.
 
     py -3.13 tools/probe-isolation.py [--slots 0,3]
 
-Reads testserver/out-dlc. The campaign save is NEVER written by this
-probe; it is read before and after and compared, which is the assertion.
+Reads testserver/out-dlc (or $ALTTL_SEED_DIR_NAME; make one with
+tools/make-seed.py --dlc). Deletes the seed's .apsave and every save_ap_*
+file before it starts; runs inside harness_env, which restores the player's
+config and save folder afterwards. The campaign save is NEVER written by
+this probe; it is read before and after and compared, which is the
+assertion.
 """
 import os
 import subprocess

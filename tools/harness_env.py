@@ -4,18 +4,10 @@ A harness needs settings the player did not choose - a local server, a fixed
 slot name, auto-connect on - and it writes them into the same BepInEx config
 the player uses. It also drives the game through real saves, so it leaves run
 files and completion data behind. All of that belongs to whoever plays this
-install next.
-
-CW4 paid for the missing half of this on 2026-09-05: a test battery left
-Host = localhost and a dead port behind, the player launched a real session,
-and the mod auto-connected to nothing while the message box filled with
-timeouts. The mod was working perfectly; the rig had repointed it. This
-repo's docs/dev/testing.md, "Harness safety", is the recipe.
-
-It bit here too, smaller: a DevTools window setting was changed to stop the
-game opening on another desktop, and the player's .run.json
-was rewritten repeatedly to reset hint pages. Both were announced rather than
-restored, and only because they happened to get mentioned.
+install next, so this module snapshots them (the two plugin configs, the
+mod's prompt memory, every save-folder json, the display settings in the
+registry) and puts them back. docs/dev/testing.md, "Harness safety", is the
+recipe.
 
 Usage - the whole harness body goes inside the `with`:
 
@@ -33,10 +25,9 @@ which is why every snapshot stays on disk and
 
 puts back the most recent one. Check `--list` after any run that ended badly.
 
-WHY RESTORE CLOSES THE GAME FIRST: BepInEx writes its config files on
-shutdown, from the values held in memory. Restoring the file under a running
-game means the game overwrites the restore seconds later, and the harness
-prints "restored" having done nothing at all.
+Restore closes the game first: BepInEx writes its config files on shutdown,
+from the values held in memory, so a restore under a running game is
+overwritten when it exits.
 """
 import atexit
 import glob
@@ -49,20 +40,14 @@ import subprocess
 import sys
 import time
 
-#: The install every harness here drives.
+#: The install every harness here drives; tools import GAME from here rather
+#: than spelling the path again.
 #:
-#: ONE COPY, and it took nine to notice. This constant was redeclared verbatim
-#: in eight other tools, all of which already imported this module for
-#: something else, plus a ninth that spelled the same path with backslashes -
-#: which is the drift a single constant exists to prevent. Moving the install
-#: meant nine edits, and missing one gave an error in whichever harness was
-#: run next rather than at the point of the change.
-#:
-#: READ FROM src/GameDir.props, the file the build deploys with - local and
-#: gitignored, so no machine's install path is in the repo (droha,
-#: 2026-09-28). ALTTL_GAME_DIR overrides it. Without either it is a
-#: placeholder that names the fix, so a tool that needs the game fails on a
-#: path saying why, and one that does not still imports.
+#: Read from src/GameDir.props, the file the build deploys with - local and
+#: gitignored, so no machine's install path is in the repo. ALTTL_GAME_DIR
+#: overrides it. Without either it is a placeholder that names the fix, so a
+#: tool that needs the game fails on a path saying why, and one that does not
+#: still imports.
 def _game_dir() -> str:
     override = os.environ.get("ALTTL_GAME_DIR")
     if override:
@@ -97,18 +82,17 @@ def ensure_no_steam_relaunch():
     exits the process you started. What you SEE is the window opening, closing
     and opening again, which looks like a crash on startup; what a harness sees
     is a process it can no longer track and a log written by a different one.
+    With steam_appid.txt present there is one process and no relaunch.
 
-    Measured: launching once produced PID 70840, replaced four seconds later by
-    PID 76964. With this file present, one PID and no relaunch.
+    steam_appid.txt is Valve's documented way to say "this app is already
+    running as the right app". It changes nothing else: the Steam API still
+    initialises, so the overlay and cloud behave as before.
 
-    steam_appid.txt is the documented way to say "this app is already running
-    as the right app" - Valve's own answer for developers, and the same thing
-    every modding guide reaches for. It changes nothing else: the Steam API
-    still initialises, so the overlay and cloud behave as before.
+    Written rather than snapshotted-and-restored on purpose: it helps whoever
+    plays this install next too.
 
-    Written rather than snapshotted-and-restored on purpose. It fixes a real
-    annoyance for whoever plays this install next, and it is one line that
-    Steam itself ignores.
+    Returns True when it wrote the file, False when it was already right or
+    could not be written.
     """
     path = os.path.join(GAME, "steam_appid.txt")
     try:
@@ -129,12 +113,8 @@ def _find_save_dir():
     """Unity's save folder, found rather than spelled out.
 
     It is <LocalLow>/<company>/<product>, and both halves come from the Unity
-    project settings, not from anything visible. The first version of this
-    hardcoded "Max Inferno/A Little to the Left" - the company as it is written
-    everywhere a human reads it - and the real folder is "maxinferno/A Little
-    To The Left". Nothing failed: the glob matched no files, the snapshot
-    contained the two configs, and the harness printed that it had protected
-    the environment.
+    project settings, not from the names shown to players (the folder is
+    "maxinferno/A Little To The Left"). Returns "" when no folder matches.
     """
     root = os.path.join(os.path.expanduser("~"), "AppData", "LocalLow")
     hits = [d for d in glob.glob(os.path.join(root, "*", "*Little*"))
@@ -283,17 +263,10 @@ def _destination(rel):
 
 #: Where Unity keeps the player's display choice.
 #:
-#: SNAPSHOTTED BECAUSE THE GAME REWRITES IT, not because any harness does.
-#: Every launch, the game persists whatever display state it ended up in -
-#: resolution, window mode, which monitor. A harness that launches the game
-#: therefore changes these whether it means to or not, and nothing here put
-#: them back.
-#:
-#: That cost droha their settings repeatedly over one session: 1280x720
-#: windowed on the primary monitor became 1920x1080, then borderless
-#: fullscreen on the second monitor, then 3840x2160 - each time because a
-#: probe had launched the game. "Why is my game always opening in full screen
-#: mode? I set it to windowed every time."
+#: Snapshotted because the game rewrites it, not because any harness does:
+#: every launch persists whatever display state the game ended up in
+#: (resolution, window mode, which monitor), so a harness that launches the
+#: game changes these whether it means to or not.
 SCREEN_KEY = r"Software\maxinferno\A Little To The Left"
 
 
@@ -365,26 +338,19 @@ def _encode_save(path, data):
 def set_window(index, saves=None):
     """Ask for a smaller window by writing the saved resolution CHOICE.
 
-    WHY THE SAVE AND NOT THE REGISTRY. Forcing the Screenmanager keys
-    was tried and did not work: the game applies its own playerPrefs
-    after startup and overwrote them, while the harness printed
-    "windowed 1280x720" on the strength of having written the registry.
-    The save is what the game actually obeys.
+    The save, not the registry: the game applies its own playerPrefs after
+    startup and overwrites the Screenmanager keys.
 
-    WHY AN INDEX AND NOT A SIZE. `playerPrefs.resolution` is an index
-    into the GAME's own resolution list - the one SettingsMenu builds
-    for its dropdown, not Unity's Screen.resolutions, which had 135
-    entries here. The list is built from whichever monitor the game
-    opened on, so the same number means different sizes on different
-    displays. droha: "the game changes the resolution list depending on
-    what monitor opened it, so a number doesn't help me here."
+    An index, not a size: `playerPrefs.resolution` is an index into the
+    GAME's own resolution list (the one SettingsMenu builds for its
+    dropdown, not Unity's Screen.resolutions), built from whichever monitor
+    the game opened on, so the same number means different sizes on
+    different displays. Get it from the running game with the DevTools
+    `resolutions` command, which prints that list with indices.
 
-    So the index is NOT guessed and NOT hardcoded in this file. Get it
-    from the running game with the DevTools `resolutions` command,
-    which prints the game's own list with indices, and pass it in.
-
-    Restored by the snapshot this module already takes - the display
-    choice belongs to whoever plays next.
+    Sets `fullscreen` false too. `saves` defaults to every save the game
+    might read (_save_files). Returns the names of the saves it rewrote.
+    Restored by the snapshot this module takes.
     """
     changed = []
     for path in (saves if saves is not None else _save_files()):
@@ -418,6 +384,11 @@ def _save_files():
 
 
 def take_snapshot(label):
+    """Copy everything this module protects into a new snapshot folder.
+
+    Returns the folder (.harness-snapshots/<stamp>-<label>), which
+    restore_snapshot takes. Prunes to the newest KEEP_SNAPSHOTS.
+    """
     stamp = time.strftime("%Y%m%d-%H%M%S")
     safe = re.sub(r"[^A-Za-z0-9_.-]", "-", label)
     root = os.path.join(SNAPSHOT_ROOT, f"{stamp}-{safe}")
@@ -455,7 +426,11 @@ def take_snapshot(label):
 
 
 def restore_snapshot(root, quiet=False):
-    """Put every snapshotted file back and delete anything the run created."""
+    """Put every snapshotted file back and delete anything the run created.
+
+    Does not close the game (Environment and --restore-latest do). Returns
+    (files put back, files removed).
+    """
     _require_save_dir()
     manifest = os.path.join(root, "MANIFEST")
     if not os.path.isfile(manifest):
@@ -486,9 +461,9 @@ def restore_snapshot(root, quiet=False):
         dst = _destination(rel)
         if not os.path.isfile(src):
             continue
-        # ONLY WHAT CHANGED. Copying an identical file back still rewrites
+        # Only what changed: copying an identical file back still rewrites
         # it, and save1.json rewritten outside a Steam launch is what Steam
-        # Cloud reports as "not synced" (droha, 2026-09-27).
+        # Cloud reports as "not synced".
         if os.path.isfile(dst) and _same_bytes(src, dst):
             continue
         os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -575,20 +550,16 @@ def set_config(name, settings):
             changed.append(f"{key}={value}")
 
     if wanted:
-        # ADDED, NOT JUST COMPLAINED ABOUT.
+        # Added, not just reported. A key is missing whenever the plugin has
+        # not written its config since the setting was introduced, and this
+        # is usually called BEFORE the launch that would write it; restore
+        # then puts the old config back, so without this a new setting would
+        # never take effect in any harness run.
         #
-        # A key is missing whenever the plugin has not written its config
-        # since the setting was introduced - and this function is usually
-        # called BEFORE the launch that would write it, so a brand new setting
-        # never takes on its first run. Worse, restore puts the old config
-        # back afterwards, so it never takes on any run: MuteAudio was added,
-        # wired into five harnesses, and silently did nothing every time,
-        # while droha listened to the game twice and said so.
-        #
-        # Appended under the section the caller names in the key, or at the
-        # end if there is none to find. BepInEx reads a bare assignment fine
-        # and rewrites the file with its own documentation on the next launch,
-        # so nothing is lost by writing the short form here.
+        # Appended at the end of the file, so it lands in whichever section
+        # comes last, not necessarily its own. BepInEx reads a bare assignment
+        # fine and rewrites the file with its own documentation on the next
+        # launch, so nothing is lost by writing the short form here.
         for key in sorted(wanted):
             value = str(wanted[key])
             lines.append(f"{key} = {value}")

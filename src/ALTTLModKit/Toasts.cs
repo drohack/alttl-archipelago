@@ -11,10 +11,9 @@ namespace ALTTLModKit;
 /// you, whether the server is still there.
 ///
 /// The game has no toast system to borrow. SkipTooltip and the tutorial prompts
-/// are the closest things and neither is reusable, so this is our own canvas -
-/// which after the connection pane is the safer bet anyway: nothing here is
-/// cloned, re-parented or handed to the game, so nothing can be silently
-/// replaced by a copy the way the modal content was.
+/// are the closest things and neither is reusable, so this is its own canvas.
+/// Nothing here is cloned, re-parented or handed to the game, so nothing can
+/// be silently replaced by a copy.
 ///
 /// It CANNOT take input. The canvas has no GraphicRaycaster and every label is
 /// raycastTarget=false, so there is no path by which a message drifting over a
@@ -25,18 +24,18 @@ public static class Toasts
     /// <summary>
     /// How long a message stays fully visible before fading.
     ///
-    /// Eight seconds, not four. On connecting, several land at once - the
-    /// connection notice and every item the server replays - and at four
-    /// seconds they were gone before they could be read.
+    /// Long enough to read a burst: several messages can land at once, and a
+    /// short hold has them gone before they are read.
     /// </summary>
     private const float HoldSeconds = 8f;
 
     /// <summary>
     /// The hold used while a backlog is waiting to be shown.
     ///
-    /// A burst that overflows the screen should CLEAR, not trickle. At the
-    /// full eight seconds a queue of fifteen takes two minutes to drain, by
-    /// which time the player has left the level it was telling them about.
+    /// A burst that overflows the screen should CLEAR, not trickle: at the
+    /// full hold each screenful waits HoldSeconds + FadeSeconds before the
+    /// next gets room, by which time the player has moved on from what it was
+    /// telling them about.
     /// </summary>
     private const float BusyHoldSeconds = 2.5f;
 
@@ -45,14 +44,9 @@ public static class Toasts
 
     /// <summary>
     /// Most lines on screen at once. Beyond this, further lines WAIT - see
-    /// _pending. They are not dropped, which is what this used to do.
-    ///
-    /// Five was too few and the eviction was the real bug: finishing a level
-    /// can solve several controllers and the level in one frame, and a Skip
-    /// reports every remaining location on the slot. The earliest lines were
-    /// destroyed before rendering a single frame - indistinguishable, on
-    /// screen, from never having been raised. droha: "I don't always see it
-    /// showing my items being released/received."
+    /// _pending. They are never evicted: one event can raise many lines in a
+    /// frame, and a line destroyed before rendering a single frame is,
+    /// on screen, indistinguishable from never having been raised.
     /// </summary>
     private const int MaxVisible = 10;
 
@@ -69,14 +63,12 @@ public static class Toasts
     /// <summary>
     /// Messages waiting to be shown, for either of two reasons.
     ///
-    /// The canvas may not exist yet: connecting happens at the title screen,
-    /// where the fonts we borrow may not be loaded. Without this the very
-    /// first messages - the ones about connecting - would be the only ones
-    /// nobody ever sees.
+    /// The canvas may not exist yet: at the title screen the fonts we borrow
+    /// may not be loaded. Without this the very first messages would be the
+    /// only ones nobody ever sees.
     ///
-    /// Or the screen is FULL. That case used to destroy the oldest line
-    /// instead, which is why a burst read as messages never arriving. Holding
-    /// them costs a few strings and they appear as room frees up.
+    /// Or the screen is FULL. Holding them costs a few strings and they appear
+    /// as room frees up.
     /// </summary>
     private static readonly Queue<(string Text, Color Colour)> _pending = new();
 
@@ -85,10 +77,8 @@ public static class Toasts
 
 
     /// <summary>
-    /// Default text colour. Individual names inside a line are coloured with
-    /// TextMeshPro rich text from ApPalette, so they match what the same
-    /// message looks like in the Archipelago text client - anyone who plays
-    /// multiworlds reads those colours as meaning.
+    /// Default text colour. A caller can colour parts of a line itself with
+    /// TextMeshPro rich text.
     /// </summary>
     public static Color Plain { get; set; } = Color.white;
 
@@ -113,9 +103,8 @@ public static class Toasts
 
     /// <summary>
     /// Name of the overlay GameObject. Settable so two mods using the kit do
-    /// not present the scene with two identically named canvases - which is
-    /// exactly the confusion that made a badge get painted onto the Archive's
-    /// track instead of ours.
+    /// not present the scene with two identically named canvases, where a
+    /// lookup by name can find the wrong one.
     /// </summary>
     public static string CanvasName { get; set; } = "ModKitToasts";
 
@@ -129,12 +118,11 @@ public static class Toasts
     /// <summary>
     /// Every toast, and every toast that did NOT make it, in the log.
     ///
-    /// A run raises a few dozen of these, so the trail is cheap. It exists
-    /// because "the toast message doesn't always pop up" was reported with no
-    /// way to tell WHICH of four silences had happened: the overlay not up
-    /// yet, the pending queue full, an eviction off the top of the stack, or
-    /// the toast never being raised at all. Only the last is a bug in the
-    /// caller, and without a line here all four look identical.
+    /// The trail is cheap, and it tells apart the ways a toast can fail to
+    /// appear: the overlay not up yet or the screen full (queued), the queue
+    /// full (dropped), or the toast never being raised at all (no line). Only
+    /// the last is a bug in the caller, and without a line here they all look
+    /// identical.
     /// </summary>
     public static void Show(string text, Color colour)
     {
@@ -180,8 +168,8 @@ public static class Toasts
                 return;
             }
 
-            // ONLY INTO FREE SPACE. Draining the whole queue in one frame is
-            // what made MaxVisible a shredder rather than a limit.
+            // ONLY INTO FREE SPACE. Draining the whole queue in one frame would
+            // overflow MaxVisible.
             while (_pending.Count > 0 && _lines.Count < MaxVisible)
             {
                 var (text, colour) = _pending.Dequeue();
@@ -305,7 +293,7 @@ public static class Toasts
         label.fontSize = 26f;
         label.alignment = TextAlignmentOptions.BottomLeft;
         label.enableWordWrapping = true;
-        label.richText = true;              // colour tags from ApPalette
+        label.richText = true;              // the caller's colour tags
 
         // Belt and braces alongside the missing raycaster.
         label.raycastTarget = false;
@@ -319,13 +307,8 @@ public static class Toasts
 
         // UNREACHABLE, and loud if it ever is. Show and Tick are the only two
         // ways in and both refuse once the screen is full, so overflow waits
-        // in _pending instead of being destroyed here.
-        //
-        // This used to be the eviction loop, and it was the bug: the oldest
-        // line was destroyed before it had rendered a single frame, which on
-        // screen is indistinguishable from the message never being raised.
-        // Kept as a tripwire rather than deleted, because the thing that
-        // brings it back is a THIRD caller added later that skips the gate.
+        // in _pending instead of being destroyed here. A tripwire for a third
+        // caller that skips the gate.
         if (_lines.Count > MaxVisible)
         {
             OnWarning?.Invoke($"toast: {_lines.Count} lines with a cap of "
@@ -339,13 +322,11 @@ public static class Toasts
     private static TMP_FontAsset? _font;
 
     /// <summary>
-    /// Borrow a font from whatever the game already has on screen, the same
-    /// trick the connection pane uses. Loading our own would mean shipping one.
+    /// Borrow a font from whatever the game already has on screen. Loading our
+    /// own would mean shipping one.
     ///
     /// Kept once found. The scan allocates an array of every TMP component in
-    /// the scene, and it was run per toast LINE - so a reconnect, which replays
-    /// the whole item list at once, did a full scene scan for each item in a
-    /// single frame.
+    /// the scene, and a burst of lines would otherwise scan once per line.
     /// </summary>
     private static TMP_FontAsset? FindFont()
     {

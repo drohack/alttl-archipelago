@@ -58,10 +58,7 @@ public class AchievementChecksTests
     [Fact]
     public void AchievementsThatCannotBeTheirOwnCheckAreLeftOut()
     {
-        // Sweep is Sharp Pencils' Shavings Removed and Breadtags' Crumbs, and
-        // comes only once both puzzles are cleared; Path of Destruction's
-        // checker watches exactly Paw Prints' Free Leaves and Coffee Spill;
-        // Keep Away never fired in a run with its condition met (2026-09-28).
+        // Why each is left out: AchievementChecks.
         foreach (var id in new[] { "UNIQUE_SWEEP", "UNIQUE_PATH_OF_DESTRUCTION", "UNIQUE_KEEP_AWAY" })
         {
             Assert.DoesNotContain(AchievementChecks.All, e => e.AchievementId == id);
@@ -116,8 +113,7 @@ public class AchievementChecksTests
     public void TheyAreChecksLikeAnyOther()
     {
         // In the card's star, its badge and its Skip, all of which read
-        // ForSlot: an achievement can hold progression (droha, 2026-09-29:
-        // "then what's the point of enabling them?").
+        // ForSlot: an achievement can hold progression.
         var router = new CheckRouter(Seed(achievements: true));
         Assert.Equal(new[] { "Place Setting - Achievement: Bad Kitty" },
             router.ForAchievements(1));

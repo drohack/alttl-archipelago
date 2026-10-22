@@ -28,10 +28,9 @@ public sealed class EndingInfo
 }
 
 /// <summary>
-/// Fixed endings (droha, 2026-09-28: "yes we want fixed ending names"). Every
-/// ending of a level is its own check, named for what it is, and the same
-/// ending always files the same location - no longer "the Nth solution you
-/// happened to find".
+/// Fixed endings. Every ending of a level is its own check, named for what it
+/// is, and the same ending always files the same location - not "the Nth
+/// solution you happened to find".
 ///
 /// levels.json "endings" lists a level's solution ids, measured: the ids seen
 /// in real play, extended by each controller's arrangement count (DevTools
@@ -40,8 +39,7 @@ public sealed class EndingInfo
 /// ("Ordered_1"), so an ending made of one controller group is named by that
 /// group, and that group's part check is dropped: one ending, one location.
 ///
-/// GENERATED PUZZLES TOO (droha: "don't generated puzzles still have fixed
-/// solutions?"). Their ids are the same on every seed, by position: Pencils
+/// GENERATED PUZZLES TOO. Their ids are the same on every seed, by position: Pencils
 /// (Randomized) reports Ordered_0 and Ordered_1 whichever two sorting rules
 /// the seed picked, Stamps (Randomized) Stamps-Pattern_0 on seven seeds.
 /// Books (Randomized) is the exception (Endings.Canonical). A level with no

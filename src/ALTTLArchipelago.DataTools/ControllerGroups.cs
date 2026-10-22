@@ -13,8 +13,9 @@ public sealed class ControllerGroup
 
     /// <summary>
     /// The group's stable identity - the alphabetically first member, so it
-    /// does not change if the game ever reorders controllers. This is what the
-    /// mod matches incoming solved events against.
+    /// does not change if the game ever reorders controllers. It keys the
+    /// group in names.json "parts" and in EndingInfo.Group; the mod matches a
+    /// solved event by member name (NamesExport's "members").
     /// </summary>
     public string Name => Members.Count > 0 ? Members[0] : "";
 
@@ -42,17 +43,13 @@ public sealed class ControllerGroup
 /// A MUTUAL pair (matchDependencySolutions: two controllers whose solutions
 /// must agree, like the pieces and shadows in Chess Shadows) is one puzzle
 /// wearing two hats, so minting two locations for it would create two checks
-/// that can only ever be collected together. Four such pairs exist.
+/// that can only ever be collected together.
 ///
-/// THIS COMMENT USED TO SAY "only 9 of 380 controllers declare a dependency,
-/// across 5 levels", and someone reading it to decide whether the dependency
-/// graph mattered would have concluded it barely does. Those figures describe
-/// fixtures/controller-survey.tsv - a PREFAB walk. This class reads
-/// levels.json, which is a RUNTIME sweep, and dependencies are wired up at
-/// registration rather than serialised on the prefab: the survey sees 9 edges
-/// where the runtime sees 23, and hand-authored containment and phase edges
-/// push it further still. The graph is not a curiosity; it is the difference
-/// between a finishable seed and a dead card.
+/// The dependencies come from levels.json, a RUNTIME sweep plus hand-authored
+/// containment and phase edges, not from fixtures/controller-survey.tsv (a
+/// PREFAB walk): dependencies are wired up at registration rather than
+/// serialised on the prefab, so the survey sees far fewer. The graph is not a
+/// curiosity; it is the difference between a finishable seed and a dead card.
 ///
 /// A one-way dependency is different. Desktop Computer's "Computer Errors"
 /// waits on "Computer Desktop", but they are genuinely solved one after the
@@ -126,14 +123,9 @@ public static class ControllerGroups
 
         // EVERY controller by name, puzzles and non-puzzles alike, so a chain
         // can be followed THROUGH something that carries no ability of its own.
-        //
-        // The traversal below used to `continue` on any name missing from the
-        // filtered map, which dropped the onward edges as well as the
-        // abilities. A chain A -> Pannables -> B would therefore lose B
-        // entirely, and lose it silently: the group would simply require less
-        // than it should, which is the one direction that makes a seed
-        // unfinishable. No level has that shape today - this is a trap being
-        // closed before something walks into it, not a bug being fixed.
+        // Walking only the filtered map would lose B in A -> Pannables -> B,
+        // silently: the group would require less than it should, which is the
+        // one direction that makes a seed unfinishable.
         var allByName = new Dictionary<string, List<ControllerInfo>>(StringComparer.Ordinal);
         foreach (var c in level.Controllers)
         {
@@ -207,8 +199,9 @@ public static class ControllerGroups
 
     /// <summary>
     /// Every ability the level needs to be finished outright - the union over
-    /// all its groups. This is a solution location's requirement, because a
-    /// solution is an arrangement of the whole level.
+    /// all its groups. This is the Beaten location's requirement, and a
+    /// solution's unless its ending is one group that finishes the level alone
+    /// (rules.py ending_abilities).
     /// </summary>
     public static IReadOnlySet<string> AbilitiesForLevel(LevelInfo level)
     {
@@ -224,23 +217,13 @@ public static class ControllerGroups
     }
 
     /// <summary>
-    /// The abilities this level demonstrably EXERCISES, from its registered
-    /// controllers alone.
+    /// The abilities this level's registered controllers need (notALocation
+    /// ones included), without ExtraAbilities, which AbilitiesForLevel adds.
     ///
-    /// Separate from AbilitiesForLevel, and the difference matters in exactly
-    /// one place. Requirements should err towards demanding too much: an extra
-    /// ability makes a seed tighter, a missing one can make it unwinnable, so
-    /// AbilitiesForLevel includes ExtraAbilities.
-    ///
-    /// Mechanic COVERAGE is the opposite. It exists to guarantee a run
-    /// contains real puzzles for the mechanics no generator can make, and it
-    /// should err towards demanding too little - counting a level that might
-    /// only need an ability in a phase nobody has confirmed would let coverage
-    /// tick a box with a puzzle that never teaches the thing.
-    ///
-    /// Measured when this split was made: folding ExtraAbilities into coverage
-    /// took Drawer from 4 levels to 5, the fifth being MedicineCabinet on
-    /// the strength of a prefab Cupboard that does not register at load.
+    /// MedicineCabinet is the example: its Drawer comes only from a prefab
+    /// Cupboard that does not register at load, so it is in AbilitiesForLevel
+    /// and not here. The apworld's coverage draw (slots.py) uses the full set,
+    /// extraAbilities included (data.Level.abilities).
     /// </summary>
     public static IReadOnlySet<string> AbilitiesTaughtBy(LevelInfo level)
     {

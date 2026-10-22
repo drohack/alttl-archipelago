@@ -138,11 +138,11 @@ internal static class SlotCache
         _cooldown = 0f;
     }
 
-    // There is deliberately no Forget(). Deleting the cache on Disconnect was
-    // written first and was wrong twice over: Unload() calls DisconnectNow(),
-    // so every normal game exit would have deleted the file this feature
-    // exists to write - and even without that, Disconnect is not a durable
-    // "leave the multiworld". AutoConnect rejoins on the next launch anyway,
-    // so an offline start that also comes back is the consistent behaviour,
-    // not a surprise.
+    // There is deliberately no Forget(). Deleting the cache on Disconnect
+    // would be wrong twice over: Unload() calls DisconnectNow(), so every
+    // normal game exit would delete the file this feature exists to write -
+    // and even without that, Disconnect is not a durable "leave the
+    // multiworld". AutoConnect rejoins on the next launch anyway, so an
+    // offline start that also comes back is the consistent behaviour, not a
+    // surprise.
 }

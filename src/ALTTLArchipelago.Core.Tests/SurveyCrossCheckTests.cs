@@ -34,7 +34,7 @@ public class SurveyCrossCheckTests
 {
     /// <summary>
     /// Controllers the prefab has and the runtime table does not, as
-    /// "name/type", by level. Measured 2026-09-08 against the shipped pair.
+    /// "name/type", by level, measured against the shipped pair.
     ///
     /// If you are here because this test failed: do NOT just paste in the new
     /// value. Find out which of the two kinds it is. Play the level and watch
@@ -44,7 +44,7 @@ public class SurveyCrossCheckTests
     private static readonly Dictionary<string, string[]> KnownGaps = new(StringComparer.Ordinal)
     {
         // GHOSTS. Each is in the prefab, appears in NO level's declared phase
-        // list, and does not register at boot. The three levels that reveal
+        // list, and does not register at boot. The levels that reveal
         // controllers progressively all declare what they reveal, and none of
         // these is named, so there is nothing left for them to be. A location
         // behind one could never be checked.
@@ -58,35 +58,33 @@ public class SurveyCrossCheckTests
         // from a seven-value enum of which two - HEIGHT_SYMMETRIC and
         // WIDTH_SYMMETRIC - are symmetric. So it appears exactly when a
         // symmetric solution is rolled, and a location here would be
-        // unearnable in any seed that rolls none.
-        //
-        // It was first noticed as "present in 6 of 8 sampled seeds", which was
-        // the wrong way round: sampling is how you CHECK a rule, not how you
-        // find one. Every other generator's controller fields are
-        // unconditional and all of them are recorded.
+        // unearnable in any seed that rolls none. Every other generator's
+        // controller fields are unconditional and all of them are recorded.
         ["Books (Randomized)"] = new[] { "Draggables/Draggables" },
 
         // NON-PUZZLE. Radial Dance Party's pan handler. Its ten dances are in
-        // the table now; this one is filtered before grouping either way.
+        // the table; this one is filtered before grouping either way.
         ["Radial Dance Party"] = new[] { "Manager/Pannables" },
 
         // THE PHASE DRIVER. `Nested Tupperware` is the component that owns
         // GetPhaseControllers() and advances the level from one phase to the
         // next. It is not a puzzle group and must never become a location.
-        // Its six phases, `Food` included, are all in the table now.
+        // Its six phases, `Food` included, are all in the table.
         ["TupperwareNesting"] = new[] { "Nested Tupperware/TupperwareNesting" },
 
         // MECHANISM, not objectives. TupperwareTower is one puzzle - build the
         // tower - and these two StackableGrids are how it works: the base the
         // tower sits on, and the queue of blocks that fall for you to place.
-        // Neither ever raises a solved event, so both were dead locations: the
-        // card could never go gold and fill could have put progression on one.
+        // Neither ever raises a solved event, so as locations they would be
+        // dead: the card could never go gold and fill could put progression
+        // on one.
         //
-        // Evidence. droha completed the level and only `Tower` fired a check,
-        // while holding Grids and actively dragging the falling blocks - so the
-        // two that were unlocked and in use still did not solve. And in the
-        // only other two levels that use StackableGrid it is the SOLE
-        // controller, where it plainly is the puzzle.
+        // Evidence. Completing the level fires only `Tower`, even while
+        // holding Grids and actively dragging the falling blocks - so the two,
+        // unlocked and in use, still do not solve. And in every other level
+        // that uses StackableGrid (Boxes (Stacked), GoodTidings_Presents
+        // (Stacked), DLC2 Leftovers) it is the SOLE controller, where it
+        // plainly is the puzzle.
         //
         // Grids is still REQUIRED here and is recorded as an extraAbility: the
         // falling blocks are dimmed without it, and a tower cannot be built
@@ -106,15 +104,13 @@ public class SurveyCrossCheckTests
         // Evidence, measured rather than argued.
         // tools/probe-dead-controllers.py --only EggsContainable solves the
         // eggs and NOTHING else, leaving both of these untouched, and the
-        // game raises LevelComplete anyway. droha's multiworld agrees from
-        // the other direction: the room log shows `Solution 1` and
-        // `Eggs Containable` firing together at 03:31 while holding both
-        // Containers and Stacking, with neither of these ever checked.
+        // game raises LevelComplete anyway. Real play agrees: `Solution 1`
+        // and `Eggs Containable` fire together while holding both Containers
+        // and Stacking, with neither of these ever checked.
         //
-        // So as locations they were unearnable in practice - the card sat
-        // half red forever, advertising work the puzzle never asks for.
-        // droha, having played it: "it should only have 1 location, just the
-        // solution."
+        // So as locations they would be unearnable in practice - the card
+        // half red forever, advertising work the puzzle never asks for. The
+        // level has one location: its solution.
         //
         // AND STACKING IS NOT AN extraAbility HERE, deliberately - contrast
         // TupperwareTower above, where Grids is. The tupperware is dimmed
@@ -127,7 +123,7 @@ public class SurveyCrossCheckTests
             "Stackables (Tupperware)/StackablesY",
         },
 
-        // ---- DLC, measured 2026-09-17 -----------------------------------
+        // ---- DLC ---------------------------------------------------------
         //
         // THE CUPBOARD GHOST, eight more of it. MedicineCabinet above is the
         // base game's one: a prefab Cupboard that never registers at load.
@@ -135,10 +131,12 @@ public class SurveyCrossCheckTests
         // same way, which is what makes this a pattern rather than eight
         // separate judgements.
         //
-        // The ABILITY is still real and is recorded as an extraAbility on
-        // each - exactly as MedicineCabinet records Drawer. The cupboard is
-        // the door to everything inside it, so a player without Drawer cannot
-        // reach the puzzle; the component simply never pays a check itself.
+        // The ABILITY stays declared on each, as MedicineCabinet declares
+        // Drawer: as an extraAbility, or through the level's
+        // HangingToolsController (DLC1 Bathroom Cupboard, DLC2 Whistles).
+        // Where a hand test showed the puzzle is reachable without it,
+        // bypassedAbilities in levels.json drops it from the logic. The
+        // component itself never pays a check.
         ["DLC1 Clock Cupboard"] = new[] { "Cupboard/Cupboard" },
         ["DLC1 Bathroom Cupboard"] = new[] { "Cupboard/Cupboard" },
         ["DLC1 Tea Cabinet"] = new[] { "Cupboard/Cupboard" },
@@ -153,35 +151,15 @@ public class SurveyCrossCheckTests
         // declares no phases, and nothing reveals it.
         ["DLC2 Pizza"] = new[] { "Draggables/Draggables" },
 
-        // PHASE-SUSPECTED, NOT GHOSTS, and deliberately not restored.
-        //
-        // These two are the DLC finales and their levelClass is bespoke -
-        // DrawerBossDLC1 and DrawerBossDLC2, not `Level`. The sweep knows
-        // exactly three phase mechanisms (PhasedLevel.phases,
-        // TupperwareNesting.GetPhaseControllers, RadialDanceParty.dances) and
-        // neither boss uses one, so "absent at boot and named in no phase
-        // list" does NOT prove ghost here the way it does above - it only
-        // proves the sweep cannot see them.
-        //
-        // So the conservative half is taken and the risky half is not:
-        // DLC2 Boss records Ordering and Swapping as extraAbilities, because
-        // a requirement superset only over-gates, while RESTORING these as
-        // controllers would mint locations that may be unearnable. DLC1
-        // Boss's three are plain Draggables and imply no ability at all.
-        //
-        // TO SETTLE IT: play either boss and watch the mod's CONTROLLER
-        // MISMATCH line. A phased controller appears there when it registers;
-        // a ghost never does. If they register, restore them here.
-        // DLC1 Boss SETTLED 2026-09-23 the same way as DLC2 Boss: droha played
-        // it holding only Drawer and Dining Room, Parking Lot and Landscape
-        // all registered and solved, in that order, before the keys. They
-        // are restored to the table, so DLC1 Boss no longer disagrees.
-        // SETTLED for DLC2 Boss on 2026-09-23: droha played it twice under
-        // tools/record-unlocks.py and Locks, Compass and Knives all
-        // registered and solved, so they are restored to the table. What is
-        // left is the reverse: the Drawer Controller the prefab has, which
-        // never solved in either run - one of them a full completion - and
-        // was removed as a location that could never be earned.
+        // THE DLC FINALES' bespoke levelClass (DrawerBossDLC1, DrawerBossDLC2)
+        // uses none of the phase mechanisms the sweep knows, so their phased
+        // controllers are absent at boot; played, they register and solve,
+        // and they are in the table (DLC1 Boss's Dining Room, Parking Lot and
+        // Landscape; DLC2 Boss's Locks, Compass and Knives). DLC1 Boss
+        // therefore does not disagree. What is left on DLC2 Boss is the
+        // prefab's Drawer Controller, which never solves, even in a full
+        // completion, so it is no location. Its ability stays required
+        // through extraAbilities.
         ["DLC2 Boss"] = new[]
         {
             "Drawer Controller/DrawerController",
@@ -310,19 +288,16 @@ public class SurveyCrossCheckTests
     ///
     /// If a level's later phase needs Grids and the table never saw the grid
     /// controller, the generator believes the level is finishable without
-    /// Grids and is free to put progression behind it. That is exactly what
-    /// happened on TupperwareNesting during the 0.3.1 playtest.
+    /// Grids and is free to put progression behind it.
     ///
     /// The prefab sees every phase, so this is answerable statically and needs
     /// no play session: every ability the prefab implies must appear in the
     /// level's requirements, whether it got there from a registered controller
     /// or from an explicit extraAbilities entry.
     ///
-    /// Note this asserts REQUIREMENTS (AbilitiesForLevel), not what the level
-    /// teaches (AbilitiesTaughtBy). A phase-only controller makes the level
-    /// need the ability; it does not make the level a place to learn it,
-    /// because the mechanic-coverage guarantee has to be earnable from the
-    /// opening state.
+    /// Note this asserts REQUIREMENTS (AbilitiesForLevel, which includes
+    /// extraAbilities), not only what the registered controllers need
+    /// (AbilitiesTaughtBy).
     /// </summary>
     [Fact]
     public void NoLevelNeedsAnAbilityItsRequirementsDoNotDeclare()

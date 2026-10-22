@@ -1,39 +1,28 @@
 """A run finished offline must still report its goal when the server returns.
 
-THE BUG THIS EXISTS FOR, and it shipped in 0.3.2. Reporting the goal requires
-the credits to have been PLAYED - the change that stopped a run ending the
-instant the Credits item arrived. That flag lived only in GoalLatch, and
-Credits.Reset() builds a new latch on every reconnect and every offline start.
-So:
+Reporting the goal requires the credits to have been PLAYED, not just
+unlocked. A reconnect or an offline start builds a new GoalLatch, so the
+"credits played" flag must survive in the run's sidecar file; if it does not,
+a run whose credits were played offline never reports its goal and the
+multiworld waits forever on a slot that finished.
 
-    finish the run offline -> play the credits -> reconnect
-    -> the flag is gone, the goal is never sent, and the multiworld waits
-       forever on a slot that genuinely finished.
-
-Nothing logged it. The player sees the credits, the run looks over, and the
-seed never completes for anyone else.
-
-tools/offline_test.py cannot catch this: none of its five phases plays the
-credits. The Core tests cover the latch in isolation. This is the only thing
-that exercises the whole path through a real game, a real server going away,
-and a real relaunch.
+This drives the whole path through a real game, a real server going away and
+a real relaunch (tools/offline_test.py does not play the credits; the Core
+tests cover the latch alone).
 
 THREE PHASES, each one an assertion:
 
   1. WON, NOT PLAYED   online, beat the goal and hold the Credits item, but do
                        NOT play the card. The credits must unlock and the goal
-                       must NOT be reported - that is the 0.3.2 behaviour
-                       droha asked for and it must survive this fix.
+                       must NOT be reported: winning is not finishing.
   2. PLAYED OFFLINE    server gone. Relaunch, play the credits card. The mod
                        must record it in the run's sidecar file, because that
                        is the only place it can outlive the process.
   3. REPORTED LATE     server back. Relaunch. The goal must reach it.
 
-Phase 3 is the regression. Before the fix it fails: the mod reconnects, builds
-a fresh latch, and never reports.
-
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-offline-goal.py 2>/dev/null
 
+Prints one PASS/FAIL line per check and a `Done: n/m checks passed` summary.
 Runs inside harness_env, so the player's config and save folder are restored
 afterwards. Closes the game on the way out.
 """
@@ -62,8 +51,7 @@ CREDITS_LEVEL_INDEX = 84
 
 TOTAL = 3
 # The borrowed launch/dev helpers print through offline_test's say(), which
-# carries ITS phase count. Line it up so a reader is not told "phase 2/5" by
-# a three-phase probe.
+# uses offline_test's phase count; set it to this probe's.
 off.TOTAL = TOTAL
 results = []
 
@@ -122,10 +110,9 @@ def generate():
 class PipedServer(off.Server):
     """offline_test's Server, but reading console commands from a file.
 
-    The base class gives MultiServer a DEVNULL stdin, which is right for a
-    harness that never cheats. This probe has to hand itself the Credits item,
-    because where the generator placed it is not the thing under test - so it
-    borrows probe-skip-path's `tail -f` pipe.
+    The base class gives MultiServer a DEVNULL stdin. This probe hands itself
+    the Credits item (where the generator placed it is not under test), so it
+    feeds MultiServer through a `tail -f` pipe on CMDS.
     """
 
     def __enter__(self):
@@ -147,25 +134,14 @@ class PipedServer(off.Server):
     def __exit__(self, *exc):
         """Ask it to exit, THEN kill the tree if it will not.
 
-        Two separate lessons, both paid for by a failed run of this probe.
-
-        ONE: self.proc is `tail -f ... | MultiServer.py`, so it is the SHELL.
-        Terminating it leaves MultiServer holding the port, and the base
-        class's terminate() does exactly that. The consequence was subtle -
-        "the run resumes with no server" failed while every other check
-        passed, because phase 2 was never offline at all. It connected to a
-        server that was supposed to be dead, and phase 3 then proved
-        something weaker than it claimed.
-
-        TWO: taskkill /F alone is not enough either. MultiServer persists what
-        a slot has received to its .apsave, and a hard kill never gets there -
-        so the NEXT phase's server came up having forgotten the Credits item
-        this probe had granted, the goal condition could not be true, and
-        phase 3 failed as if the mod were broken. Nothing about the symptom
-        pointed at the teardown.
-
-        So: /exit down the same pipe the probe cheats through, which lets it
-        save, and the kill only as a fallback for a server that ignores it.
+        self.proc is the SHELL running `tail -f ... | MultiServer.py`, so the
+        base class's terminate() leaves MultiServer holding the port and phase
+        2 would not really be offline. A hard kill alone is wrong too:
+        MultiServer writes its .apsave on a timer and on a clean exit, so a
+        kill can lose the Credits item granted here, which the next phase's
+        server needs.
+        So /exit goes down the command pipe first, and taskkill /T is the
+        fallback for a server that ignores it.
         """
         if self.proc and self.proc.poll() is None:
             try:
@@ -229,11 +205,9 @@ def main():
             text += log.wait(["received item: Credits"], 30, 1, "the item")
 
             say(1, "beating one puzzle to meet the goal")
-            # menu:title BEFORE play. `play` presses Play on the TITLE menu,
-            # so sending menu:levels first leaves no live TitleMenu, nothing
-            # opens, and the `complete` that follows throws on a level that is
-            # not there - which is exactly how the first run of this probe
-            # failed, three phases deep and looking like a mod bug.
+            # menu:title BEFORE play. `play` presses Play on the TITLE menu;
+            # without a live TitleMenu nothing opens and the `complete` that
+            # follows throws on a level that is not there.
             off.dev("menu:title", 3.0)
             off.dev("play", 9.0)
             off.dev("complete", 6.0)
@@ -243,8 +217,8 @@ def main():
 
             check("1 the credits unlock once the goal is met",
                   "credits: unlocked" in text)
-            # The 0.3.2 behaviour, and it must survive this fix: winning is not
-            # finishing. Nothing may report until the card is played.
+            # Winning is not finishing: nothing may report until the card is
+            # played.
             check("1 the goal is NOT reported before the card is played",
                   "goal: reported to the server" not in text)
             close_game()
@@ -268,8 +242,8 @@ def main():
               "credits: started - the goal can be reported" in text)
 
         state = run_state(seed) or {}
-        # THE MECHANISM. Without this key the flag dies with the process and
-        # phase 3 can never pass, however the rest behaves.
+        # Without this key the flag dies with the process and phase 3 cannot
+        # pass.
         check("2 credits-played is written to the run's save file",
               state.get("creditsPlayed") is True)
         close_game()

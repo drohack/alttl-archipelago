@@ -11,10 +11,12 @@ namespace ALTTLArchipelago.Core;
 /// player will ever have for a puzzle. They appear in Archipelago location
 /// names, in hints, and on the card label the mod adds.
 ///
-/// WHICH MEANS THEY MUST NOT CHANGE. A location name is part of the
-/// datapackage checksum, so editing a display name after release breaks every
-/// seed in flight. DisplayNameTests pins all 111. Treat a failure there as
-/// "you are about to break saves", not "update the expectation".
+/// These and DataTools' PartNames are the single source of location names:
+/// DataTools writes them to names.json, and the mod builds the same names with
+/// this same code. A name may change between releases (the mod refuses a seed
+/// from another world_version). DisplayNameTests pins a sample by value and
+/// checks every level gets a unique name, so an unintended change shows up and
+/// an intended one is re-pinned.
 /// </summary>
 public static class DisplayNames
 {
@@ -29,7 +31,7 @@ public static class DisplayNames
     /// player has for a puzzle - and these strings are the ONLY words a player
     /// ever gets for one, because the game itself never shows a level name.
     /// Routed here they come out as "Trophy Cabinet (Cupboards and Drawers)",
-    /// which matches every event level already shipped.
+    /// the same shape as every event level.
     /// </summary>
     private static readonly (string Prefix, string Pack)[] Packs =
     {
@@ -56,10 +58,9 @@ public static class DisplayNames
     /// Answers already worked out. The result is a pure function of the level
     /// id and there are fewer than two hundred of those in the whole game.
     ///
-    /// Worth caching because of who calls it: the tracker badge rebuilt every
-    /// card's status once a second, and each card cost several of these, so a
-    /// regex replace, a split and a join ran a few hundred times a second to
-    /// produce strings that had not changed since the seed was generated.
+    /// Worth caching because of who calls it: the tracker badge rebuilds every
+    /// card's status, each card costs several of these, and each is a regex
+    /// replace, a split and a join producing a string that never changes.
     ///
     /// Concurrent because slot_data is parsed off the main thread while the
     /// game keeps rendering.

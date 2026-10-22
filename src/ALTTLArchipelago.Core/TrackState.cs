@@ -10,7 +10,7 @@ namespace ALTTLArchipelago.Core;
 ///
 /// The boundaries are NOT recomputed here. They arrive in slot_data from the
 /// generator, which chose them when it decided what each location would
-/// require. Re-deriving the ramp in C# would be a second implementation of a
+/// require. Re-deriving them in C# would be a second implementation of a
 /// rule that already exists in Python, and the moment the two disagreed the
 /// game would unlock a different set of puzzles than the logic believed
 /// reachable - a seed that looks fine and cannot be finished.
@@ -24,8 +24,8 @@ public sealed class TrackState
         Slots = slot.Slots;
         _boundaries = slot.PackBoundaries.Count > 0
             ? slot.PackBoundaries
-            // A payload with no boundaries is a generator too old to send
-            // them. Opening everything is wrong, opening nothing is worse -
+            // A payload with no boundaries cannot say what a pack opens.
+            // Opening everything is wrong, opening nothing is worse -
             // the free opening is the honest fallback and the mod logs it.
             : new List<int> { Math.Min(slot.PackSize, slot.Slots.Count) };
     }

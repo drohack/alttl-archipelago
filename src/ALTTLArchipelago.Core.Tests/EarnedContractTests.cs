@@ -76,10 +76,10 @@ public class EarnedContractTests
     public void TheGateIgnoresPacksOnPurpose()
     {
         // Beaten wants 3 packs. Earned passes int.MaxValue so the pack half
-        // cannot fire, because the real reading was Track.State?.PacksHeld ?? 0
-        // and that FAILS CLOSED before the track is built - which cost a gate
-        // run the Paper Plane Supplies draggables check. Packs are enforced by
-        // the track deciding which cards open, not by check filing.
+        // cannot fire: the real reading, Track.State?.PacksHeld ?? 0, FAILS
+        // CLOSED before the track is built and would withhold a real check.
+        // Packs are enforced by the track deciding which cards open, not by
+        // check filing.
         var (progress, abilities) = Build("Distributing");
         Assert.True(progress.IsReachable("DLC2 Pizza - Beaten", EarnedPacks, abilities));
     }
@@ -116,13 +116,14 @@ public class EarnedContractTests
     /// <summary>
     /// THE ASYMMETRY, pinned rather than removed.
     ///
-    /// Earned withholds using int.MaxValue packs, but the two paths that
-    /// re-offer a withheld check - SweepAlreadySolved and
-    /// FileSolutionsAlreadyEarned - pass the real Track.State?.PacksHeld ?? 0.
-    /// The recovery is therefore STRICTER than the gate that withholds, and
-    /// the obvious worry is a check that is withheld and then never re-offered.
+    /// Earned withholds using int.MaxValue packs, and FileWithheld re-files a
+    /// withheld check with the same predicate. But the two sweeps that find a
+    /// solve from an earlier visit - SweepAlreadySolved, and
+    /// FileSolutionsAlreadyEarned for an ending that names no part - pass the
+    /// real Track.State?.PacksHeld ?? 0, so they are STRICTER than the gate,
+    /// and the obvious worry is a solve that is never re-offered.
     ///
-    /// Read 2026-09-20 and it cannot strand one: Checks.EnterSlot sets
+    /// It cannot strand one: Checks.EnterSlot sets
     /// _auditedCount = 0, so re-entering the card re-runs the sweep from
     /// scratch, and a player cannot be standing in a slot whose pack has not
     /// opened. The divergence is a one-visit delay in the window before the
@@ -155,8 +156,8 @@ public class EarnedContractTests
     /// <summary>
     /// A SHARED-PIECE ending: Spoons' Size (Elastic) is its Ordering group,
     /// but every spoon is in the Stacking group too, and the lock frees a
-    /// piece when any group using it is unlocked. the second player's 0.4.5 run held
-    /// Stacking only, made the Size arrangement, and had it withheld.
+    /// piece when any group using it is unlocked. Holding Stacking only, a
+    /// player can make the Size arrangement, so it must not be withheld.
     /// </summary>
     private static (SlotProgress, AbilityState) Spoons(params string[] held)
     {

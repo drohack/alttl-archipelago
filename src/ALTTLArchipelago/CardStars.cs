@@ -5,13 +5,13 @@ namespace ALTTLArchipelago;
 
 /// <summary>
 /// The hover stars on a run's card: one per Solution location of its slot,
-/// lit once collected (CheckRouter.SolutionStars). droha, 2026-09-24: they
-/// start empty for each seed and fill as its solutions are completed, never
-/// synced with the player's own save; and a skipped card's stars all fill.
+/// lit once collected (CheckRouter.SolutionStars). They start empty for each
+/// seed and fill as its solutions are completed, never synced with the
+/// player's own save; and a skipped card's stars all fill.
 ///
 /// The game sets them from the level's save row, which a generator puzzle
-/// never writes: Spider Web, finished in a run, kept its star off
-/// (2026-09-25). So the game's pass is overwritten right after it runs -
+/// never writes, so a finished generator would keep its star off. So the
+/// game's pass is overwritten right after it runs -
 /// SetCompletionStars runs for every card each time the track is built - and
 /// the badge refresh applies it again while the track is up, for a check
 /// collected with the track on screen.
@@ -54,7 +54,7 @@ internal static class CardStars
 
         // Each star is a bare Toggle under LevelIcon.stars: the card's
         // "Small Completion Star(Clone)" objects carry no LevelCompletionStar
-        // (iconinfo, 2026-09-25).
+        // (DevTools iconinfo).
         var n = 0;
         for (int i = 0; i < stars.childCount; i++)
         {

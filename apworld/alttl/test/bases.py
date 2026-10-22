@@ -17,9 +17,9 @@ def fixture_path(name: str) -> str:
     package is packaged into the shipped .apworld, and a test fixture has no
     business in a player's install.
 
-    Found by walking up to the repo root, because the world is imported from a
-    checkout here but from a zip in production, where __file__ has no usable
-    parent on disk.
+    Found by walking up to the first directory that holds fixtures/, so it
+    works wherever the world's copy sits inside the repo
+    (Archipelago/worlds/alttl locally, ap/worlds/alttl in CI).
     """
     here = os.path.dirname(os.path.abspath(__file__))
     while here != os.path.dirname(here):
@@ -29,8 +29,7 @@ def fixture_path(name: str) -> str:
         here = os.path.dirname(here)
     raise RuntimeError("could not locate fixtures/ from " + __file__)
 
-# Helpers only the tests use. They lived in the world modules until
-# 2026-10-20, where they shipped in every player's .apworld for nothing.
+# Helpers only the tests use, kept here so they do not ship in the .apworld.
 
 
 def parts_of(level: data.Level) -> List[str]:

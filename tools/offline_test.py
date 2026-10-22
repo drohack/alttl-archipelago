@@ -1,10 +1,10 @@
 """Prove a run survives the server going away, and comes back when it returns.
 
-Five phases, each one a claim that was made when offline play was designed:
+Five phases, each one a claim about offline play:
 
   1. ONLINE      a real connection writes a cache of the run
   2. OFFLINE     with no server at all, the same run comes back - same seed,
-                 same puzzles, same packs held
+                 same puzzles, same items held
   3. EARNED      a check solved offline is recorded and owed
   4. REJOINED    the next connection sends it
   5. NOT STALE   a seed regenerated under the same slot name does NOT come up
@@ -18,6 +18,10 @@ Runs inside harness_env, so the player's BepInEx config and save folder are
 restored afterwards, including the cache file this creates.
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/offline_test.py 2>/dev/null
+
+Serves the seed zip in testserver/out-hint on 38281 for phases 1 and 4, and
+generates a second seed into testserver/out-offline for phase 5. Launches and
+closes the game itself. Prints PASS/FAIL per check and a `Done:` line.
 """
 import json
 import os
@@ -55,18 +59,15 @@ def port_open(seconds=0.5):
 
 class Server:
     """MultiServer for one seed zip. A context manager so a failing phase
-    still stops it - a stale server holding 38281 has cost a session before.
+    still stops it and leaves 38281 free.
 
     SKIP_REQUIREMENTS_UPDATE is not optional. Archipelago runs
     ModuleUpdate.update() at the top of MultiServer.py, and when a requirement
     is unsatisfied it does not fail, it PROMPTS: "press enter to install it".
     With no console attached that read is an EOFError and the server dies
-    before it binds. The first run of this harness lost a phase to exactly
-    that, showing only "No response from localhost:38281" - the same trap that
-    turned CI red, and just as unrecognisable from the symptom.
+    before it binds, showing only "No response from localhost:38281".
 
-    Readiness is the PORT accepting, not a sleep. The fixed six-second sleep
-    it replaced was both too short here and a guess everywhere else.
+    Readiness is the PORT accepting, not a sleep.
     """
 
     def __init__(self, folder):

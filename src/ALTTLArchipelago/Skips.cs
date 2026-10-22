@@ -12,11 +12,13 @@ namespace ALTTLArchipelago;
 /// in a randomizer would let anyone walk past every gate in the seed. Here it
 /// costs an item, and each one is spent when used.
 ///
-/// A SKIP FINISHES THE PUZZLE, and that changed in 0.3.1: it sends the whole
-/// slot and banks the Beaten token (Checks.ReleaseSlot), bounded by
-/// skip_count rather than forbidden.
+/// A SKIP FINISHES THE PUZZLE: it sends the whole slot and banks the Beaten
+/// token (Checks.ReleaseSlot), so a skipped card can still reach its star,
+/// which needs every location on the slot. Since the goal counts Beaten
+/// tokens or stars, and a released slot sends both, Skips can shortcut it;
+/// that is bounded by the supply of Skips (skip_count) rather than forbidden.
 ///
-/// ON EVERY LEVEL, droha 2026-09-25: the game's own skip where it skips, and
+/// ON EVERY LEVEL: the game's own skip where it skips, and
 /// where it will not (its Skippable flag), the mod releases the slot itself,
 /// spends the Skip and goes back to the level select. Which of those
 /// happens, and the single charge, is Core's SkipFlow.

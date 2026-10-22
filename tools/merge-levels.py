@@ -3,21 +3,15 @@
     py -3.13 tools/merge-levels.py <swept.json> [<swept.json> ...]
 
 WHY MERGE RATHER THAN REPLACE. A fresh sweep is not a better copy of this
-file - it is a WORSE one for the levels that were audited by hand. Measured
-2026-09-17, a full sweep taken with both DLCs installed disagreed with the
-shipped table on five levels, and the shipped side was right every time:
-
-    Radial Dance Party   12 controllers -> 0      phases the sweep cannot see
-    TupperwareNesting     8 controllers -> 2      same
-    TupperwareTower       1 controller  -> 3      two prefab ghosts restored
-    SomethingEggstra Fridge 1           -> 3      same
-    PawPrints            hintAvailable true -> false
-
-A ghost mints a location nobody can ever check; a missing phase loses a
-location and can hide an ability the level really needs. SurveyCrossCheckTests
-pins each of these deliberately. So copying a fresh sweep over levels.json
-silently undoes the 2026-09-08 phase audit, and this tool exists so that
-cannot happen by accident.
+file - it is a WORSE one for the levels that were audited by hand. The sweep
+misses controllers that register only in a later phase (Radial Dance Party,
+TupperwareNesting) and records controllers that are not puzzle groups
+(TupperwareTower's mechanism, SomethingEggstra Fridge's decoration), and the
+shipped rows correct both. A non-puzzle controller mints a location play
+never earns; a missing phase loses a location and can hide an ability the
+level really needs.
+SurveyCrossCheckTests pins these rows, and this tool keeps a bulk copy from
+undoing them.
 
 It appends only levels the table does not already have. An existing levelId is
 reported and SKIPPED - if a row genuinely needs to change, change it
@@ -38,13 +32,11 @@ TABLE = os.path.join(REPO, "apworld", "alttl", "data", "levels.json")
 #: which nothing downstream reads. New rows are projected the same way so the
 #: file stays one shape.
 #:
-#: `drawers` USED TO BE ON THAT LIST AND IT COST A RUN. The comment here said
-#: it was among the fields "nothing downstream reads", which was true and was
-#: the bug: a drawer's contents are not an ObjectController.dependencies edge,
-#: so dropping this block left every group inside every drawer recorded as
-#: needing nothing at all. The generator believed it, put a Progressive Puzzle
-#: Pack behind a shut drawer, and the run ended. It is kept now, and
-#: tools/merge-drawers.py backfills it onto the rows that predate the change.
+#: `drawers` must stay (see OPTIONAL): a drawer's contents are not an
+#: ObjectController.dependencies edge, so without this block every group
+#: inside a drawer reads as needing nothing and the generator can put
+#: progression behind a shut drawer. tools/merge-drawers.py backfills it onto
+#: older rows.
 LEVEL_KEYS = ["levelIndex", "levelId", "source", "dlc", "solutionCount",
               "isRandomizable", "isArchived", "isDailyTidy", "controllers",
               "hintAvailable", "hintImages", "cats", "randomizerHintPool",

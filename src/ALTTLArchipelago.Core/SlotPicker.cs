@@ -5,16 +5,12 @@ namespace ALTTLArchipelago.Core;
 /// point at - and whether there is one at all.
 ///
 /// PLAYABLE means an open slot with an uncollected location the run can earn
-/// now, by packs and abilities. The next arrow used to fall back to any
-/// unfinished open slot when nothing was playable, which opened a puzzle the
-/// player could not advance; droha, 2026-09-26: bring the player to the level
-/// select instead, "it would be more visually better to know when you are
-/// blocked". So every pick here is playable-only, and -1 means "show the
-/// level select".
+/// now, by packs and abilities. Every pick here is playable-only, and -1 means
+/// "show the level select": a blocked player sees that they are blocked,
+/// rather than landing in a puzzle they cannot advance.
 ///
 /// Fails OPEN while the run is still being wired up (no progress table or no
-/// abilities yet): every open slot counts as playable, the fallback the
-/// callers always had.
+/// abilities yet): every open slot counts as playable.
 /// </summary>
 public sealed class SlotPicker
 {

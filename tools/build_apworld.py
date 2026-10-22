@@ -6,14 +6,19 @@ the reason this script exists rather than a one-line `zip -r`:
 
 **A packaged world runs from inside a zip, where nothing has a path on disk.**
 Anything reading its own data with open() works perfectly in a development
-checkout and fails the moment a player installs the release. That exact bug
-shipped in this world once - data.py used open() and the packaged build could
-not load at all - so the CI job that calls this script goes on to generate a
-real seed from the ZIP with the loose copy removed. Testing the folder proves
-nothing about the artifact.
+checkout and fails the moment a player installs the release, so the CI job
+that calls this script goes on to generate a real seed from the ZIP with the
+loose copy removed. Testing the folder proves nothing about the artifact.
+
+It also adds the container keys to the packaged manifest (see
+CONTAINER_VERSION), leaves out what .apignore names, and builds byte-identical
+output from the same input.
 
 Usage:
     python tools/build_apworld.py [--out dist]
+
+Writes <out>/alttl.apworld; --install-to also copies it into an Archipelago
+checkout's custom_worlds.
 """
 
 import argparse
@@ -49,8 +54,7 @@ SOURCE = REPO / "apworld" / "alttl"
 #: component does, and the spec says outright: "Do not write these fields
 #: yourself."
 #:
-#: This script wrote the source manifest into the zip unchanged, so the
-#: packaged world had NEITHER key, and every Archipelago that loaded it said:
+#: A packaged world with NEITHER key logs, on every load:
 #:
 #:   Invalid or missing manifest file for ... alttl.apworld.
 #:   This apworld will stop working with Archipelago 0.7.0.
@@ -59,15 +63,12 @@ SOURCE = REPO / "apworld" / "alttl"
 #: The loader reads `manifest["compatible_version"]` as a plain subscript, so
 #: an absent key is a KeyError, and the bare key name becomes the message.
 #:
-#: IT IS NOT ONLY A FUTURE PROBLEM, which is how it went unnoticed - the world
-#: loads and generates today, because the loader logs and carries on below
-#: 0.7.0. But the throw happens before any metadata is populated, so game,
-#: world_version and minimum_ap_version are all left None. The consequence:
-#: our declared `minimum_ap_version` was NEVER ENFORCED - the loader's check
-#: is `if apworld.minimum_ap_version and ...`, and None skips it - so a player
-#: on too old an Archipelago got no warning, just whatever broke next. And
-#: with two versions of the world installed, "load the newest" sorted ours as
-#: 0.0.0.
+#: Below Archipelago 0.7.0 the world still loads and generates, but the throw
+#: happens before any metadata is populated, so game, world_version and
+#: minimum_ap_version are all left None: `minimum_ap_version` is not enforced
+#: (the loader's check is `if apworld.minimum_ap_version and ...`), and with
+#: two versions of the world installed, "load the newest" sorts this one as
+#: the lowest version.
 CONTAINER_VERSION = 7
 COMPATIBLE_VERSION = 7
 
@@ -88,15 +89,10 @@ def _apignore_excludes() -> set:
     ("data/proven-requirements.json"). Plain paths only - Archipelago reads
     the file as git-ignore patterns, and a plain path means the same to both.
 
-    READ, NOT DUPLICATED. This list used to live only here, as a Python set,
-    which meant Archipelago's own "Build APWorlds" component - the one its
-    spec calls "the correct way to package your .apworld" - knew nothing about
-    it and produced a DIFFERENT archive from the same source, shipping the
-    test suite and the player yaml into people's installs.
-
-    Adding .apignore fixed that packager and created a second copy of the same
-    knowledge, so this reads it rather than restating it. A comment saying
-    "keep these in step" is a thing to forget; one source of truth is not.
+    READ, NOT DUPLICATED. Archipelago's own "Build APWorlds" component - the
+    one its spec calls "the correct way to package your .apworld" - reads
+    .apignore too, so one list keeps both packagers producing the same
+    archive (no test suite or player yaml in people's installs).
     """
     path = SOURCE / ".apignore"
     if not path.is_file():
@@ -193,16 +189,11 @@ def build(out_dir: pathlib.Path, ap: pathlib.Path,
     if not (SOURCE / "__init__.py").is_file():
         sys.exit(f"no world package at {SOURCE}")
 
-    # WHERE ARCHIPELAGO IS, passed in rather than assumed.
-    #
-    # This was `REPO / "Archipelago"`, hardcoded, and /Archipelago/ is
-    # gitignored - so on a CI runner the container-version cross-check below
-    # found no checkout, took the warn-and-continue branch, and never once
-    # ran. The only reason it ever ran at all is that the path happens to
-    # exist on droha's machine. A note printed into a green log is the same
-    # failure mode as the logged manifest error this whole guard exists to
-    # prevent, which is why --require-ap makes it fatal where a checkout is
-    # known to be present.
+    # WHERE ARCHIPELAGO IS, passed in rather than assumed: /Archipelago/ is
+    # gitignored, so a CI runner has its checkout elsewhere, and without one
+    # the container-version cross-check only prints a note. A note in a green
+    # log is easy to miss, which is why --require-ap makes it fatal where a
+    # checkout is known to be present.
     if require_ap and _archipelago_container_versions(ap) is None:
         sys.exit(f"--require-ap was given but {ap} has no readable "
                  f"worlds/Files.py, so the container versions cannot be "
@@ -239,8 +230,8 @@ def build(out_dir: pathlib.Path, ap: pathlib.Path,
     # THE ARTIFACT, NOT THE INPUT. Nothing else checks the manifest that
     # actually ships: check-version.py reads the source one, and a world whose
     # container keys are missing still loads and generates, so CI's "generate
-    # a real seed from the zip" job passed throughout. The only symptom was a
-    # logged error nobody was reading.
+    # a real seed from the zip" job would pass. The only symptom is a logged
+    # error.
     with zipfile.ZipFile(target) as zf:
         shipped = json.loads(zf.read("alttl/archipelago.json"))
     for key in ("version", "compatible_version", "game", "world_version",

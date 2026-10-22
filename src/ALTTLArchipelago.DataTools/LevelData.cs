@@ -21,10 +21,11 @@ public sealed class ControllerInfo
     [JsonPropertyName("dependsOn")] public List<string> DependsOn { get; set; } = new();
 
     /// <summary>
-    /// True for a controller the game registers but never reports solved, so a
-    /// check on it could never be sent. It still gates: its ability counts for
-    /// every group that depends on it. Set only from play (DLC1 Kitchen Utensils
-    /// Drawers: the level ends before both drawers can be shut).
+    /// True for a controller the game registers that is no location: solved
+    /// the moment the level opens (tools/probe-solved-at-load.py) or never
+    /// reported solved (from play; DLC1 Kitchen Utensils Drawers in
+    /// proven-requirements.json). It still gates: its ability counts for every
+    /// group that depends on it.
     /// </summary>
     [JsonPropertyName("notALocation")] public bool NotALocation { get; set; }
 }
@@ -51,8 +52,8 @@ public sealed class LevelInfo
     /// seed built on that would hand someone a level that cannot load. (They
     /// do NOT repeat: see <see cref="LevelTable.FixedLayout"/>.)
     ///
-    /// Empty rather than null so a table written before this field existed
-    /// reads as base content, which is what it was.
+    /// Empty rather than null so a table without this field reads as base
+    /// content.
     /// </summary>
     [JsonPropertyName("dlc")] public string Dlc { get; set; } = "";
 
@@ -71,12 +72,10 @@ public sealed class LevelInfo
     [JsonPropertyName("isHolidayDaily")] public bool IsHolidayDaily { get; set; }
 
     /// <summary>
-    /// The question that actually matters: 36 of the 111 levels.
+    /// The question that actually matters: is this level in the daily pool at
+    /// all (DailyPoolTests pins how many are).
     ///
-    /// Exists so no caller has to remember that there are two flags. Getting
-    /// that wrong is not hypothetical - the mod's daily guard was written
-    /// against a believed six levels, shipped, and let the player out of the
-    /// run three times before anyone counted.
+    /// Exists so no caller has to remember that there are two flags.
     /// </summary>
     [JsonIgnore] public bool InDailyPool => IsDailyTidy || IsHolidayDaily;
 
@@ -90,7 +89,7 @@ public sealed class LevelInfo
     /// <summary>
     /// The controllers this level reveals in order, as the game declares them.
     ///
-    /// Empty for all but three levels in the game. Read from
+    /// Empty for all but four levels in the game. Read from
     /// PhasedLevel.phases, TupperwareNesting.GetPhaseControllers() and
     /// RadialDanceParty.dances - authored data, not inference. A level with a
     /// non-empty list hands out its groups one at a time, so a group late in
@@ -105,15 +104,13 @@ public sealed class LevelInfo
     ///
     /// The sweep that builds this table boots a level and reads the controllers
     /// that have registered. A level which reveals its controllers PHASE BY
-    /// PHASE therefore records only its first phase - TupperwareNesting lists
-    /// two and reaches seven in play - and the ability union taken from that
-    /// list is short by whatever the later phases need.
+    /// PHASE can therefore record only its first phase, and the ability union
+    /// taken from that list is short by whatever the later phases need.
     ///
-    /// That is not a cosmetic gap. A solution location requires the level's
-    /// whole union (rules.py), so an under-recorded level looks finishable
-    /// without an ability it genuinely needs, and the generator may place
-    /// progression behind it. TupperwareNesting really does need Grids: its
-    /// Layout (Grid) controller was seen registering in a later phase.
+    /// That is not a cosmetic gap. A level's Beaten location, and any ending
+    /// not narrowed to one group, require the level's whole union (rules.py),
+    /// so an under-recorded level looks finishable without an ability it
+    /// genuinely needs, and the generator may place progression behind it.
     ///
     /// Listed here rather than by adding the controllers themselves, because
     /// the two questions are different. Adding a controller also mints a PART
@@ -131,14 +128,15 @@ public sealed class LevelInfo
 
     /// <summary>
     /// The level's endings as LevelComplete reports them, one per solution;
-    /// null for one nobody has seen yet. Absent on a generated puzzle, whose
-    /// endings change with its layout. See EndingTable.
+    /// null for one nobody has seen yet. Generated puzzles have them too: their
+    /// ids are the same on every seed, by position. See EndingTable.
     /// </summary>
     [JsonPropertyName("endings")] public List<string?>? Endings { get; set; }
 
     /// <summary>
-    /// Controllers checked together as one part, by name: Medicine Cabinet's
-    /// red items, Mirror's still life (droha, 2026-09-28: "per color").
+    /// Controllers checked together as one part, keyed by the part's name:
+    /// Medicine Cabinet's "Red Items", Mirror's "Still Life" and "Little
+    /// Things".
     /// </summary>
     [JsonPropertyName("mergedParts")]
     public Dictionary<string, List<string>> MergedParts { get; set; } = new();
@@ -147,7 +145,7 @@ public sealed class LevelInfo
     /// Groups, by part name, done only as part of the Solution: still a group
     /// (so the level keeps its other part checks, and the group's abilities
     /// stay in the Solution), but no check of its own. Mirror's "Little
-    /// Things" (droha, 2026-09-28: "fold the little things into the solution").
+    /// Things".
     /// </summary>
     [JsonPropertyName("solutionOnlyParts")]
     public List<string> SolutionOnlyParts { get; set; } = new();
@@ -158,9 +156,9 @@ public sealed class LevelTable
     /// <summary>
     /// Generators whose layout ignores the seed, so they are drawn once.
     ///
-    /// The second player's copies of these four had different seeds and identical layouts,
-    /// so a solve on one copy was also filed on the other from the shared
-    /// save row (2026-09-25). Mirrors apworld data.FIXED_LAYOUT; names.json
+    /// Copies of these four with different seeds have identical layouts, and
+    /// a solve on one copy would also be filed on the other from the shared
+    /// save row. Mirrors apworld data.FIXED_LAYOUT; names.json
     /// carries this list and an apworld test pins the two together.
     /// </summary>
     public static readonly IReadOnlySet<string> FixedLayout =

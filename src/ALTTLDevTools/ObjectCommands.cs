@@ -16,8 +16,9 @@ namespace ALTTLDevTools;
 /// objects, and the two hooks into the Archipelago mod (revoke:, traps:).
 ///
 /// AllObjects is the rule every command here keeps: a controller's FULL
-/// object set, not just ManagedObjects. The lock-probe commands the round
-/// trip drives (objects:, scrub:, flip:) are in LockProbeCommands.cs.
+/// object set, not just ManagedObjects. The lock-probe commands (objects:
+/// and scrub:, which the round trip drives, and flip:) are in
+/// LockProbeCommands.cs.
 /// </summary>
 public partial class DevToolsBehaviour
 {
@@ -25,9 +26,7 @@ public partial class DevToolsBehaviour
     /// The controllers the RUNNING level has registered.
     ///
     /// Registered, not walked from the prefab: only the registered set raises
-    /// GameEvent_ObjectControllerSolved, and the two differ - MedicineCabinet
-    /// shows 14 on the prefab and 13 at runtime. A location built from the
-    /// prefab set would include one that can never be checked.
+    /// GameEvent_ObjectControllerSolved, and the two differ (see DataTable).
     /// </summary>
     private static void ListControllers()
     {
@@ -141,12 +140,12 @@ public partial class DevToolsBehaviour
     /// own properties, so reading them back says what the PLAYER can touch,
     /// whatever any table claims.
     ///
-    /// DEVTOOLS STILL DOES NOT KNOW THE RANDOMIZER EXISTS, deliberately - see
-    /// the note on this assembly. Nothing here references the mod; it reads
+    /// DevTools has no compile-time reference to the randomizer (see
+    /// Helpers.ModMethod), and this method does not call it either: it reads
     /// game state that happens to be what the mod wrote.
     ///
     /// THE OTHER REASON THIS EXISTS: the mod's own "abilities: N locked" log
-    /// line is emitted only when the summary CHANGES, once a second, and not at
+    /// line is emitted only when the summary CHANGES on a lock pass, and not at
     /// all when locks are off or no run is connected. Absence of that line
     /// means four different things, and an incremental log reader races it.
     /// This is asked for on demand and answers about right now.
@@ -211,14 +210,12 @@ public partial class DevToolsBehaviour
                 objects++;
                 try
                 {
-                    // TWO DIFFERENT QUESTIONS, and conflating them produced a
-                    // wrong answer the first time this ran.
+                    // TWO DIFFERENT QUESTIONS.
                     //
                     // `blocked` is "the player cannot touch this", which the
-                    // GAME also causes on its own - measured: plain Draggables
-                    // objects inside a closed drawer read non-interactive with
-                    // no ability lock anywhere near them, and every such level
-                    // looked like a table mismatch.
+                    // GAME also causes on its own: plain Draggables objects
+                    // inside a closed drawer read non-interactive with no
+                    // ability lock anywhere near them.
                     //
                     // `dimmed` is the randomizer's own signature: it repaints a
                     // locked object's renderer to a specific grey. Nothing else
@@ -267,16 +264,11 @@ public partial class DevToolsBehaviour
     /// Per controller, how many of its objects a POINTER could actually hit
     /// right now.
     ///
-    /// WHY THIS EXISTS, and it replaces a question that was being put to a
-    /// human. "Can the player reach this group yet" has been answered three
-    /// ways in this project and all three were wrong for the same reason:
-    /// `dependsOn` is silent about edges the game does not express that way,
-    /// the sweep's drawer containment was measured against the one hand audit
-    /// available and came back wrong in BOTH directions, and the release
-    /// harness force-solves by setting a flag, which bypasses the physics it
-    /// is supposed to be measuring. The fourth way was "ask droha to try
-    /// dragging it", which is fine for a judgement call and absurd for
-    /// something the engine already knows.
+    /// WHY THIS EXISTS. "Can the player reach this group yet" is not answered
+    /// by `dependsOn`, which is silent about edges the game does not express
+    /// that way, nor by the sweep's drawer containment, which can be wrong in
+    /// both directions, nor by a harness that force-solves by setting a flag
+    /// and so bypasses the physics. The engine already knows.
     ///
     /// It knows because a pointer hit needs two things and both are readable:
     /// the GameObject has to be active in the hierarchy, and its collider has
@@ -289,10 +281,7 @@ public partial class DevToolsBehaviour
     /// which is exactly the dependsOn edge the table is missing. One run on
     /// its own says very little.
     ///
-    /// AllObjects, not ManagedObjects: Dirtyables keeps its coins elsewhere,
-    /// and Containables, Stickables and StackablesY each hide a list. The
-    /// `locks` command read only the one and reported "objects=1" for a level
-    /// full of freely clickable coins.
+    /// AllObjects, not ManagedObjects: see AllObjects.
     /// </summary>
     private static void Reachable()
     {
@@ -324,9 +313,7 @@ public partial class DevToolsBehaviour
             {
                 total++;
 
-                // THE DISTINCTION THE `locks` COMMAND DOES NOT MAKE, and the
-                // reason a whole afternoon of measurement had to be thrown
-                // away on 2026-09-22.
+                // THE DISTINCTION THE `locks` COMMAND DOES NOT MAKE.
                 //
                 // `blocked` there is !Interactable || PreventSelection, which
                 // is "the player cannot touch this". That is TWO different
@@ -335,11 +322,10 @@ public partial class DevToolsBehaviour
                 // sitting in its correct place. Both are untouchable and only
                 // the first is a missing requirement.
                 //
-                // It is why the count CLIMBS as a level settles - the game
-                // places things during setup - and why archive levels came
-                // back 100 per cent blocked and looked like a dozen findings.
-                // `placed` separates them, and the game has carried the flag
-                // all along.
+                // It is why that count CLIMBS as a level settles - the game
+                // places things during setup - and why a level can read 100
+                // per cent blocked with nothing gated. The game's `placed`
+                // flag separates them.
                 bool untouchable;
                 try { untouchable = !obj.Interactable || obj.PreventSelection; }
                 catch { untouchable = false; }
@@ -376,27 +362,23 @@ public partial class DevToolsBehaviour
         DevToolsPlugin.Log.LogInfo("reachable: done");
     }
 
+    /// <summary>Each collider freeze: disabled, and whether it was enabled before.</summary>
+    private static readonly Dictionary<int, bool> _frozen = new();
+
     /// <summary>
-    /// Try HARDER to stop an object being picked up, and find out what works.
+    /// Stop one controller's objects being picked up, independently of the
+    /// mod: a stand-in for a lock on that group in a hand test.
     ///
-    /// WHY THIS EXISTS. The randomizer's ability locks call
-    /// SetInteractable(false), SetPreventSelection(true) and paint the object
-    /// grey - and droha demonstrated on Calendar that a fully "locked" sticker
-    /// still drags, unsticks and re-sticks. DevTools' old inert: command made
-    /// the same three calls and behaved the same way, so the mechanism itself
-    /// was cosmetic rather than the mod misusing it.
-    ///
-    /// LevelObject also carries a Collider2D. Dragging starts from a pointer
-    /// hit, so removing the collider should stop the pickup outright where a
-    /// flag did not. This command exists to have that confirmed by hand before
-    /// AbilityLocks is changed to rely on it - the flags were never verified
-    /// that way, which is exactly how the locks came to be cosmetic.
+    /// Disables the Collider2D of each of its objects. SetInteractable(false),
+    /// SetPreventSelection(true) and the grey alone do not stop a drag - a
+    /// "locked" Calendar sticker still drags, unsticks and re-sticks - but
+    /// dragging starts from a pointer hit, so with no collider there is no
+    /// pickup. AbilityLocks takes colliders away for the same reason
+    /// (AbilityLocks.Freeze).
     ///
     ///   freeze:&lt;controller&gt;   disable the colliders of its objects
     ///   freeze:off             put every collider back
     /// </summary>
-    private static readonly Dictionary<int, bool> _frozen = new();
-
     private static void Freeze(string arg)
     {
         var li = GameManager.Instance.levelManager.ActiveLevelInterface;
@@ -421,22 +403,10 @@ public partial class DevToolsBehaviour
                 continue;
             }
 
-            // AllObjects, NOT ManagedObjects. This read ManagedObjects until
-            // 2026-09-22, which is the trap the docstring directly below this
-            // method exists to warn about - and this method walked straight
-            // into it. Drawer Controller manages ONE object, the handle, and
-            // holds fifty-six. So `freeze:Drawer Controller`, meant to
-            // simulate not having the Drawer ability, disabled the handle's
-            // collider and left the drawer fully operable. droha opened and
-            // closed it and moved everything inside, which read as the level
-            // not being gated at all - and would have been written into
-            // levels.json as a correction if the run had been on a level
-            // whose answer was not already known.
-            //
-            // The mod's own AbilityLocks never had this bug: Collect() takes
-            // ManagedObjects AND the subclass's private lists. An instrument
-            // that freezes less than the thing it simulates is not a
-            // simulation.
+            // AllObjects, NOT ManagedObjects (see AllObjects): a Drawer
+            // Controller manages ONE object, the handle, so freezing only
+            // that leaves the drawer and everything in it operable, where the
+            // mod's lock (Collect) takes the subclass's lists too.
             foreach (var obj in AllObjects(oc))
             {
                 if (obj == null) continue;
@@ -476,9 +446,8 @@ public partial class DevToolsBehaviour
     /// is still in the physics world.
     ///
     /// WHY THIS EXISTS. The randomizer's lock turns off obj.collider and stops
-    /// obj.rigidbody, and `reachable` reads the same single collider. droha and
-    /// the second player, 2026-09-25, on Sewing Box: greyed buttons still pushed things
-    /// around, and items went grey and stayed movable. Either needs a collider
+    /// obj.rigidbody, and `reachable` reads the same single collider. A greyed
+    /// object that still pushes things around, or still moves, has a collider
     /// the lock does not reach - one on a child, or a second one on the object.
     ///
     /// LIVE means enabled, active in the hierarchy, and on a body that is
@@ -572,9 +541,9 @@ public partial class DevToolsBehaviour
     ///   drawers:open:&lt;name|key&gt;  that drawer's OpenDrawer(null), as the game calls it (key: as state: writes it)
     ///   drawers:close:&lt;name&gt;   that drawer's CloseDrawer(null)
     ///
-    /// Written for Sewing Box: safety pins that start in a drawer stayed
-    /// unpickable with Ordering given back (droha, 2026-09-26), and every
-    /// drawer level left in the lock tests can carry the same fault.
+    /// For a drawer's contents that stay unpickable after their ability is
+    /// given back (Sewing Box's safety pins), a fault any drawer level can
+    /// carry.
     /// </summary>
     private static void Drawers(string arg)
     {
@@ -668,10 +637,9 @@ public partial class DevToolsBehaviour
     /// because its Shuffleables books are all held by a baseline Draggables
     /// group; Spoons leaks only once you hold ONE of its two abilities.
     ///
-    /// The second shape cannot be seen in a zero-ability run at all, and it
-    /// cannot be brute-forced either: Archipelago items cannot be un-sent, so
-    /// every partial holding would need its own server session - about 35 of
-    /// them for the non-DLC levels alone.
+    /// The second shape cannot be seen in a zero-ability run at all, and
+    /// trying every partial holding (revoke:) is one test per subset per
+    /// level.
     ///
     /// Membership makes it a static question. Given which controllers hold
     /// which objects, "is group X freed when the player holds Y" is
@@ -729,8 +697,8 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Every managed object's world bounds, grouped by controller.
     ///
-    /// Feeds the blocking question the plan flagged and the generator audit
-    /// could not answer: an ability-locked group is dimmed and immovable, so if
+    /// For the blocking question the generator cannot answer: an
+    /// ability-locked group is dimmed and immovable, so if
     /// one of its objects sits physically on top of a FREE group's objects, a
     /// part check we call reachable may not be. Logic looser than the game is
     /// the dangerous direction, because it makes a seed unwinnable.
@@ -770,20 +738,9 @@ public partial class DevToolsBehaviour
 
             var cname = Str(() => oc.gameObject.name);
             var ctype = Str(() => oc.GetIl2CppType().Name);
-            // AllObjects, NOT ManagedObjects. This read ManagedObjects until
-            // 2026-09-22 and so under-reported a group's footprint by whatever
-            // its subclass keeps to itself - Containables hides three lists,
-            // Stickables and StackablesY one each, Dirtyables keeps its coins
-            // out entirely. The same trap made `freeze` disable ONE collider
-            // where the lock disables fifty-six, and that instrument reported
-            // confidently wrong answers twice before anyone checked it against
-            // a level whose answer was known.
-            //
-            // It matters more here than it looks: this command exists to find
-            // objects sitting physically on top of other objects, and a group
-            // measured at a fraction of its real size is a group whose overlap
-            // silently does not register. The failure is a MISSING lead, which
-            // is the quiet kind.
+            // AllObjects, NOT ManagedObjects (see AllObjects): a group
+            // measured at a fraction of its real size is a group whose
+            // overlap silently does not register.
             foreach (var obj in AllObjects(oc))
             {
                 if (obj == null) continue;
@@ -812,9 +769,8 @@ public partial class DevToolsBehaviour
     /// the animated picture and the grabbed handle (animationToScrub,
     /// objectToReference) can sit anywhere in the scene, so their trees follow.
     ///
-    /// Written for Wilting Flowers: `locks` reads its three flowers as having
-    /// no renderer at all, so the lock could not grey them, and which object
-    /// draws a flower was a guess.
+    /// For finding which object actually draws a piece, as with Wilting
+    /// Flowers, whose three flowers have no renderer of their own.
     /// </summary>
     private static void Tree(string filter)
     {
@@ -904,10 +860,10 @@ public partial class DevToolsBehaviour
     /// Write the whole level's layout to a file, for diffing.
     ///
     /// Records the PARENT and the placed flag beside the position, because
-    /// position alone is what made the last two rounds of cat-trap testing lie.
-    /// A piece posted into an envelope and then "restored" sat at the correct
-    /// coordinates while still parented to the envelope, so every position-only
-    /// check passed and dragging the envelope still dragged the piece.
+    /// position alone passes a broken restore: a piece posted into an envelope
+    /// and then "restored" can sit at the correct coordinates while still
+    /// parented to the envelope, so dragging the envelope still drags the
+    /// piece.
     ///
     /// World position as well as local: a piece can be at the right LOCAL
     /// offset under the wrong parent and be in completely the wrong place on
@@ -1007,8 +963,7 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Make the Archipelago mod treat these abilities as NOT held - its real
     /// lock, not a DevTools freeze - so one seed holding every ability can
-    /// stand in for any held set in a hand test (droha, 2026-09-26: "can't you
-    /// just devtools it? why do you always go back to making a seed?").
+    /// stand in for any held set in a hand test, with no new seed.
     /// `revoke:none` gives them all back.
     ///
     /// The withheld set lives on the session's AbilityState, which every
@@ -1050,9 +1005,8 @@ public partial class DevToolsBehaviour
 
     /// <summary>
     /// "off": the mod counts no Background Change Traps for the rest of this
-    /// game session, so every level loads in its own colour; "on" counts them
-    /// again (droha, 2026-09-26: "can you turn off traps while we're
-    /// testing"). A level already on screen keeps the colour it was painted
+    /// game session, so every level loads in its own colour while testing;
+    /// "on" counts them again. A level already on screen keeps the colour it was painted
     /// with until it is loaded again.
     /// </summary>
     private static void Traps(string arg)
@@ -1105,13 +1059,11 @@ public partial class DevToolsBehaviour
     /// </summary>
     private static bool IsDimmed(LevelObject obj)
     {
-        // THE SUBRENDERERS COUNT TOO, and missing them produced three
-        // false findings. The randomizer paints obj.renderer AND every entry
-        // in obj.subrenderers; an object whose visual lives only on the
-        // subrenderers has a null renderer, so checking the main one alone
-        // reported it as untouched. Measured on AnimScrubbables,
-        // ScrollFieldGroupsController and CandlesObjectController, all three
-        // of which read "0 dimmed" while being perfectly well locked.
+        // THE SUBRENDERERS COUNT TOO. The randomizer paints obj.renderer AND
+        // every entry in obj.subrenderers; an object whose visual lives only
+        // on the subrenderers has a null renderer, so the main one alone
+        // reads "0 dimmed" on a locked AnimScrubbables,
+        // ScrollFieldGroupsController or CandlesObjectController.
         if (IsDimColour(obj.renderer)) return true;
         var subs = obj.subrenderers;
         for (int i = 0; i < (subs == null ? 0 : subs.Count); i++)
@@ -1140,8 +1092,8 @@ public partial class DevToolsBehaviour
     private static bool IsDimColour(SpriteRenderer? r)
     {
         // ONLY A SPRITE THAT DRAWS. Bathroom Drawer's own renderer is switched
-        // off while it is shut, so its grey counted as "dimmed" with nothing
-        // grey on screen (droha, 2026-09-26: "the drawer is not dimmed").
+        // off while it is shut, so its grey would count as "dimmed" with
+        // nothing grey on screen.
         if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) return false;
         var c = r.color;
         return Near(c.r, 0.55f) && Near(c.g, 0.55f)
@@ -1154,12 +1106,12 @@ public partial class DevToolsBehaviour
     /// Every LevelObject a controller manages, including the ones it keeps to
     /// itself.
     ///
-    /// MANAGEDOBJECTS IS NOT THE FULL SET, and reporting as though it were is
-    /// what let a broken lock look healthy. Dirtyables registers ONE object
+    /// MANAGEDOBJECTS IS NOT THE FULL SET. Dirtyables registers ONE object
     /// and keeps its coins in dirtyObjects/cleanerObjects; Containables hides
-    /// three more lists, Stickables and StackablesY one each. The `locks`
-    /// command counted only ManagedObjects and so reported "objects=1" for a
-    /// level full of coins, every one of them freely clickable.
+    /// three more lists, Stickables and StackablesY one each. Counting only
+    /// ManagedObjects reports "objects=1" for a level full of freely
+    /// clickable coins, so a broken lock looks healthy. Every command in this
+    /// file that walks a controller's objects goes through here.
     ///
     /// GetType() IS NOT THE CONTROLLER'S CLASS. Everything in
     /// Level.objectControllers is an ObjectController wrapper whatever it
@@ -1167,8 +1119,8 @@ public partial class DevToolsBehaviour
     /// subclass's members. The real class comes from GetIl2CppType().Name,
     /// and the wrapper for it has to be found by name and cast to.
     ///
-    /// DUPLICATED FROM AbilityLocks ON PURPOSE. DevTools does not reference
-    /// the randomizer - see the note on this assembly - and an instrument
+    /// DUPLICATED FROM AbilityLocks ON PURPOSE. DevTools has no compile-time
+    /// reference to the randomizer (see Helpers.ModMethod), and an instrument
     /// that imported the thing it measures would agree with it by
     /// construction. This is the one kind of duplication worth having.
     /// </summary>
@@ -1287,24 +1239,18 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Pick pieces up and drop them, for real, one after another.
     ///
-    /// EXISTS BECAUSE A BUG NEEDED QUARTER-SECOND TIMING TO REPRODUCE.
-    /// Dropping a piece starts a LeanTween settle animation, and a cat trap
-    /// landing while one is running used to leave a dead callback throwing
-    /// every frame. Asking a human to spring a trap inside that window is not
-    /// a test; droha, reasonably: "how do I time that? It needs to be timed
-    /// to like the quarter second."
-    ///
-    /// So this drops piece after piece with a short gap, which keeps SOMETHING
-    /// settling for as long as it runs. A trap sent any time during that lands
+    /// FOR A RACE WITH QUARTER-SECOND TIMING. Dropping a piece starts a
+    /// LeanTween settle animation, and a cat trap that lands while one is
+    /// running can leave a dead callback throwing every frame - too narrow a
+    /// window to hit by hand.
+    /// Dropping pieces keeps SOMETHING settling, so a trap sent then lands
     /// mid-animation without anyone having to aim.
     ///
-    /// THE GAME'S OWN SETTLE, not a flag flip. docs/dev/release-testing.md
-    /// records that every short reproducer written for this project used
-    /// DevTools' `complete` instead of solving, and all of them came back
-    /// clean while the bug reproduced in the full run. The settle tween only
-    /// exists once a piece is dropped, so this calls each piece's
-    /// DragObject.Snap() by reflection - the method a drop runs - in one
-    /// frame. It is not a pointer drag: see the note in the body.
+    /// THE GAME'S OWN SETTLE, not a flag flip: `complete` starts no tween, so
+    /// a reproducer built on it comes back clean. The settle tween only exists
+    /// once a piece is dropped, so this calls each piece's DragObject.Snap()
+    /// by reflection - the method a drop runs - in one frame. It is not a
+    /// pointer drag: see the note in the body.
     ///
     ///     jiggle          every piece in the level, once
     ///     jiggle:5        the first five
@@ -1326,15 +1272,12 @@ public partial class DevToolsBehaviour
             return;
         }
 
-        // ObjectPlaced is what starts the settle animation, and it is reached
-        // by REFLECTION rather than a synthetic drag.
+        // Reached by REFLECTION rather than a synthetic drag: DragObject and
+        // its bases implement no EventSystem pointer or drag handler - a
+        // pickup goes through DragObjectBase.ObjectClicked, a game event - so a
+        // pointerDown/beginDrag/drag/endDrag sequence through the EventSystem
+        // never amounts to a placement and starts no tween.
         //
-        // The first version dispatched pointerDown/beginDrag/drag/endDrag
-        // through the EventSystem and started no tween at all - 24 drags,
-        // zero detached tweens - because DragObject has no OnDrag at all: the
-        // interop shows OnPointerDown, OnBeginDrag and OnEndDrag but no drag
-        // handler, so the sequence never amounted to a placement. Calling the
-        // method the crash names is both simpler and exactly on target.
         // Snap(), not ObjectPlaced(GameEventData). The crash lives in a
         // closure inside ObjectPlaced, but that overload wants a game event
         // we have no honest way to synthesise - and Snap is what actually
@@ -1416,11 +1359,9 @@ public partial class DevToolsBehaviour
     /// Every cat-ish component in the running scene.
     ///
     /// The question this answers is "does THIS level have a built-in cat, and
-    /// what class is it": CatSwipe turned out to be only a config helper - it
-    /// has SetupSwipe, AddSwipeables and the mass and angular settings, but no
-    /// trigger - so whatever performs a cat event is a class the static probe
-    /// never named. Scanning a real scene names it, once, instead of guessing
-    /// class names one compile at a time.
+    /// what class is it". A cat event is an Interlude subclass placed in the
+    /// scene (CatSwipe, CatGrab, CatClimb), so which one a level carries is
+    /// named from a real scene rather than guessed.
     ///
     /// Deliberately a scene-wide scan rather than a walk of the level's own
     /// object list: a cat that lives outside allLevelObjects is exactly the

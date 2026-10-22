@@ -3,9 +3,10 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// Mapping the game's internal solution ids onto the generator's numbered
-/// solution locations. Getting this wrong either hands out checks nobody
-/// earned or withholds ones they did.
+/// The distinct solution ids found on each slot, in the order found. Which
+/// location an id files is CheckRouter.ForEnding's; a level with no ending
+/// table files the Nth distinct id as Solution N, so getting the count wrong
+/// either hands out checks nobody earned or withholds ones they did.
 /// </summary>
 public class SolutionOrdinalsTests
 {
@@ -22,10 +23,7 @@ public class SolutionOrdinalsTests
     [Fact]
     public void SolvingTheSameArrangementAgainIsNotANewCheck()
     {
-        // A player can leave a level and come back and solve it the same way.
-        // Counting completions instead of distinct ids would hand out the
-        // second and third solution locations for solving the first one three
-        // times.
+        // Why distinct ids, not completions: SolutionOrdinals.
         var ordinals = new SolutionOrdinals();
 
         Assert.Equal(1, ordinals.Record(3, "Stacked_0"));
@@ -83,14 +81,7 @@ public class SolutionOrdinalsTests
     }
 
     /// <summary>
-    /// THE BUG THIS CLASS SHIPPED WITH, PINNED.
-    ///
-    /// The counter lived only in memory, so relaunching the game restarted it
-    /// at 1 and the next arrangement re-filed "Solution 1" - a location already
-    /// collected. droha found all three arrangements of Snow Globes, the game
-    /// recorded 3 of 3, and the server had exactly one check. The other two
-    /// were filed against a collected location and went nowhere, leaving a card
-    /// that looked unfinished with nothing obvious left to do.
+    /// A relaunch must not restart the ordinals at 1 (SolutionOrdinals.Seed).
     /// </summary>
     [Fact]
     public void SeedingRestoresOrdinalsSoARelaunchDoesNotRefileSolutionOne()

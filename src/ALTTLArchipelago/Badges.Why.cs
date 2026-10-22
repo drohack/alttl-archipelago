@@ -5,8 +5,7 @@ namespace ALTTLArchipelago;
 /// <summary>
 /// The `why:` diagnostic: what a card's badge is reading, and why.
 ///
-/// Debugging surface, not player-facing. It exists because "that badge looks
-/// wrong" was answerable only by reasoning about three tables at once.
+/// Debugging surface, not player-facing; see Explain.
 /// </summary>
 internal static partial class Badges
 {

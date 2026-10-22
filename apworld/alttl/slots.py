@@ -8,60 +8,28 @@ Two passes, in this order and for this reason:
      by luck or not at all. Ties are broken at random so the same levels do not
      turn up every seed.
 
-     WHICH ONES ARE SCARCE DEPENDS ON THE YAML, and is computed from the
-     eligible pool rather than from the whole catalogue. Seeing Stars adds
-     Distributing, which is scarce only when it is on. (The DLCs' four
-     randomizable levels once counted as drawer and jigsaw generators; their
-     layout does not change with the seed, so they are data.FIXED_LAYOUT and
-     make no mechanic.)
+     Which ones are scarce depends on the yaml, so it is computed from the
+     eligible pool (data.gap_abilities): Seeing Stars adds Distributing. The
+     DLCs' four randomizable levels are data.FIXED_LAYOUT and make no
+     mechanic.
 
   2. Fill the rest by source, generator 80 / archive 10 / base 10 by default,
      plus a weight per enabled DLC, preferring the least-used generator so no
      one puzzle type dominates. Every DLC level rolls under its DLC's weight
      (Level.draw_source), the four FIXED_LAYOUT ones included.
 
-ALL THREE SOURCES ARE ROLLABLE. This text used to say the opposite - that
-base-campaign levels enter through pass 1 alone, "because it brings something
-no generator can, never because a percentage said so" - and that was a real
-design position, held deliberately. It had a consequence nobody had counted:
-because pass 2 fills by source and base was not a source, a campaign level
-could appear ONLY if it taught one of the four gap abilities. Twelve qualify.
-**The other 57 could never be drawn at all**, which is most of the game.
-
-It came to light trying to playtest Radial Dance Party: eighteen rolls failed
-to place it, and no scoring weight could have helped.
-
-A flat base weight was tried once before and rejected, and the rejection note
-is kept because half of it still stands. It read: "9-12 base levels in of which
-only 3 served a gap ability - and the same 3 every seed, because the reserve
-was greedy without random tie-breaks." The second half was a BUG, not a
-property of the design, and pass 1 has done random.choice over tied candidates
-since. The first half is just what a base weight does, and is now the point.
-
-The other rejected design still stands entirely: giving every ability an equal
-share is worse than a source split, because four abilities have exactly one
-generator each (Grids only has Procedural Grid Puzzle, Ordering only Pencils,
-Rotating only Clock, Symmetry only Shells), so equal shares forced those four
-to repeat about eight times - roughly 32 of 79 slots being four puzzle types.
-
-Base is drawn uniformly, like the other two. Twenty-four of the 69 campaign
-puzzles use only dragging and so add no mechanic; weighting the draw towards
-the other 45 was considered and dropped as not worth the special case at a 10%
+Every source is rollable in pass 2, the campaign ("base") included. Without a
+base weight a campaign level could appear only through pass 1, i.e. only if it
+taught a gap ability, and most of the campaign could never be drawn. Base is
+also the largest one-shot pool, so its weight is what keeps a long run from
+leaning on the same generator over and over. It is drawn uniformly; many
+campaign puzzles use only dragging and add no mechanic, which is fine at its
 share.
 
-Base is also much the largest one-shot pool - 69, against 26 archive and 16
-repeatable generators - so a non-zero base weight is what keeps a long run from
-leaning on the same generator over and over.
-
-Measured over 5 seeds at 79 slots with the defaults, 2026-09-09:
-60.2 generator / 10.0 archive / 8.8 base per seed, of which 4.0 base come from
-the coverage reserve and 4.8 are ordinary campaign puzzles that could not
-appear at all before. 28 distinct base levels across the five seeds.
-
-The same measurement with base_weight 0 reproduces the old behaviour exactly:
-66.6 generator / 9.0 archive / 3.4 base, every base level gap-serving, and only
-7 distinct ones across five seeds. Note the generator count: the campaign
-weight takes six slots a seed away from generator repeats.
+The split is by source rather than an equal share per ability, because some
+abilities have exactly one generator each (Grids: Procedural Grid Puzzle,
+Ordering: Pencils, Rotating: Clock, Symmetry: Shells), and equal shares would
+make those few puzzle types repeat all run.
 """
 
 from typing import Dict, List, NamedTuple, Optional, Set
@@ -73,8 +41,8 @@ from . import data, items
 #: says. This is a floor rather than a preference, which is why a player cannot
 #: set it lower: below it there is not enough reachable at the start for the
 #: generator to place anything, and the seed fails to build rather than merely
-#: opening awkwardly. Measured 2026-09-02 over 28 configurations x 15 seeds -
-#: a floor of 1 failed 8 seeds, 2 failed 2, and 4 failed none.
+#: opening awkwardly. 4 is the lowest floor that built every measured
+#: configuration.
 #:
 #: guaranteed_open_slots still does its job above this line: it is what a player
 #: raises to be handed a wider opening than generation strictly needs.
@@ -109,11 +77,6 @@ def source_weights(generator: int, archive: int, base: int,
     weight left in for content _eligible has filtered out makes pass 2 roll
     a source with no candidates and fall through to the repeatable-generator
     backstop, which quietly skews the mix away from what the yaml asked for.
-
-    The campaign ("base") was absent until 2026-09-09, which meant 57 of the
-    69 campaign puzzles could never be drawn at all: pass 2 fills by source,
-    so a source with no weight never appears, and the only other door was
-    the mechanic-coverage reserve in pass 1.
     """
     weights = {"generator": generator, "archive": archive, "base": base}
     if dlc1 is not None:
@@ -162,14 +125,8 @@ def draw(random, slots: int, coverage: int, source_weights: Dict[str, int],
               data.MAX_GENERATOR_INSTANCES)
     pool = _eligible(options)
 
-    # Which mechanics no generator IN THIS POOL can make, so the reserve below
-    # knows what is scarce.
-    #
-    # DERIVED PER YAML, not once for the whole catalogue: Distributing exists
-    # only with Seeing Stars on, and a DLC that ever ships a real generator
-    # for a scarce mechanic would take it off the list only for the players
-    # who enabled it. Computed from the eligible pool it corrects itself in
-    # both directions.
+    # Which mechanics no generator in THIS pool can make, so the reserve below
+    # knows what is scarce (per yaml; see data.gap_abilities).
     gap_abilities = data.gap_abilities(pool)
 
     used: Set[str] = set()              # one-shot levels already placed
@@ -190,46 +147,21 @@ def draw(random, slots: int, coverage: int, source_weights: Dict[str, int],
 
     # --- pass 1: make sure every mechanic is in the run ---------------------
     #
-    # ONE OF EVERYTHING, then extra copies of the four that no generator can
-    # make. The reserve used to cover only those four, on the reasoning that
-    # the other eight arrive by themselves - which is true at full length and
-    # false when the run is short. Measured over eight seeds at
-    # puzzle_count 20: Rotating absent from four of them, Symmetry three,
-    # Gadgets one, all with coverage at its default. A run that silently
-    # drops a mechanic is a run where an ability item never appears and a
-    # player never learns why.
-    #
-    # droha: "is there a reason why we would have less than the full 12
-    # abilities? We should default try to have them in all runs, and have
-    # the options to have less if we want a simpler run."
-    #
-    # coverage 0 is still that option: it turns the whole reserve off,
-    # including this floor, and leaves every mechanic to the weighted draw.
+    # One of every base ability, then `coverage` copies of each gap ability.
+    # The one-of-each floor matters on a short run, where the weighted draw
+    # alone can leave a mechanic out entirely. coverage 0 turns the whole
+    # reserve off, this floor included, for a simpler run.
     need = {}
     if coverage > 0:
         need = {a: 1 for a in data.ABILITIES}
         for ability in gap_abilities:
             need[ability] = coverage
-    # A CEILING, BECAUSE THE GUARANTEE MUST NOT EAT THE WHOLE RUN.
-    #
-    # Without it this loop runs until every demand is met or the slots are
-    # gone, and on a short run the demands cannot be met at all: twelve
-    # abilities plus extra copies of the gap four, against eight slots. It
-    # then spends every one of them, and it spends them on the WORST levels
-    # for a short run - `best` prefers whatever covers the most abilities at
-    # once, which is the elaborate hand-made puzzles.
-    #
-    # The 0.3.2 release gate caught it: an 8-puzzle seed came out as
-    # TupperwareTower, Fruit Stickers and friends, the run deadlocked at 2 of
-    # 8 waiting on four abilities it could never reach, and 11 of 21 checks
-    # failed. 0.3.1 passed the same gate 21/21 an hour later. Nothing in the
-    # unit suites saw it because they ask whether a mechanic is PRESENT, and
-    # it was - every one of them, which was the whole problem.
-    #
-    # Half the run, so the weighted draw in pass 2 always gets the other half.
-    # At any realistic length this changes nothing: twelve abilities need
-    # roughly six to eight levels to cover, and half of a 40-puzzle run is
-    # twenty. It only binds where it has to.
+    # A ceiling of half the run, so the guarantee cannot eat a short run. On
+    # a short run the demands cannot all be met, and `best` prefers whatever
+    # covers the most abilities at once - the elaborate hand-made puzzles,
+    # the worst choice for a short run. At realistic lengths covering every
+    # ability takes well under half the run, so the cap only binds where it
+    # has to.
     reserve_cap = max(1, slots // 2)
     while (any(v > 0 for v in need.values())
            and len(picked) < slots
@@ -237,9 +169,9 @@ def draw(random, slots: int, coverage: int, source_weights: Dict[str, int],
         wanted = {a for a, v in need.items() if v > 0}
         candidates = [l for l in pool if available(l) and (l.abilities & wanted)]
         if not candidates:
-            # The table cannot supply what was asked - Drawer only exists on
-            # four levels, so a demand of five is unmeetable. Take what there
-            # is rather than failing generation; a thin run beats no run.
+            # The table cannot supply what was asked (Drawer is on only a few
+            # levels without DLC, fewer than a high coverage demands). Take
+            # what there is rather than failing generation.
             break
         best = max(len(l.abilities & wanted) for l in candidates)
         candidates = [l for l in candidates if len(l.abilities & wanted) == best]
@@ -275,15 +207,9 @@ def draw(random, slots: int, coverage: int, source_weights: Dict[str, int],
 
     # --- number the instances and pick generator seeds ----------------------
     #
-    # The seeds are drawn WITHOUT REPLACEMENT per level. Two instances of one
-    # generator that shared a seed would be the same puzzle twice, which is
-    # exactly what a repeat is supposed not to be. At a range of 2e9 a natural
-    # collision is vanishingly unlikely, so this is a correctness guarantee
-    # rather than a fix for something seen in the wild - the duplicate levels
-    # reported from the 0.3.0 playtest came from the MOD dropping the baked
-    # seed at launch and falling back to the generator's stock layout, not from
-    # generation handing out the same number (see Track.ResolveSlotFor).
-    # Closing it anyway means the two halves cannot be confused again.
+    # The seeds are drawn WITHOUT REPLACEMENT per level: two instances of one
+    # generator sharing a seed would be the same puzzle twice. A collision in
+    # a range of 2e9 is unlikely; this makes it impossible.
     seen: Dict[str, int] = {}
     used: Dict[str, Set[int]] = {}
     result: List[Slot] = []
@@ -316,15 +242,9 @@ def open_the_start(random, plan: List[Slot], pack_size: int, wanted: int,
     swapped forward, so the run's contents are untouched and only the order
     changes.
 
-    THIS TOUCHES THE OPENING AND NOTHING ELSE, on purpose. An earlier version
-    also forced a solvable puzzle into each of the first six packs, to keep the
-    fill from stalling. That was scripting the run's shape to compensate for a
-    logic bug - part locations were being given their whole level's abilities
-    instead of their own - and it cost the variety a randomizer exists for.
-    With the requirement fixed at source in rules.py the staircase measured as
-    unnecessary: every option configuration fills without it. Pacing is meant
-    to come from abilities arriving, not from a scripted opening, so if the
-    fill ever stalls again the bug is in the logic and not here.
+    This touches the opening and nothing else: pacing comes from abilities
+    arriving, not from a scripted run shape. If the fill stalls, look for an
+    overstated requirement in the logic rather than adding ordering here.
     """
     if not plan:
         return plan
@@ -355,15 +275,14 @@ def open_the_start(random, plan: List[Slot], pack_size: int, wanted: int,
             plan[target], plan[source] = plan[source], plan[target]
             have.append(target)
 
-    # The free opening - asked of items.pack_boundaries rather than recomputed,
-    # because the opening is the widened pack size and no longer just
-    # max(pack_size, MIN_OPENING).
+    # The free opening (items.opening_size: the widened pack size).
     first = min(items.opening_size(len(plan), pack_size), len(plan))
     claim(0, first, min(max(wanted, MIN_SOLVABLE_OPENING), first))
 
-    # If nothing anywhere is solvable we return what we have. That can only
-    # happen when every drawn level needs an ability and the player asked for
-    # zero starting abilities; the caller grants one to break the tie.
+    # If nothing anywhere is solvable we return what we have: every drawn
+    # level needs an ability the player does not start with. With ability
+    # locks on, pool._draw then grants abilities until the opening holds
+    # OPENING_FLOOR free checks or a grant stops helping.
     return plan
 
 

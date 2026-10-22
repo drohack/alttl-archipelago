@@ -27,7 +27,7 @@ internal sealed class DataTable
 {
     // A fixed seed so re-running the sweep produces a comparable table. The
     // generators' controller sets are stable across seeds (verified over 8
-    // seeds each) with one exception, noted per level below.
+    // seeds each) with one exception.
     private const int SweepSeed = 20260901;
 
     private bool _running;
@@ -102,8 +102,6 @@ internal sealed class DataTable
 
             // A DLC level the player does not own throws on load, so it is
             // skipped - but one they DO own is swept like any other level.
-            // The old guard was a blanket "index >= 1100, skip", which also
-            // skipped the DLC the player had installed.
             var dlc = DlcKeyOf(li);
             if (dlc != null && !installed.Contains(dlc)) continue;
             // Chapter markers and credits carry no checks.
@@ -180,12 +178,11 @@ internal sealed class DataTable
             // doTransitionIn MUST be true. Radial Dance Party and
             // TupperwareNesting build their controllers during the intro
             // animation (RadialCatIntro, TupperwareTower_Intro), so skipping
-            // the transition left them reporting 0 and 2 controllers instead
-            // of 13 and 9. Slower, but the alternative is silently missing
-            // locations.
+            // the transition leaves them reporting almost none. Slower, but
+            // the alternative is silently missing locations.
             _task = lm.SetActiveLevel(index, true, true, SweepSeed);
-            // Every level, not every tenth: when this hung, the last line
-            // named a level 10 before the real culprit.
+            // Every level, not every tenth, so a hang's last line names the
+            // level that hung.
             DevToolsPlugin.Log.LogInfo($"[{_pos + 1}/{_queue.Count}] loading level {index}");
             return;
         }
@@ -200,56 +197,19 @@ internal sealed class DataTable
         // tween in. So wait for the count to STOP CHANGING rather than
         // guessing a delay.
         //
-        // THE SWEEP IS LOSSY ON PHASED LEVELS AND CANNOT BE FIXED BY WAITING.
-        //
-        // Two wrong conclusions have been written here, in order, and both
-        // came from measuring the same thing twice and calling the agreement
-        // proof.
-        //
-        // The first said Radial Dance Party has 13 controllers and
-        // TupperwareNesting 9, and that a flat 20-frame settle caught only 0
-        // and 2. The second, 2026-09-04, "refuted" it: booting both with the
-        // sweep's own flags and waiting 25 SECONDS still gave 0 and 2, so 0
-        // and 2 were recorded as the true counts.
-        //
-        // They are not. On 2026-09-08 droha played TupperwareNesting in a real
-        // seed and the mod's runtime guard watched SEVEN controllers register.
-        // These levels reveal their controllers as the player SOLVES the
-        // previous group, so no delay reveals anything - 25 seconds and 20
-        // frames measure the identical state. Booting a level and waiting IS
-        // what the sweep does, which is why re-running it looked like
-        // confirmation.
-        //
-        // SUPERSEDED 2026-09-09, AND THE ANSWER WAS IN THE GAME ALL ALONG.
-        // This comment used to name the prefab survey as the authority for
-        // what a phased level contains. The survey is only a superset: it sees
-        // every authored controller but cannot say which of them the level
-        // ever reveals, so it cannot tell a phase from a ghost.
-        //
-        // The LEVEL DECLARES ITS PHASES. PhasedLevel.phases,
-        // TupperwareNesting.GetPhaseControllers() and RadialDanceParty.dances
-        // are ordered lists naming exactly which controllers appear and in
-        // what order, and the sweep now records them in `phases` below. Three
-        // levels in the game have one: PawPrints, TupperwareNesting and Radial
-        // Dance Party. Anything in the prefab, absent at boot, and named in no
-        // phase list is a ghost - which is now a deduction rather than a
-        // judgement call.
-        //
-        // The sweep is still lossy: it records only phase one, so `phases`
-        // exists precisely so a regeneration cannot lose the rest silently.
-        // SurveyCrossCheckTests pins the remaining disagreements, and
-        // tools/classify-controllers.py turns all of this into one row per
-        // controller.
-        //
-        // The wait stays anyway: it costs a few frames, it is the right shape
-        // for a value that is built rather than read, and the alternative -
-        // guessing a delay - is how a wrong number gets written down.
+        // No wait reaches a phased level's later controllers: they register
+        // as the player SOLVES the previous group, so the count here is phase
+        // one only. The level declares its phases, and the row records them
+        // in `phases` (PhasesOf) so a regeneration cannot lose the rest
+        // silently; a prefab controller absent at boot and named in no phase
+        // list is a ghost. SurveyCrossCheckTests pins the remaining
+        // disagreements, and tools/classify-controllers.py turns all of this
+        // into one row per controller.
         int count = ControllerCount();
         // Never record an empty level early: zero is "stable" too, so a level
-        // read before its controllers register looks settled and empty. Radial
-        // Dance Party really is empty, so this guard costs it 900 frames and
-        // changes nothing - that is the right trade, because a level that is
-        // genuinely late would otherwise be recorded as having no checks.
+        // read before its controllers register looks settled and empty. Up to
+        // 900 frames on a zero is the right trade: a level that is genuinely
+        // late would otherwise be recorded as having no checks.
         if (count <= 0 && _wait < 900) return;
         if (count != _lastCount)
         {
@@ -278,8 +238,7 @@ internal sealed class DataTable
     ///   Key: Targets (UnityEngine.GameObject)
     ///
     /// which wedges the sweep and leaves the game spinning at 100% CPU inside
-    /// LeanTween. The prefab survey got away without this only because it
-    /// released every level explicitly.
+    /// LeanTween.
     /// </summary>
     private void Teardown()
     {
@@ -391,12 +350,8 @@ internal sealed class DataTable
     /// empty. That is a row of plausible-looking nothing, and the table has no
     /// way to say it is nothing.
     ///
-    /// It happens for real. The five star-gated DLC2 bonus levels are locked
-    /// until the player has 50-90 solution stars, and SetActiveLevel on a
-    /// locked one does not throw or return false - it redirects to the DLC
-    /// level select (GoToLevelSelectForLevel -> DLCLevels_GameState). The
-    /// sweep sees a level that simply never arrived, and the first run with
-    /// DLC installed wrote five such rows.
+    /// A locked level does exactly that: it redirects instead of loading (see
+    /// OpenStarGates).
     /// </summary>
     private bool Record(int index)
     {
@@ -426,20 +381,16 @@ internal sealed class DataTable
         row.Append($", \"isRandomizable\": {Bool(() => li != null && li.IsRandomizable)}");
         row.Append($", \"isArchived\": {Bool(() => li != null && li.IsArchived)}");
         row.Append($", \"isDailyTidy\": {Bool(() => li != null && li.IsDailyTidy)}");
-        // BOTH daily flags, because either one puts a level in the daily pool
-        // and only recording the first one badly misleads.
-        //
-        // IsDailyTidy alone is 16 of the 111 levels a seed can draw. Add the
-        // holiday sets - MerryMess, TrickOrTidy, GoodTidings, SomethingEggstra
-        // - and it is 36, a third of every run. A guard written against the
-        // 16, or worse against the "six daily-exclusive generators", is a
-        // guard that misses most of the cases: droha was routed to the Daily
-        // Tidy page three separate times before this flag existed to make the
-        // real size of the problem visible.
+        // BOTH daily flags, because either one puts a level in the daily pool.
+        // IsDailyTidy alone covers fewer than half of them: the holiday sets
+        // - MerryMess, TrickOrTidy, GoodTidings, SomethingEggstra - carry
+        // IsHolidayDaily instead (counts in levels.json), so a guard written
+        // against IsDailyTidy, or the six daily-exclusive generators, misses
+        // most of the daily pool.
         row.Append($", \"isHolidayDaily\": {Bool(() => li != null && li.IsHolidayDaily)}");
         // Whether the game offers its own Skip, and its pause menu. Read with
         // the level loaded: from the startup dump, before any level is loaded,
-        // Skippable read False for all 186 and AllowPause threw (2026-09-25).
+        // Skippable reads False for every level and AllowPause throws.
         // Str, not Bool: a read that throws must say so, not read as false.
         row.Append($", \"skippable\": {Json(Str(() => li!.Skippable.ToString()))}");
         row.Append($", \"allowPause\": {Json(Str(() => li!.AllowPause.ToString()))}");
@@ -447,9 +398,7 @@ internal sealed class DataTable
         // the dump already has a levelType and it means something else (Puzzle
         // versus Chapter). One string that names every phased
         // and bespoke level for free - PhasedLevel, RadialDanceParty,
-        // TupperwareNestingLevel, PawPrintsLevel and the rest. Nothing in this
-        // project recorded it, which is why "is this level phased" was
-        // answered by guessing at controller counts for three sessions.
+        // TupperwareNestingLevel, PawPrintsLevel and the rest.
         row.Append($", \"levelClass\": {Json(Str(() => level == null ? "?" : level.GetIl2CppType().Name))}");
 
         // THE LEVEL'S OWN DECLARED PHASE ORDER, where it has one.
@@ -457,9 +406,7 @@ internal sealed class DataTable
 
         // THE DRAWERS, and what each one waits on. Drawer carries
         // UnlockOnSolvedControllers and OpenOnSolvedControllers - directed,
-        // authored data saying exactly which controller opens it. The eight
-        // drawer edges in levels.json were hand-written from a playtest report
-        // instead of read from here.
+        // authored data saying exactly which controller opens it.
         row.Append($", \"drawers\": {DrawersOf(level)}");
 
         row.Append(", \"controllers\": [");
@@ -505,8 +452,7 @@ internal sealed class DataTable
                 // The OBJECT-level gate, which is a different mechanism from
                 // the controller-level one below. dependenciesPlacedFirst is
                 // the game's own "these must be placed before this one can
-                // be" flag - the authored answer to the assemble-then-arrange
-                // question that was inferred by hand for Candy Canes.
+                // be" flag (see GatedFirstCount).
                 row.Append($", \"objectsGatedFirst\": {Str(() => GatedFirstCount(oc).ToString())}");
                 row.Append($", \"matchDependencySolutions\": {Bool(() => oc.matchDependencySolutions)}");
 
@@ -539,18 +485,16 @@ internal sealed class DataTable
 
         // Hints are authored per level as images, so whether a level HAS one is
         // a fact about the level and belongs in the table beside its
-        // controllers. Recorded after a claim was made off a sample of three.
+        // controllers.
         row.Append($", \"hintAvailable\": {Bool(() => li!.HintAvailable)}");
         row.Append($", \"hintImages\": {Num(() => li!.HintImages == null ? 0 : li.HintImages.Count, "hintImages", index)}");
 
-        // The SECOND source of hint pages, and the reason hintImages alone was
-        // wrong. A LevelRandomizer carries its own List<Sprite>
-        // RandomizerHints and a virtual GetRandomizerHints(); Pencils and Books
-        // override it. Pencils reports hintImages = 0 while
-        // GetRandomizerHints() returns 2, so the generator minted no Hint Page
-        // for a puzzle with two real pages, and the mod told the player it had
-        // no hint at all. Both numbers are recorded because they disagree:
-        // the field is the authored pool, the method is what THIS layout uses.
+        // The SECOND source of hint pages, which hintImages alone misses. A
+        // LevelRandomizer carries its own List<Sprite> RandomizerHints and a
+        // virtual GetRandomizerHints(); Pencils and Books override it.
+        // Pencils reports hintImages = 0 while GetRandomizerHints() returns 2.
+        // Both numbers are recorded because they disagree: the field is the
+        // authored pool, the method is what THIS layout uses.
         row.Append($", \"randomizerHintPool\": {Num(() => RandomizerHintCount(level, pool: true), "randomizerHintPool", index)}");
         row.Append($", \"randomizerHints\": {Num(() => RandomizerHintCount(level, pool: false), "randomizerHints", index)}");
         row.Append(", \"cats\": ");
@@ -570,8 +514,7 @@ internal sealed class DataTable
     /// or 90 solution stars, and a locked level does NOT throw when you ask
     /// for it: LevelManager.SetActiveLevel redirects to the DLC level select
     /// (GoToLevelSelectForLevel -> DLCLevels_GameState) and returns. The sweep
-    /// then reads a level that never arrived. The first DLC sweep recorded
-    /// five rows of fallback values that way, and they looked like data.
+    /// would then read a level that never arrived.
     ///
     /// NumStarsReqToUnlock has a setter and IsUnlocked is derived from it, so
     /// zeroing it is the whole unlock. This edits the in-memory
@@ -685,8 +628,7 @@ internal sealed class DataTable
     /// LevelObject.dependenciesPlacedFirst is the game's own directed
     /// "these have to be placed before this one can be" flag. It is what makes
     /// Candy Canes unplayable without Jigsaw: the five canes to order do not
-    /// exist as orderable things until the five jigsaw pairs are matched. That
-    /// was worked out by hand from object counts; it was readable all along.
+    /// exist as orderable things until the five jigsaw pairs are matched.
     /// </summary>
     private static int GatedFirstCount(ObjectController oc)
     {
@@ -739,8 +681,7 @@ internal sealed class DataTable
 
                 // A SectionViewController is a plain data object, not a
                 // Component - the controller for the section is its
-                // `clearables`. The compiler caught this; the metadata dump
-                // did not, because a List<T> prints its arity and not its T.
+                // `clearables`.
                 var paws = level.TryCast<PawPrintsLevel>();
                 if (paws != null && paws.SectionViewControllers != null)
                 {
@@ -756,9 +697,9 @@ internal sealed class DataTable
                 var radial = level.TryCast<RadialDanceParty>();
                 if (radial != null && radial.dances != null)
                 {
-                    // dances is the authored set; nextDance chains them. Walk
-                    // the chain from whichever dance nothing points at, so the
-                    // recorded order is the order they are played.
+                    // dances is the authored set; nextDance chains them. Each
+                    // entry is written as "name -> next" in authored order, so
+                    // the play order is read from the pairs.
                     for (int i = 0; i < radial.dances.Count; i++)
                     {
                         var dance = radial.dances[i];
@@ -770,18 +711,11 @@ internal sealed class DataTable
                 }
 
                 // TupperwareNesting is a controller, not a level - and it must
-                // be found in the HIERARCHY, not in objectControllers.
-                //
-                // The first version looked in the level's registered list and
-                // came back empty, which read exactly like "this level declares
-                // no phases". It declares plenty; the component that declares
-                // them is `Nested Tupperware`, which is itself one of the
-                // things that has not registered yet at boot. Asking the
-                // registered list to describe what is unregistered is the same
-                // mistake the whole sweep has been making, one level down.
-                //
-                // GetComponentsInChildren with `true` includes inactive, which
-                // is the entire point.
+                // be found in the HIERARCHY, not in objectControllers: the
+                // component that declares the phases, `Nested Tupperware`, has
+                // not registered yet at boot, so the registered list reads as
+                // "no phases". GetComponentsInChildren with `true` includes
+                // inactive, which is the entire point.
                 var nesters = level.gameObject.GetComponentsInChildren<TupperwareNesting>(true);
                 for (int i = 0; i < (nesters == null ? 0 : nesters.Length); i++)
                 {
@@ -814,10 +748,8 @@ internal sealed class DataTable
     /// Every drawer in the level and what it waits on.
     ///
     /// Drawer.UnlockOnSolvedControllers and OpenOnSolvedControllers are
-    /// directed, authored lists: solve THESE and the drawer opens. That is
-    /// exactly the containment gate that was hand-written into levels.json
-    /// after a playtester found Tool Drawer marked completable while the game
-    /// kept it shut.
+    /// directed, authored lists: solve THESE and the drawer opens - the
+    /// containment gate levels.json has to carry.
     ///
     /// Found by walking the level's transform rather than through
     /// DrawerController, because a Drawer is a DragObject and need not be
@@ -862,14 +794,11 @@ internal sealed class DataTable
     /// undiffable. Names are the only durable key, so the ids are resolved to
     /// controller names before anything is written.
     ///
-    /// WHY IT MATTERS, and it is the whole reason this method exists. A
-    /// drawer's contents are not a dependency the game expresses as
-    /// ObjectController.dependencies, so the sweep recorded dependsOn: [] on
-    /// every group inside every drawer. The generator then believed those
-    /// groups could be earned with nothing, placed progression behind a shut
-    /// drawer, and a run died on 2026-09-21. The eight drawer edges that DO
-    /// exist in levels.json were hand-written from a playtest report; this is
-    /// the measured version of that list.
+    /// WHY IT MATTERS. A drawer's contents are not a dependency the game
+    /// expresses as ObjectController.dependencies, so every group inside a
+    /// drawer reads dependsOn: []. Without this list the generator would
+    /// believe those groups can be earned with nothing and place progression
+    /// behind a shut drawer.
     ///
     /// Joined on gameObject, not on the component, because the two lists need
     /// not hold the same TYPE of component - ManagedObjects holds LevelObject
@@ -936,9 +865,9 @@ internal sealed class DataTable
     /// A drawer's trigger list, for a plain controller list.
     ///
     /// Two overloads because the two drawer lists genuinely differ:
-    /// UnlockOnSolvedControllers names a specific solution, while
-    /// OpenOnSolvedControllers names the controller alone. Only the compiler
-    /// would have told us; the metadata prints both as List`1.
+    /// OpenOnSolvedControllers names a specific solution, while
+    /// UnlockOnSolvedControllers names the controller alone (the metadata
+    /// prints both as List`1).
     /// </summary>
     private static string NamesOf(
         Il2CppSystem.Collections.Generic.List<ObjectController>? list)
@@ -997,9 +926,8 @@ internal sealed class DataTable
     ///
     /// Str returns "&lt;err:NullReferenceException&gt;" on a throw, which is
     /// fine inside a quoted string and fatal outside one: emitted bare after
-    /// `"hintImages":` it makes the entire 173-level table unparseable, and
-    /// the damage is not local - a single bad field costs every row. That is
-    /// exactly what the first DLC sweep produced.
+    /// `"hintImages":` it makes the entire table unparseable, and the damage
+    /// is not local - a single bad field costs every row.
     ///
     /// -1 rather than 0, because 0 is a legitimate answer for every count here
     /// and would be indistinguishable from a real reading.

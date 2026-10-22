@@ -1,42 +1,24 @@
-"""A generator drawn twice must pay out BOTH instances - and it does.
+"""Check that a generator drawn twice pays out BOTH instances.
 
-WHAT THIS WAS WRITTEN TO FIX, AND WHY NOTHING WAS FIXED. The project carried
-"repeated-instance checks (#2 and up) have never been earned in any run" as a
-known bug. The evidence was that across 712 "check:" lines in testserver/logs,
-not one contained a "#". That evidence was worthless: every one of those runs
-came from testserver/yaml-e2e/e2e.yaml, which sets generator_weight to 0, so
-NO LEVEL EVER REPEATED IN ANY OF THEM. Absence of "#2" was absence of a second
-instance, not absence of a payout.
+A single-solution generator drawn twice should file "<Level> - Solution 1"
+for one instance and "<Level> #2 - Solution 1" for the other. A run with
+generator_weight 0 (testserver/yaml-e2e/e2e.yaml) never repeats a level, so
+it cannot show this either way; this probe generates a generator-only seed
+where one is drawn twice.
 
-Measured 2026-09-18 against the unmodified 0.4.0 build: a single-solution
-generator drawn twice pays out "<Level> - Solution 1" for one instance and
-"<Level> #2 - Solution 1" for the other. The mechanism works. Two candidate
-fixes - per-slot solution records in the run state, and matching the loaded
-RandomSeed against the slot's seed - were written, measured to change nothing,
-and reverted rather than shipped on a theory.
+Checks.SeedSolutionsFromSave logs "already had N solution(s)" when it adopts
+solutionIds from the game's save, which is keyed by level id; for generator
+levels it logs none, so one instance does not adopt the other's.
 
-TWO THINGS THE SAME MEASUREMENT ESTABLISHED, both of which shape this probe:
-
-  - Checks.SeedSolutionsFromSave NEVER FIRES for generator levels. It logs
-    "already had N solution(s)" when it does, and across a full run of this
-    probe it logged none. So the cross-instance collision it was supposed to
-    cause - one instance adopting another's solutionIds, because the game's
-    save is keyed by level id - does not happen for the levels that can
-    repeat. It does fire for ordinary levels (11 times across the saved logs),
-    which is why it was left alone.
-
-  - ONLY SINGLE-SOLUTION GENERATORS WORK HERE. The second visit has to land on
-    the other instance, and ResolveSlotFor picks "the earliest open slot for
-    this level with work left". A three-solution generator still has work left
-    after a force-solve finds one arrangement, so the first instance wins again
-    and both visits play the same slot - measured twice on Pencils
-    (Randomized), which is what made an earlier version of this probe report a
-    failure that was its own fault.
+Only single-solution generators work here (see single_solution_generators).
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-instance-checks.py 2>/dev/null
 
-Generates its own seed. Exits 0 only if both instances file their own
-locations, and if neither was handed one merely for opening its card.
+Generates its own seed into testserver/out-instance, serves it on 38281,
+launches the game, plays the level, a filler level, then the level again, and
+closes the game and stops the server at the end. Exits 0 only if both
+instances file their own locations, and if neither was handed one merely for
+opening its card.
 """
 import glob
 import json
@@ -57,8 +39,8 @@ OUT = os.path.join(e2e.REPO, "testserver", "out-instance")
 YAML = os.path.join(e2e.REPO, "testserver", "yaml-instance")
 
 #: Generators only, and more slots than there are generator levels, so a
-#: repeat is arithmetic rather than luck. pack_size caps at 10, so the back
-#: half of the run opens on a Progressive Puzzle Pack sent below.
+#: repeat is arithmetic rather than luck. pack_size 10 opens the first half;
+#: the back half opens on a Progressive Puzzle Pack sent below.
 YML = """name: {slot}
 game: A Little to the Left
 requires:
@@ -116,14 +98,13 @@ def read_slots(folder, seed_zip):
 def single_solution_generators():
     """Generator levels with exactly ONE solution.
 
-    THE PROBE ONLY WORKS ON THESE, and finding that out cost two runs. The
-    second visit has to land on the OTHER instance, and which slot a boot
-    resolves to is decided by ResolveSlotFor: "the earliest open slot for this
-    level with work left". A generator with three solutions still has work
-    left after a force-solve finds one arrangement, so the first instance wins
-    again and both visits play the same slot - measured on Pencils
-    (Randomized), twice. A single-solution generator is finished outright by
-    one visit, so the next boot has to move on.
+    The probe only works on these. The second visit has to land on the OTHER
+    instance, and which slot a boot resolves to is decided by ResolveSlotFor:
+    "the earliest open slot for this level with work left". A generator with
+    several solutions (Pencils (Randomized), for one) still has work left
+    after a force-solve finds one arrangement, so the first instance wins
+    again and both visits play the same slot. A single-solution generator is
+    finished outright by one visit, so the next boot has to move on.
     """
     with open(os.path.join(e2e.REPO, "apworld", "alttl", "data",
                            "levels.json"), encoding="utf-8") as f:
@@ -185,11 +166,9 @@ def play(log, index, what):
     """Boot a level and force-solve it, letting the MOD pick the instance.
 
     NOT boot:<index>:<seed>. Asking for a particular seed does not select a
-    particular instance - measured: Track.BeforeStartLevel resolves the slot
-    first and then overwrites randomSeed with THAT slot's seed, so a boot
-    asking for instance 1's seed was rewritten to instance 2's and played
-    instance 2. Which instance you get is the mod's decision, and reading it
-    back out of the log is the honest way to find out.
+    particular instance: Track.BeforeStartLevel resolves the slot first and
+    then overwrites randomSeed with THAT slot's seed. Which instance you get
+    is the mod's decision, so it is read back out of the log.
     """
     print(f"      {what}: booting level {index}", flush=True)
     log.new()
@@ -264,11 +243,10 @@ def main():
                   flush=True)
             log.new()
             send("Progressive Puzzle Pack")
-            # EVERY ABILITY TOO, and that is not tidiness. The check this
-            # probe cares most about - a location granted merely for opening
-            # a card - is gated on reachability, and an ability the run does
-            # not hold makes it unreachable, so the grant silently does not
-            # happen and the probe reports green for the wrong reason.
+            # Every ability too. A location granted merely for opening a card
+            # is gated on reachability, and an ability the run does not hold
+            # makes it unreachable, so the grant silently does not happen and
+            # the probe would report green for the wrong reason.
             import json as _json
             with open(os.path.join(e2e.REPO, "apworld", "alttl", "data",
                                    "abilities.json"), encoding="utf-8") as f:
@@ -328,14 +306,12 @@ def main():
             print(f"      instance 1 location sent={plain}  "
                   f"instance 2 location sent={second_up}", flush=True)
 
-            # NOTHING MAY BE GRANTED ON ENTRY. This is the sharp end of the
-            # per-slot fix: seeding a slot's ordinals from the level-keyed
-            # save made a repeated instance inherit the OTHER instance's
-            # arrangements, and FileSolutionsAlreadyEarned then handed out
-            # its early Solution locations the moment the card was opened -
-            # a check the player never earned. Post-fix a fresh instance
-            # starts empty, so no location may appear between entering the
-            # slot and the first forced solve.
+            # NOTHING MAY BE GRANTED ON ENTRY. Seeding a slot's ordinals from
+            # the level-keyed save would make a repeated instance inherit the
+            # OTHER instance's arrangements, and FileSolutionsAlreadyEarned
+            # would then hand out its early Solution locations the moment the
+            # card was opened. A fresh instance starts empty, so no location
+            # may appear between entering the slot and the first forced solve.
             unearned = []
             entered = False
             for line in seen.splitlines():

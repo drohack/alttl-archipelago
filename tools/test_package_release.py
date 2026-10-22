@@ -48,7 +48,7 @@ class TestTheThunderstorePackage(unittest.TestCase):
                       pr.thunderstore_problems(manifest, png_header(256, 256), without))
 
     def test_a_text_file_over_the_limit_is_refused(self):
-        # Thunderstore's upload, 2026-10-02: "CHANGELOG.md is too long, max: 100000".
+        # Thunderstore's upload refuses it: "CHANGELOG.md is too long, max: 100000".
         manifest = pr.thunderstore_manifest("1.0.0")
         problems = pr.thunderstore_problems(
             manifest, png_header(256, 256), ROOT_FILES,

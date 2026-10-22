@@ -27,12 +27,7 @@ namespace ALTTLArchipelago.Core;
 /// THE DECISIONS, NOT THE DISK. <c>RunState</c> in the plugin owns the path,
 /// the atomic write and the logging; everything about what this file CONTAINS
 /// and when it has changed is decided here, where it is tested without a game.
-/// That split is the same one <c>SlotCache</c> makes against
-/// <see cref="CachedSession"/>, and it exists because the Core csproj records
-/// what the alternative cost: the run state was one of four Unity-free files
-/// left stranded in the plugin with no tests, and two of the five bugs a
-/// previous audit found were in exactly that untested code. One of them was
-/// <see cref="CreditsPlayed"/>.
+/// The same split <c>SlotCache</c> makes against <see cref="CachedSession"/>.
 ///
 /// EVERY MUTATOR RETURNS WHETHER ANYTHING CHANGED, so the caller writes only
 /// when there is something to write. That is not a micro-optimisation: the
@@ -79,9 +74,9 @@ public sealed class RunStateData
     /// sending one can only ever be rejected. Both of the things that rebuild
     /// a ledger therefore miss them.
     ///
-    /// Without this the beaten count returned to zero on every login, so the
-    /// credits goal could only be reached inside one unbroken session - and
-    /// the track's badges forgot which puzzles were finished.
+    /// Without this the beaten count would return to zero on every login, so
+    /// the credits goal could only be reached inside one unbroken session -
+    /// and the track's badges would forget which puzzles were finished.
     /// </summary>
     [JsonPropertyName("beaten")]
     public List<string> Beaten { get; set; } = new();
@@ -99,52 +94,40 @@ public sealed class RunStateData
     /// Keyed by SLOT, not level index: a generator can be drawn several times
     /// into one run, and each instance has its own notepad.
     ///
-    /// A missing key deserialises to an empty list, so run files written
-    /// before this existed stay valid.
+    /// A missing key deserialises to an empty list.
     /// </summary>
     [JsonPropertyName("hintPages")]
     public List<string> HintPages { get; set; } = new();
 
     /// <summary>
-    /// Whether the player has played the credits through to the end.
+    /// Whether the player has started the credits (Credits.NotePlayed, as the
+    /// credits card loads).
     ///
     /// THE GOAL CANNOT BE REPORTED WITHOUT THIS, which is why it has to
     /// outlive the process. Reporting requires the credits to have been
-    /// PLAYED, and that flag lived only in GoalLatch, which Credits.Reset()
-    /// replaces wholesale on every reconnect and every offline start. So a
-    /// player who finished the run offline, played the credits and then
-    /// reconnected had the fact wiped, and the goal was never sent - the
-    /// multiworld waiting forever on a slot that had genuinely finished.
-    /// Relaunching between playing the credits and reporting did the same.
+    /// PLAYED, and GoalLatch is replaced wholesale (Credits.Reset()) on every
+    /// reconnect and every offline start. Without this, a player who played
+    /// the credits offline, or relaunched before the report went, would never
+    /// send the goal. It also stands in for the acknowledgement the client
+    /// library cannot give; see GoalLatch.
     ///
-    /// It also does the work an acknowledgement would. The client library
-    /// offers SetGoalAchieved and no async or callback form, so a send that
-    /// left is the strongest signal available and the report latch cannot
-    /// honestly wait for more. Because this survives, every reconnect re-arms
-    /// the report and sends again until one lands, and the server takes a
-    /// repeated goal as idempotent.
-    ///
-    /// A missing key deserialises to false, so run files written before this
-    /// existed stay valid - such a player re-plays the credits card, which is
-    /// a click.
+    /// A missing key deserialises to false: such a player re-plays the
+    /// credits card, which is a click.
     /// </summary>
     [JsonPropertyName("creditsPlayed")]
     public bool CreditsPlayed { get; set; }
 
     /// <summary>
-    /// Part checks the player EARNED while the run could not reach them yet,
-    /// waiting to be filed once it can.
+    /// Checks the player EARNED while the run could not reach them yet - a
+    /// part, a solution or an achievement - waiting to be filed once it can.
     ///
-    /// A group solved without its ability is withheld (Checks.Earned) rather
-    /// than filed early. The promise was "it will be filed on a later visit
-    /// once the item arrives", but nothing remembered it: the game rebuilds a
-    /// level unsolved on every load, so a later visit found nothing to sweep.
-    /// The second player's Figurines "Sorting Items" was withheld on both copies and never
-    /// filed after Sticking arrived (2026-09-25). Kept here it survives the
-    /// level, the session and a relaunch.
+    /// One earned without its ability is withheld (Checks.Earned,
+    /// Checks.EarnedSolution) rather than filed early, and filed once the item
+    /// arrives (Checks.FileWithheld). The game rebuilds a
+    /// level unsolved on every load, so a later visit has nothing to sweep;
+    /// kept here it survives the level, the session and a relaunch.
     ///
-    /// A missing key deserialises to an empty list, so older run files stay
-    /// valid.
+    /// A missing key deserialises to an empty list.
     /// </summary>
     [JsonPropertyName("withheld")]
     public List<string> Withheld { get; set; } = new();
@@ -154,7 +137,7 @@ public sealed class RunStateData
     /// (CheckRouter.PartsForSolution), so FileWithheld judges it by the
     /// abilities that ending used rather than the level's whole set. A
     /// location missing here is judged by its own requirement. A missing key
-    /// deserialises to an empty map, so older run files stay valid.
+    /// deserialises to an empty map.
     /// </summary>
     [JsonPropertyName("withheldNeeds")]
     public Dictionary<string, List<string>> WithheldNeeds { get; set; } = new();

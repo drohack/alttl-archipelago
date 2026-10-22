@@ -73,11 +73,11 @@ Keep it short: add a rule here as one line, never as a story.
 | Fill still works | `ALTTL_STRESS_SEEDS=25 py -3.13 -m unittest worlds.alttl.test.test_fill_stress` (in `Archipelago/`) | ~30 s |
 | Harness logic | `py -3.13 tools/test_scheduler.py`, `tools/test_harness_data.py` | ms |
 | One level in game | `tools/handtest-level.py`, `tools/probe-slots.py` | ~2 min |
-| Gate's seed on paper | `tools/make-seed.py [--dlc]` then `test_harness_data.py` | ~10 s |
-| Every level alone (fixture) | `tools/probe-forceable.py --all`, `--recheck`, `--groups-rest` -> `fixtures/forceability.jsonl` | ~4 h, 2026-09-24 |
+| Gate's seed on paper | `tools/make-seed.py [--dlc]` then `ALTTL_SEED_DIR=testserver/out-base` (`out-dlc`) `test_harness_data.py` | ~10 s |
+| Every level alone (fixture) | `tools/probe-forceable.py --all`, `--recheck`, `--groups-rest` -> `testserver/logs/forceability.jsonl`, copied to `fixtures/` | ~4 h, 2026-09-24 |
 | Every level's own skip (fixture `skip` field) | `tools/probe-forceable.py --skip-all [--resume]` | ~80 min, 2026-09-25 |
 | One seed's levels alone | `tools/probe-forceable.py [--dlc]` (after make-seed) | ~1 min/level |
-| A lock fix, every level it touches | `tools/probe-lock-roundtrip.py <index ...>` or `--all [--resume]` (hand-test server up) | ~1 min/level; all 132 ~2 h, 2026-09-30 (results.jsonl) |
+| A lock fix, every level it touches | `tools/probe-lock-roundtrip.py <index ...>` or `--all [--resume]` (hand-test server up) | ~1 min/level; all 132 ~2.5 h, 2026-09-30 (results.jsonl) |
 | Gate steps 1-5 alone | `tools/release_e2e.py --only-arrow` | ~3 min |
 | Did I break a run | `tools/release_e2e.py --quick` | ~7 min (15 puzzles, 2026-09-27; was 13) |
 | Release sign-off | `tools/release_e2e.py` (full) | ~10 min (15 puzzles, 2026-09-27; was 18.9) |
@@ -93,7 +93,8 @@ Keep it short: add a rule here as one line, never as a story.
 - Before a gate, name the offline test that would go red if the change were
   wrong. If there is none, write it first.
 - A gate runs only after each of its parts passed alone: seed generated
-  (`tools/make-seed.py`), pre-flight on that seed (`test_harness_data.py`),
+  (`tools/make-seed.py`), pre-flight on that seed (`test_harness_data.py`
+  with `ALTTL_SEED_DIR` set to it),
   and the harness's per-level facts matching `fixtures/forceability.jsonl`
   (`test_scheduler.py`). Re-measure the fixture when levels.json changes.
   A gate failure -> unit test, fix, re-test; never a second gate to find
@@ -112,7 +113,7 @@ Keep it short: add a rule here as one line, never as a story.
    read the output file once:
    finished -> report the summary line; still growing -> one line of
    progress and re-arm; not grown since last wake -> say `STALLED` and look.
-3. Log filters: the game writes `LevelComplete  id=` (two spaces), so grep
+3. Log filters: DevTools writes `LevelComplete  id=` (two spaces), so grep
    `'LevelComplete +id='`. Test a filter on a past line before using it.
 4. The job itself still prints self-contained lines
    (`[n/total ID] step: detail`) so one read of the file says where it is.
@@ -133,8 +134,9 @@ Keep it short: add a rule here as one line, never as a story.
   ignores the registry for size, so registry reads are not evidence. Never
   fullscreen, never 4K.
 - DevTools commands go in `<game>/BepInEx/alttl-devtools-commands.txt`; see
-  `docs/dev/devtools.md`. Log: `<game>/BepInEx/LogOutput.log`. It can hold more
-  than one launch: read state from the last one, never the first match.
+  `docs/dev/devtools.md`. Log: `<game>/BepInEx/LogOutput.log`. It holds one
+  launch unless `AppendLog` is on (docs/dev/testing.md); then read state from
+  the last one, never the first match.
 - A game started from r2modman (the Thunderstore package) runs from
   `%APPDATA%/r2modmanPlus-local/ALittleToTheLeft/profiles/Default`: its log and
   config are there, it has no DevTools, and the tools here do not see it.
@@ -150,7 +152,7 @@ Keep it short: add a rule here as one line, never as a story.
   A plain `dotnet build` deploys into droha's game whenever it is closed.
 - Cat traps are seed items at fixed locations, so the spoiler says which check
   resets which level: on a part location it resets that level mid-solve (the
-  harness refunds the pass); on a Solution/Beaten location, outside a level,
+  harness refunds the pass); on a Solution location, outside a level,
   on a finished puzzle until it is launched again, or during the credits, it
   misses (Core `TrapTiming`). Never call them random.
 - Screenshots: take one to check a level state instead of arguing about it,
@@ -195,6 +197,9 @@ commands), `docs/dev/testing.md` (harness safety, hand tests, lock probe),
 - Answer chat questions in chat. Do not create a new `.md` file unless asked.
 - Commit messages: subject + a few lines. Not essays.
 - Docstrings say what a tool does and how to run it; war stories go nowhere.
+- Comments say what the code below them does and why, checked against the
+  code: no dates, names, versions or stories (git log has them), and no count
+  a test pins - name the test. `tools/check-docs.py` fails on the history part.
 
 ## 9. Git
 

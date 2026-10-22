@@ -1,9 +1,9 @@
 """Put each DLC bug back and check test_dlc.py notices.
 
-A test that has never failed has not been tested. test_dlc.py passed the
-moment it was written, which proves nothing on its own - so every bug it
-is supposed to catch gets reintroduced here, one at a time, and the suite
-must go red for each.
+A test that has never failed has not been tested, so every bug test_dlc.py
+is supposed to catch is reintroduced here, one at a time, and the suite must
+go red for each. Prints CAUGHT, MISSED or SKIP per mutation and a `Done:`
+line; exits 1 unless every mutation is caught.
 
 MUTATES THE SYNCED COPY, not the repo. Archipelago/worlds/alttl is a
 disposable copy that ap-sync.ps1 rebuilds, so a crash mid-run cannot
@@ -117,8 +117,7 @@ def main():
 
     # BASELINE FIRST, or every result is a lie. A suite that cannot import
     # exits non-zero for every mutation and reports a perfect score while
-    # testing nothing - which is exactly how mutate-scheduler.py once
-    # printed 9 of 9 against a file with a syntax error.
+    # testing nothing.
     if run_suite() != 0:
         sys.exit("baseline: the suite does not pass unmutated. Fix that "
                  "first - every mutation below would score CAUGHT for the "
@@ -138,8 +137,8 @@ def main():
             src = originals[filename]
             seen = src.count(find)
             if seen != 1:
-                # A MISSING ANCHOR IS A FAILURE, NOT A SKIP. It means the
-                # mutation tested nothing and nobody would know.
+                # A MISSING ANCHOR IS A FAILURE, NOT A PASS: the mutation
+                # tested nothing, and it is not counted as caught.
                 print(f"[{i}/{len(MUTATIONS)}] SKIP  {name}: anchor appears "
                       f"{seen} times in {filename} - the test cannot be "
                       f"trusted until this is fixed", flush=True)

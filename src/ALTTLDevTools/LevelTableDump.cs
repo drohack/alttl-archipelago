@@ -23,8 +23,8 @@ namespace ALTTLDevTools;
 /// like proof there are none. The dump records whether the mod was loaded
 /// (`modLoaded`), and check-game-facts refuses one taken with it.
 ///
-/// On demand only. It used to run by itself at every launch, which put a dump
-/// taken WITH the mod loaded at the path check-game-facts reads by default.
+/// On demand only, so a launch with the mod loaded never writes a dump to the
+/// path check-game-facts reads by default.
 /// </summary>
 public partial class DevToolsBehaviour
 {

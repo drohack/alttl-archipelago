@@ -6,91 +6,54 @@ namespace ALTTLArchipelago;
 /// <summary>
 /// Keep the run out of the game's Daily Tidy machinery.
 ///
-/// THIRTY-SIX of the 111 levels a seed can draw are in the game's daily-tidy
-/// pool - a third of every run. Not six.
-///
-/// The six was written here as fact and was wrong by a factor of six. It came
-/// from reasoning about the "(Randomized)" level names instead of asking the
-/// game, and it survived because nothing checked it. The real list is every
-/// holiday set (MerryMess, TrickOrTidy, GoodTidings, SomethingEggstra) plus
-/// SpiderWeb, Buttons, Shells, Telescope, Clock, Calendar and more. It is now
-/// recorded per level as isDailyTidy in levels.json, straight out of the game's
-/// own DailyTidyManager, and pinned by a test - see DailyPoolTests.
-///
-/// Believing it was six is what made this bug take three attempts. A guard
-/// aimed at a handful of generator levels looked adequate; a guard that has to
-/// hold for a third of every run does not, and the difference is the whole
-/// reason droha kept landing on the Daily page.
+/// The game's daily pool is large: every holiday set (MerryMess,
+/// TrickOrTidy, GoodTidings, SomethingEggstra) plus SpiderWeb, Buttons,
+/// Shells, Telescope, Clock, Calendar and more. They are recorded per level in
+/// levels.json, straight out of the game's own DailyTidyManager, and pinned by
+/// DailyPoolTests. So this is the common case, not an edge.
 ///
 /// Vanilla treats finishing one as finishing today's daily, and that is two
 /// separate problems:
 ///
-/// 1. **It routes you out of the run.** Reported as "still auto-sent to the
-///    Daily page when finishing a daily puzzle - happens on completion, not on
-///    next". Navigation already redirects the post-level BUTTONS
-///    (RetryMenu.NextLevel, ReplayMenu.LevelSelect, GetNextLevelIndex), but for
-///    a daily-pool level the retry menu is never shown at all, so there is no
-///    button to press: the completion tween ends straight in DailyTidy state.
-///    Patching the buttons could never have caught this.
+/// 1. **It routes you out of the run**, onto the Daily page. For a daily-pool
+///    level the retry menu is never shown at all, so there is no button to
+///    press: the completion tween ends straight in DailyTidy state. Navigation
+///    lets the game run the post-level buttons and replaces only
+///    GetNextLevelIndex's answer, so none of that can catch this route.
+///    DailyDecision answers the game's decision where it is made.
 ///
 /// 2. **It writes to the player's REAL daily save.** The completion count, the
-///    streak and the badge round all advance, and the badge prompt fires - which
-///    is the "getting badges/stickers popups from daily puzzles" report. The
+///    streak and the badge round all advance, and the badge prompt fires. The
 ///    run's own save redirect does not cover this: SaveRedirect scopes the
 ///    LEVEL data to save_ap_&lt;slot&gt;_&lt;seed&gt;, while the daily counters live in the
-///    profile. So a run has been quietly advancing daily progress the player
-///    never played, which is the same class of bug the redirect exists to
-///    prevent.
+///    profile. Left alone, a run would advance daily progress the player never
+///    played, the same class of bug the redirect exists to prevent.
 ///
-/// The first fix answered false to LevelInterface.ReactToDailyCompleting,
-/// believed to be what the completion chain reads to decide a level is a
-/// daily. It is not (machine code, 2026-10-01): the chain reads that field
-/// directly, only to fill DailyTidy_GameStateData, and no native code calls
-/// its getter. The postfix is gone; see DailyDecision for where the game
-/// really decides.
+/// LevelInterface.ReactToDailyCompleting is not the switch: the completion
+/// chain reads that field directly, only to fill DailyTidy_GameStateData, and
+/// no native code calls its getter. Nothing here patches it.
 ///
-/// THE PRIMARY FIX WAS NOT ENOUGH, AND THE REASON IS INSTRUCTIVE. On
-/// 2026-09-08 droha finished SpiderWeb, pressed the next arrow, and landed on
-/// the Daily page again - with NOTHING in the log.
-///
-/// The arrow WAS the trigger. What the silence means is narrower and it is
-/// worth stating precisely, because getting it wrong sends the next person
-/// hunting for a phantom: the control droha pressed was not
-/// RetryMenu.NextLevel or ReplayMenu.NextLevel, the two this mod patches. A
-/// daily-pool level does not get the ordinary retry menu, so the arrow on that
-/// completion screen belongs to the daily flow and goes where the daily flow
-/// goes. Patching named buttons can only ever cover the buttons somebody
-/// thought to name.
-///
-/// droha put the better idea plainly: "we should be able to tell when the game
-/// is trying to go to this menu right? and not allow it? and use our next
-/// level activation instead."
-///
-/// So the guard moved to the DESTINATION, in two layers.
+/// Patching named buttons only covers the buttons somebody thought to name:
+/// the arrow on a daily-pool level's completion screen belongs to the daily
+/// flow, not to RetryMenu.NextLevel or ReplayMenu.NextLevel. So the guard is
+/// on the DESTINATION, in layers.
 ///
 /// The first is prevention: while a run owns the game, no level answers yes to
 /// IsDailyTidy or IsHolidayDaily, for the callers that ask them (the next
-/// level's kind, HintMenu, GameManager.LevelComplete). It did NOT stop the
+/// level's kind, HintMenu, GameManager.LevelComplete). It does NOT reach the
 /// completion itself: LevelManager.OnLevelCompleteTweenOutComplete runs
-/// IsDailyTidy's body inline, so every finished generator still went to the
-/// Daily page and was rescued (105 times in the second player's 0.4.2 playtest).
-/// DailyDecision answers that decision where it is made, since 2026-10-01.
+/// IsDailyTidy's body inline (DailyDecision).
 ///
-/// The second is TickRescue, a watchdog on the game STATE. Refusing named
-/// entry points was tried and does not generalise: GameManager.SetGameState
-/// has a non-generic overload this class does prefix, but SetGameState&lt;T&gt;
-/// is a separate native function that the prefix never sees, and it cannot be
-/// patched - see the DO NOT PATCH note above InstallDailyGuards for how trying deadlocked the
-/// game. Watching where the game ENDED UP needs no list of routes and cannot
-/// be defeated by a new one. The run then starts its own next puzzle, which is
-/// what the player was asking for when they pressed the arrow.
+/// The second is TickRescue, a watchdog on the game STATE.
+/// GameManager.SetGameState has a non-generic overload this class does
+/// prefix, but SetGameState&lt;T&gt; is a separate native function that the
+/// prefix never sees, and it cannot be patched - see the DO NOT PATCH note
+/// above InstallDailyGuards. Watching
+/// where the game ENDED UP needs no list of routes and cannot be defeated by
+/// a new one. The run then starts its own next puzzle.
 ///
-/// TickRescue is the backstop behind the backstop: if the game reaches the
-/// Daily page by some path that never calls SetGameState at all, being THERE is
-/// itself the trigger. "Never" was the requirement, so the check is on the
-/// state rather than on the routes to it.
-///
-/// The DailyTidyManager guards below are belt and braces for the save half, and
+/// The daily bookkeeping guards below (DailyTidyManager and DailyTidyMenu) are
+/// belt and braces for the save half, and
 /// are resolved BY NAME rather than declared as attribute patches. The interop
 /// assembly carries no method bodies, so the routing above is read off the
 /// signature surface; if one of these names is wrong, name resolution logs it
@@ -101,20 +64,13 @@ namespace ALTTLArchipelago;
 internal static class DailyGuard
 {
     /// <summary>
-    /// While the run owns the game, no level is a daily.
+    /// While the run owns the game, no level is a daily (see the class notes
+    /// for which levels and why).
     ///
-    /// ReactToDailyCompleting was the wrong switch (it decides nothing; see the
-    /// class notes), and the scale of the problem is why this one exists. This class was written believing six levels were
-    /// affected - the "(Randomized)" ones. The real number is THIRTY-SIX of the
-    /// 111 in the pool: every holiday set (MerryMess, TrickOrTidy, GoodTidings,
-    /// SomethingEggstra), plus SpiderWeb, Buttons, Shells, Telescope and the
-    /// rest. A third of every run is drawn from the daily pool, so this is the
-    /// common case rather than an edge.
-    ///
-    /// Answering the two questions the completion chain actually asks is what
-    /// stops the routing happening at all, rather than bouncing off it after
-    /// the fact. Both are read-only: nothing is written, and vanilla is
-    /// untouched the moment the run ends.
+    /// This and AfterIsHolidayDaily answer the callers that ask (the next
+    /// level's kind, HintMenu, GameManager.LevelComplete); the completion's own
+    /// check is inline and answered by DailyDecision. Both are read-only:
+    /// nothing is written, and vanilla is untouched the moment the run ends.
     /// </summary>
     [HarmonyPatch(typeof(LevelInterface), nameof(LevelInterface.IsDailyTidy),
                   MethodType.Getter)]
@@ -128,16 +84,16 @@ internal static class DailyGuard
     /// The one question the run lets the level answer truly: which hint pages.
     ///
     /// HintMenu.SetHints reads IsDailyTidy and then HintImages (DevTools
-    /// xrefs, 2026-09-25) - a daily draws its randomizer's generic hints, a
-    /// hand-made level its own solution. With IsDailyTidy forced false for the
-    /// whole run, every SEEDED generator slot got the hand-made page: droha,
-    /// on a randomized Calendar, was shown the hand-made Calendar's solution.
-    /// Only for this call; the completion routing never sees the true value.
+    /// xrefs) - a daily draws its randomizer's generic hints, a hand-made
+    /// level its own solution. With IsDailyTidy forced false here too, every
+    /// SEEDED generator slot would get the hand-made page: a randomized
+    /// Calendar would show the hand-made Calendar's solution. Only for this
+    /// call; the completion routing never sees the true value.
     ///
     /// No slot check, because there cannot be one: SetHints runs as the card
     /// is clicked, before the run knows which slot is starting (measured: slot
-    /// -1 at that moment). None is needed either: all 16 levels whose real
-    /// IsDailyTidy is true are generators (levels.json), and a run launches
+    /// -1 at that moment). None is needed either: every level whose real
+    /// IsDailyTidy is true is a generator (levels.json), and a run launches
     /// every generator with its baked seed.
     /// </summary>
     private static bool _hintsFromTheLevel;
@@ -170,10 +126,9 @@ internal static class DailyGuard
     /// Seconds to wait before taking the run somewhere else.
     ///
     /// Not zero. The trigger fires inside the game's own transition, and
-    /// starting a level from in there is the kind of re-entrancy that has cost
-    /// this project days elsewhere - see Track.TickScroll, where work done
-    /// during a transition was simply overwritten. Two frames of the previous
-    /// screen is a much smaller price than the page being avoided.
+    /// starting a level from in there is re-entrancy: work done during a
+    /// transition is overwritten (see Track.TickScroll). A tenth of a second of
+    /// the previous screen is a much smaller price than the page being avoided.
     /// </summary>
     private const float RescueDelay = 0.1f;
 
@@ -183,18 +138,10 @@ internal static class DailyGuard
     /// <summary>
     /// How many times to try before giving up and saying so.
     ///
-    /// THIS EXISTS BECAUSE THE FIRST VERSION RAN AWAY. The rescue called
-    /// Track.LaunchSlot, which calls StartLevel - and StartLevel loads a level
-    /// UNDERNEATH whatever screen is up without changing the game state. So the
-    /// state stayed DailyTidy, the watchdog saw it again on the next frame,
-    /// launched the next slot, and went round for as long as the game was open:
-    /// hundreds of levels initialised on top of each other, and a Unity
-    /// ArgumentException on every lap. droha watched it happen.
-    ///
-    /// The real fix is below - leave through the game's own state transition,
-    /// which is the thing that actually moves the player. This cap is the
-    /// admission that a watchdog which cannot verify its own success is a loop
-    /// waiting to happen, and that failing loudly once beats trying forever.
+    /// A watchdog that cannot verify its own success is a loop waiting to
+    /// happen: a rescue that leaves the state on DailyTidy (see Rescue for the
+    /// route that does) is seen again on the next frame and launched again.
+    /// Failing loudly once beats trying forever.
     /// </summary>
     private const int RescueAttempts = 3;
 
@@ -213,10 +160,10 @@ internal static class DailyGuard
     /// name is what the game's own state history is keyed on anyway.
     ///
     /// This catches the non-generic entry ONLY. SetGameState&lt;T&gt; is a
-    /// separate native function and this prefix never sees it - proved by
-    /// driving the generic and watching this stay silent while the state
-    /// changed anyway. It cannot be patched; see the DO NOT PATCH note above
-    /// InstallDailyGuards. TickRescue is what covers that route.
+    /// separate native function and this prefix never sees it: driving the
+    /// generic changes the state with this silent. It cannot be patched; see
+    /// the DO NOT PATCH note above InstallDailyGuards. TickRescue is what
+    /// covers that route.
     /// </summary>
     [HarmonyPatch(typeof(GameManager), nameof(GameManager.SetGameState),
                   new[] { typeof(Il2CppSystem.Type), typeof(GameStateData), typeof(bool) })]
@@ -339,15 +286,16 @@ internal static class DailyGuard
     /// Open the run's next puzzle, or its track if there is no next puzzle.
     ///
     /// A BACKSTOP THAT SHOULD NEVER RUN, since DailyDecision answers the game's
-    /// own decision (2026-10-01). It logs a warning when it does, and the gate
-    /// fails a run that reached the Daily page at all.
+    /// own decision. It logs a warning when it does, and the gate fails a run
+    /// that reached the Daily page at all.
     ///
     /// THROUGH THE GAME'S OWN STATE TRANSITION, never by calling StartLevel.
     /// StartLevel loads a level under the screen that is already up, which
-    /// leaves the menu in place and the state unchanged - the runaway loop
-    /// described on RescueAttempts. Queueing the slot and letting
-    /// Gameplay_GameState ask for its level index is the same route Play uses,
-    /// and it is the transition that actually moves the player.
+    /// leaves the menu in place and the state unchanged, so the watchdog sees
+    /// the Daily page again and launches again, a level on top of a level,
+    /// for as long as the game is open (RescueAttempts). Queueing the slot and
+    /// letting Gameplay_GameState ask for its level index is the same route
+    /// Play uses, and it is the transition that actually moves the player.
     ///
     /// The track is the fallback rather than the title screen: a run with
     /// nothing playable is waiting on an item, and the track is where that is
@@ -372,11 +320,10 @@ internal static class DailyGuard
 
             // BY WAY OF THE TITLE, NOT STRAIGHT TO THE TRACK. From the Daily
             // Tidy state, a track opened directly - forced Levels_GameState,
-            // and GoToLevelSelectForLevel alike - drew with no Close button,
-            // and its cards selected but never launched: measured 2026-09-25
-            // after Procedural Grid Puzzle with nothing left to play. The
-            // title and then the track, the order a player takes, launched
-            // the same card at once.
+            // and GoToLevelSelectForLevel alike - draws with no Close button,
+            // and its cards select but never launch. The title and then the
+            // track, the order a player takes, launches the same card at
+            // once.
             Navigation.ShowTrackByWayOfTitle("the daily page");
         }
         catch (Exception e)
@@ -388,28 +335,20 @@ internal static class DailyGuard
     // DO NOT PATCH SetGameState<T>. It cannot be made to discriminate, and
     // trying deadlocks the game.
     //
-    // The reasoning that led here was sound and the conclusion was still
-    // wrong, so the whole chain is written down.
-    //
-    // IL2CPP compiles a generic method once per type argument, so
-    // SetGameState<DailyTidy_GameState> looked like a different native
-    // function from SetGameState(Type, ...) - and it measurably is: with only
-    // the non-generic patched, driving the generic put the game on the Daily
-    // page while the prefix never logged a thing. The obvious next step was to
-    // patch the closed generic through MakeGenericMethod.
-    //
-    // That step is the trap. IL2CPP shares ONE native implementation between
-    // every reference-type instantiation of a generic method, so patching
-    // SetGameState<DailyTidy_GameState> patches SetGameState<T> for
-    // every T. The prefix cannot recover T from shared code, so it refuses
-    // every state transition in the game - including the rescue's own
-    // SetGameState<Gameplay_GameState>. The result was a game frozen on
-    // the Daily page refusing its way out, with the log alternating "opening
-    // slot 2 instead" and "refused a transition" as the guard fought itself.
+    // SetGameState<DailyTidy_GameState> is a different native function from
+    // SetGameState(Type, ...): with only the non-generic patched, driving the
+    // generic puts the game on the Daily page without the prefix running. But
+    // patching the closed generic through MakeGenericMethod is the trap.
+    // IL2CPP shares ONE native implementation between every reference-type
+    // instantiation of a generic method, so patching
+    // SetGameState<DailyTidy_GameState> patches SetGameState<T> for every T.
+    // The prefix cannot recover T from shared code, so it refuses every state
+    // transition in the game - including the rescue's own
+    // SetGameState<Gameplay_GameState> - and the game freezes on the Daily
+    // page with the guard fighting itself.
     //
     // So the generic route is covered by TickRescue instead. A watchdog on the
-    // STATE needs no list of routes and cannot be defeated by a new one, which
-    // is what "never go to this page" actually requires.
+    // STATE needs no list of routes and cannot be defeated by a new one.
 
     /// <summary>
     /// Patch the daily bookkeeping by name, reporting what was and was not
@@ -434,7 +373,7 @@ internal static class DailyGuard
                 // Looked up in the game's own assembly, not AccessTools.TypeByName:
                 // that scans every loaded assembly, and BepInEx be.755's generated
                 // UnityEngine.CoreModule holds three types that will not load, so
-                // the scan logged a HarmonyX warning on every start (2026-09-30).
+                // the scan logs a HarmonyX warning on every start.
                 var type = typeof(GameManager).Assembly.GetType(typeName);
                 var method = type == null ? null : AccessTools.Method(type, methodName);
                 if (method == null)

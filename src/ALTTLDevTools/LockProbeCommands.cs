@@ -169,7 +169,7 @@ public partial class DevToolsBehaviour
         if (handleOf != null)
         {
             // A handle: the keys of the pieces it acts on (a peel handle's
-            // sticker, a rag's ClearTargets).
+            // sticker; every ClearableObject for a rag, every Candle for a match).
             sb.Append(",\"handleOf\":[");
             for (int i = 0; i < handleOf.Count; i++) sb.Append(i == 0 ? "" : ",").Append(Json(handleOf[i]));
             sb.Append(']');
@@ -333,9 +333,9 @@ public partial class DevToolsBehaviour
     /// `flip:&lt;name&gt;[:&lt;seconds&gt;]` (default 20 s): every frame, each level
     /// object with that name whose collider, Interactable or selection changed,
     /// with the frame; and meanwhile the game events that could have done it.
-    /// Listens and reads only, nothing patched. Written because a runtime trace
-    /// of DragObjectBase.SetInteractable crashed the game (2026-09-27) while
-    /// looking for what switches PawPrints' locked cloth back on.
+    /// Listens and reads only, nothing patched: a runtime trace of
+    /// DragObjectBase.SetInteractable crashes the game. For finding what
+    /// switches a locked object (PawPrints' cloth) back on.
     /// </summary>
     private static void StartFlip(string arg)
     {
@@ -462,9 +462,9 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Which of its same-named siblings a node is. Not the sibling index: a
     /// drawer re-parents its contents as it opens and closes, and their order
-    /// differs from load to load - Paper Plane Supplies' Chalk Tray was child
-    /// 16 of the drawer's Contents in one run and 15 in the next (2026-09-27),
-    /// which the probe read as objects gone and colours not back.
+    /// differs from load to load - Paper Plane Supplies' Chalk Tray can be
+    /// child 16 of the drawer's Contents in one run and 15 in the next, which
+    /// would read as objects gone and colours not back.
     /// </summary>
     private static int SameNameIndex(Transform node)
     {

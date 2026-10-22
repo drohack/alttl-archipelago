@@ -7,16 +7,18 @@ namespace ALTTLArchipelago.Core;
 /// "Size-(Elastic)_0" or "Stacked_0" - with the controller's name lightly
 /// mangled (spaces become dashes, some punctuation goes). So the id's prefix
 /// is compared with each controller name on letters and digits only,
-/// case-folded. Measured 2026-09-27 over every id in
-/// fixtures/solution-ids-observed.tsv: 198 of 219 name a controller this way.
-/// The rest - MedicineCabinet's "Draggables_0", the DLC1 cabinets'
-/// "Cupboard_0" - name none, and the caller keeps its whole-level rule.
+/// case-folded. Most ids in fixtures/solution-ids-observed.tsv name a
+/// controller this way (SolutionPartsTests.EveryObservedEndingIdIsCounted
+/// pins how many). The rest - MedicineCabinet's "Draggables_0", the DLC1
+/// cabinets' "Cupboard_0" - name none, and the caller judges the solution by
+/// its own requirement.
 ///
-/// WHY IT MATTERS: every solution location carries the level's WHOLE ability
-/// set (rules.py), so Checks.Earned withheld droha's Spoons "Size (Elastic)"
-/// ending for Stacking, which that ending never touches (0.4.2 playtest).
-/// Judging an ending by the controller it names files it on the abilities it
-/// actually used.
+/// WHY IT MATTERS: a solution location's requirement is the level's whole
+/// ability set unless its ending is one group that finishes the level alone
+/// (rules.py ending_abilities). Judging an ending by the controller it names
+/// files it on the abilities it actually used, so Checks.Earned does not
+/// withhold Spoons' "Size (Elastic)" ending for Stacking, which that ending
+/// never touches.
 /// </summary>
 public static class SolutionParts
 {

@@ -1,49 +1,39 @@
 """What a Skip does on a puzzle that is already beaten.
 
-TWO CLAIMS WENT IN AND ONE CAME OUT. This project believed, in a comment in
-release_e2e.py and in docs/history/manual-container-test.md, that a Skip spent on an
-already-beaten puzzle was consumed and granted nothing - because "a beaten
-level never fires LevelComplete again". Measured 2026-09-18 against a build
-with the pre-fix Skips.cs: IT DOES FIRE. Beating DLC1 Filing Cabinet,
-re-entering it and skipping logged LevelCompleteEarly, LevelComplete,
-Solutions 2 and 3, then LevelSkipped. That premise was wrong, and had to be -
-the only way to press Skip is to be standing in a loaded level.
+A beaten level still fires LevelComplete when it is re-entered and skipped:
+beating DLC1 Filing Cabinet, re-entering it and skipping logs
+LevelCompleteEarly, LevelComplete, Solutions 2 and 3, then LevelSkipped (the
+only way to press Skip is to be standing in a loaded level).
 
-THE DEFECT THAT IS REAL, and that the same measurement found: a Skip was
-consumed on a slot with NOTHING LEFT TO GRANT. The old build logged
-"skip: spent one, 0 left" and then "sent 0 remaining location(s)" - an item
-spent, written to disk with no refund path, for nothing at all. The spend site
-now refuses instead.
-
-WHY THIS EXACT SCENARIO. "Beaten but not fully checked" is a real state, not a
-contrived one: a puzzle whose Beaten token is banked while a container group -
-a drawer, a cupboard door, a lid - stays unearned because nothing forced it
-open. The release gate hit it for real, stalling a DLC run at 5 of 8 puzzles
-with the only Progressive Puzzle Pack sitting on Game Pieces' Drawers, and
-docs/history/manual-container-test.md recorded that a Skip "would have released the
-pack" - which was not true at the time. This probe is the thing that makes
-that sentence true and keeps it true.
+"Beaten but not fully checked" is a real state: a puzzle whose Beaten token
+is banked while some of its locations stay unearned (further solutions, or a
+container group - a drawer, a cupboard door, a lid - nothing forced open). A
+Skip there must release the rest of the slot, and a Skip on a slot with
+nothing left must not be spent: a spent Skip is written to disk with no
+refund path.
 
 Two assertions:
 
   1. a Skip spent on a beaten-but-incomplete slot sends its remaining
-     locations - this held BEFORE the fix too, and is pinned so the
-     behaviour cannot quietly regress, and
-  2. a Skip is REFUSED, not consumed, on a slot with nothing left to find -
-     this is the one that fails on the pre-fix build.
+     locations, and
+  2. a Skip is REFUSED, not consumed, on a slot with nothing left to find
+     (the spend site in Skips.cs refuses).
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-skip-beaten.py 2>/dev/null
     ... --target pencils   a GENERATOR level, and the harness's own Skip path
     ... --target pencils --unbeaten   one Skip on it without beating it first
 
---target pencils is the 2026-09-24 gate failure on one level: forcing a
-beaten generator level re-completes it, the mod moves on, and a Skip sent
-then lands on the next level. It checks that release_e2e's pre-Skip check
-catches that order, and that the harness's order (open, check, Skip - no
-forcing) releases Pencils Solution 2.
+--target pencils: forcing a beaten generator level re-completes it, the mod
+moves on, and a Skip sent then lands on the next level. It checks that
+release_e2e's pre-Skip check catches that order, and that the harness's order
+(open, check, Skip - no forcing) releases Pencils Solution 2. --unbeaten
+instead spends one Skip on the level without beating it, and passes when the
+game completes it or the mod releases the slot.
 
-Generates its own seed, so it does not depend on the gate having run. Exits 0
-only if both hold.
+Generates its own seed, so it does not depend on the gate having run. Starts
+its own MultiServer (items sent through a temp command file) and launches the
+game; both are closed at the end, and the player's files are snapshotted and
+put back (harness_env). Exits 0 only if both hold.
 """
 import glob
 import os
@@ -64,12 +54,9 @@ YAML = os.path.join(e2e.REPO, "testserver", "yaml-skipbeaten")
 
 #: The puzzle to probe with, and a location that survives beating it.
 #:
-#: A MULTI-SOLUTION LEVEL, deliberately. The first candidate was Game Pieces,
-#: on the theory that its Drawers group cannot be forced open - and measured,
-#: it can: the group fired immediately and the level came out fully collected,
-#: so there was nothing left for a Skip to grant and the probe proved nothing.
-#: That matches droha's hand test, which already disproved the "dead drawer"
-#: reading.
+#: A multi-solution level, deliberately: a container group such as Game
+#: Pieces' Drawers can be forced open, so that level comes out fully
+#: collected and leaves a Skip nothing to grant.
 #:
 #: Filing Cabinet has three solutions and one controller. Force-solving finds
 #: ONE arrangement, which beats the level and banks its token while Solutions
@@ -258,7 +245,7 @@ def main():
                 for line in more.splitlines():
                     if any(k in line for k in ("skip", "LevelComplete", "check:")):
                         print("      " + line.split("] ", 1)[-1][:120], flush=True)
-                # A Skip works on every level (2026-09-25): the game completes
+                # A Skip works on every level: the game completes
                 # it, or - where the game will not skip - the mod releases the
                 # slot and goes back to the track. Either way spent once.
                 released = ("checks: skipped slot" in more
@@ -279,11 +266,10 @@ def main():
             if not opened:
                 print(f"FAIL: {TARGET} did not open", flush=True)
                 return 1
-            # TWO ATTEMPTS. solve_level force-solves controllers and waits a
-            # bounded time for the completion, and one run in four or so lost
-            # that race on a cold first boot - "completed=False" for a level
-            # that solves perfectly well on the next try. A flaky probe gets
-            # ignored, which is worse than a slow one.
+            # Two attempts. solve_level force-solves controllers and waits a
+            # bounded time for the completion, and on a cold first boot it can
+            # lose that race for a level that solves on the next try. A flaky
+            # probe gets ignored, which is worse than a slow one.
             banked = False
             text = ""
             for attempt in (1, 2):
@@ -311,7 +297,7 @@ def main():
             print(f"      {OWED} is still owed, as expected", flush=True)
 
             if pencils:
-                # THE OLD ORDER, which must now be caught: force the beaten
+                # The order the pre-Skip check must catch: force the beaten
                 # level first. It completes again and the mod moves on.
                 print("[5b/8] old order: re-open, force, then look before "
                       "the Skip", flush=True)
@@ -334,10 +320,9 @@ def main():
                 e2e.to_title(log)
 
             print("[6/8] re-entering the beaten level", flush=True)
-            # THE WHOLE POINT. The level is now beaten. Re-entering reloads it,
-            # and a skip there still raises LevelComplete (measured
-            # 2026-09-18); what matters is that the Skip releases the rest of
-            # the slot rather than vanishing.
+            # The level is now beaten. Re-entering reloads it, and a skip there
+            # still raises LevelComplete; what matters is that the Skip
+            # releases the rest of the slot rather than vanishing.
             opened, _out = e2e.boot_level(log, index)
             if not opened:
                 print(f"FAIL: {TARGET} did not re-open", flush=True)
@@ -357,7 +342,7 @@ def main():
             time.sleep(2.0)
             more += log.new()
             # Pencils too: the game will not skip a generator level in a run,
-            # so the mod releases the slot itself (2026-09-25) - spent, and
+            # so the mod releases the slot itself - spent, and
             # the owed Solution 2 sent, like any other level.
             spent = "skip: spent one" in more
             paid = OWED in more

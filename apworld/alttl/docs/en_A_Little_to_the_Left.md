@@ -11,8 +11,9 @@ The run is shaped like the base campaign - a scrolling filmstrip of cards -
 but it has no chapters, and most of the puzzles in it are **procedurally
 generated**. Sixteen of the game's puzzles build a fresh layout from a seed, so
 they are new even if you have finished the game. They are mixed with the
-seasonal event puzzles from the Archive, and with hand-made campaign puzzles
-where those are the only source of a mechanic.
+seasonal event puzzles from the Archive, and with hand-made campaign puzzles,
+drawn by their own weight and reserved where they are the only source of a
+mechanic.
 
 Two things gate your progress:
 
@@ -36,7 +37,7 @@ arrangement over, costing you time but never progress.
 
 **Background Change Trap** recolours every backdrop at once - the puzzle, the
 pause screen and the level select track - drawing from the ten background
-colours the game itself uses. It is the run's filler, and unlike most filler it
+colours the game itself uses. It is one of the run's filler items, and it
 does something you can see the moment it arrives. It is called a trap because
 the colour it lands on is chosen by how many you hold rather than by what is on
 screen, so a puzzle can end up with pieces that are hard to pick out against
@@ -50,18 +51,16 @@ each set their trap's share of the filler, 15% by default; whatever filler is
 left after the traps and the Hint Pages below is split evenly between more
 Hint Pages and Background Reset Tokens.
 
-Every puzzle in the game has a hint, and a default seed holds about 90 pages
-across them. **Hint Coverage** decides how many are sure to get an item, and
+Nearly every puzzle in the game has a hint (Seeing Stars' Ghost Cat has
+none), and a default seed holds about 90 pages across them. **Hint Coverage** decides how many are sure to get an item, and
 defaults to 50%; half the leftover filler is Hint Pages too, so a seed usually
 holds more. Turn it up if you would rather know every notepad in the run can
 be opened.
 
 A **Hint Page** uncovers one page of one puzzle's hint notepad. Most puzzles
 have a one-page hint, but some run to five, and each page costs its own item.
-At the default 50% coverage the seed is sure of an item for half the pages it
-contains, and the leftover filler usually adds more - turn **Hint Coverage** up
-to 100 if you want every hint in the run to be openable. Without the item the notepad still
-opens; you just cannot erase the scribble covering the page.
+Without the item the notepad still opens; you just cannot erase the scribble
+covering the page.
 
 ## What is considered a location check?
 

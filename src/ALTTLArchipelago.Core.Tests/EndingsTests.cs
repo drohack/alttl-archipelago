@@ -3,7 +3,7 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// Fixed endings (droha, 2026-09-28): each ending its own named check, the
+/// Fixed endings: each ending its own named check, the
 /// group that IS an ending no part check of its own, per-colour merges, and
 /// the router filing a completion by its id.
 /// </summary>
@@ -48,8 +48,7 @@ public class EndingsTests
     [Fact]
     public void AGeneratedPuzzleHasFixedEndingsByPosition()
     {
-        // droha: "don't generated puzzles still have fixed solutions?" The seed
-        // picks which sorting rules count; the ids stay _0 and _1.
+        // The seed picks which sorting rules count; the ids stay _0 and _1.
         Assert.Equal(new[] { "Solution: Ordered 1", "Solution: Ordered 2" }, Suffixes("Pencils (Randomized)"));
         Assert.Equal(new[] { "Ordered_0", "Ordered_1" }, EndingTable.For(Level("Pencils (Randomized)")).Select(e => e.Id));
         Assert.Equal(new[] { "Solution" }, Suffixes("Stamps (Randomized)"));
@@ -60,8 +59,7 @@ public class EndingsTests
     {
         // gensweep:40:995: a symmetric seed checks the second solution with a
         // Draggables controller (Draggables_0), the rest with Shuffle
-        // (Shuffle_1). droha: "can we not see what solutions it has after the
-        // seed is generated? so we can set the solution names/ids correctly?"
+        // (Shuffle_1).
         Assert.Equal(new[] { "Solution: Shuffle 1", "Solution: Shuffle 2" }, Suffixes("Books (Randomized)"));
         Assert.Equal(new[] { "Shuffle_1", "Draggables_0" },
             Endings.Alternatives(EndingTable.For(Level("Books (Randomized)"))[1].Id));
@@ -94,8 +92,8 @@ public class EndingsTests
     [Fact]
     public void BooksSymmetricRuleFilesWhereTheSeedPutIt()
     {
-        // droha's slot 62 (seed 945554386, HEIGHT_SYMMETRIC+IMAGE) reported
-        // Draggables_0 then Shuffle_1 and got one check; both rules were done.
+        // A real seed (945554386, HEIGHT_SYMMETRIC+IMAGE) reports Draggables_0
+        // then Shuffle_1 with both rules done; that is two checks.
         var data = new SlotData();
         data.Slots.Add(new SlotEntry { LevelId = "Books (Randomized)", LevelIndex = 995, Instance = 1, Seed = 945554386 });
         data.Endings["Books (Randomized)"] = new List<EndingEntry>
@@ -123,7 +121,7 @@ public class EndingsTests
     [Fact]
     public void AnEndingNobodyHasSeenIsOther()
     {
-        // Every ending has been seen since droha's hand tests (2026-09-28);
+        // Every ending in levels.json has been seen (EveryEndingHasBeenSeen);
         // a table with a gap is still named this way.
         var level = Level("DLC2 Bookshelf");
         level.Endings = new List<string?> { "Shuffle---Top-Left_0", null, null };
@@ -141,11 +139,10 @@ public class EndingsTests
     [Fact]
     public void EveryIdThePlayReportedIsOneTheTableAnswersTo()
     {
-        // An id the table does not list files "the next ending in order"
+        // An id the table does not list files a free unseen or later ending
         // (CheckRouter.ForEnding), which on a level with several endings is
-        // some other ending's check. Chocolate Bars reported its Height
-        // ending as both Height-(Draggables)_0 and _1 (alttl-events.log,
-        // 2026-09-27), and _1 filed "Design (Shuffle) 1". Forced and skipped
+        // some other ending's check: Chocolate Bars reports its Height ending
+        // as both Height-(Draggables)_0 and _1. Forced and skipped
         // completions ("_-1") file by design and are left out.
         var table = Table();
         var unknown = new List<string>();
@@ -206,9 +203,9 @@ public class EndingsTests
     [Fact]
     public void MirrorIsTheBigItemsAndTheSolution()
     {
-        // droha: the jug, candle, dish, bottle and the books-and-box stack in
-        // place are a check; the little things - the lemon wedge, what goes in
-        // the containers, the candle put out - are folded into the Solution.
+        // The jug, candle, dish, bottle and the books-and-box stack in place
+        // are a check; the little things - the lemon wedge, what goes in the
+        // containers, the candle put out - are folded into the Solution.
         var groups = ControllerGroups.For(Level("Mirror"));
         Assert.Equal(new[] { "Little Things", "Still Life" }, groups.Select(g => g.DisplayName).OrderBy(n => n));
         var big = groups.Single(g => g.DisplayName == "Still Life");
@@ -307,9 +304,10 @@ public class EndingsTests
     [Fact]
     public void EveryDistinctEndingFilesItsOwnLocationEvenWhenTheTableIsWrong()
     {
-        // droha, 2026-10-02: Figurines' old table had Groupables-(Achievement)_0
-        // for its third ending; the game's was SortingItemsDraggables_1, which
-        // filed the Draggables check already in - 2 stars of 3 for 3 done.
+        // A table that guesses an ending wrong: Groupables-(Achievement)_0 for
+        // Figurines' third ending where the game reports
+        // SortingItemsDraggables_1. Three solutions found still file three
+        // checks.
         var data = new SlotData();
         data.Slots.Add(new SlotEntry { LevelId = "DLC2 Figurines", LevelIndex = 1223, Instance = 1 });
         data.Endings["DLC2 Figurines"] = new List<EndingEntry>

@@ -1,23 +1,17 @@
 r"""Classify every controller in every level, and say why.
 
-WHY THIS EXISTS
----------------
-
-"Which puzzles have dependencies, and which have mini solutions" was answered
-three times by inference and got a different answer each time. Tool Drawer,
-TupperwareNesting and Candy Canes were each diagnosed from a playtest report,
-patched by hand, and the patch was wrong at least once - the TupperwareNesting
-phase order was guessed as a fan out of Lids and Stack 1 when the game declares
-a chain that does not involve Lids at all.
-
-The game knows. PhasedLevel.phases, TupperwareNesting.GetPhaseControllers() and
-RadialDanceParty.dances are authored, ordered declarations; the levelsweep now
-records them. This script turns that into one row per controller so the answer
-is a table anyone can read rather than a conclusion someone reached.
+Answers "which puzzles have dependencies, and which have mini solutions" from
+what the game declares rather than by inference. PhasedLevel.phases,
+TupperwareNesting.GetPhaseControllers() and RadialDanceParty.dances are
+authored, ordered declarations that the levelsweep records. This script turns
+them, with levels.json, the controller survey and the generator sweep, into
+one row per controller.
 
     py -3.13 tools/classify-controllers.py [--write]
 
---write updates docs/reference/controller-classes.tsv.
+Prints the count per class, any unusable phase entries, the phased levels and
+the phase-revealed controllers missing from the table. --write updates
+docs/reference/controller-classes.tsv.
 
 THE CLASSES
 -----------
@@ -89,15 +83,14 @@ def main(argv):
         # A PHASE LIST THAT NAMES NO CONTROLLER IS NOT A PHASE LIST.
         #
         # Every use of `phases` below is `name in phases`, so an entry that
-        # matches no controller simply never fires and says nothing. That is
-        # indistinguishable from a level with no phases at all, and it is not
-        # hypothetical: DataTable.PhasesOf writes the literal string "(none)"
-        # whenever a phase's PhaseController is null, and DLC2 Ghost Cat
-        # carries nine of them. Nine unusable entries classified nothing and
-        # produced no warning - the file read as complete.
+        # matches no controller simply never fires and says nothing, which is
+        # indistinguishable from a level with no phases at all.
+        # DataTable.PhasesOf writes the literal string "(none)" whenever a
+        # phase's PhaseController is null (DLC2 Ghost Cat's phase list is all
+        # "(none)").
         #
-        # Reported rather than raised: the tsv is still worth writing, and the
-        # point is that a human sees the gap instead of inferring it later.
+        # Reported rather than raised: the tsv is still worth writing, and a
+        # human sees the gap.
         # A phase-revealed controller on such a level falls through to
         # "ghost", which this tool treats as minting no location and implying
         # no ability - the understating direction.

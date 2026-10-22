@@ -3,10 +3,8 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// A refused seed delivered its items, and every reconnect handled the item
-/// replay before the run state that counts spent traps (droha, 2026-09-25:
-/// "26 cat(s) found nothing to knock over" before "25 trap(s) already
-/// sprung"). The gate holds a session's events until the login is accepted.
+/// The gate holds a session's events until the login is accepted (why:
+/// SessionGate).
 /// </summary>
 public class SessionGateTests
 {

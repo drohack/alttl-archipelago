@@ -10,13 +10,12 @@ namespace ALTTLArchipelago;
 /// The seed's puzzles, on the game's own level select.
 ///
 /// This hooks the extension point the GAME already uses: ArchiveMenu derives
-/// from LevelSelect and overrides exactly these two methods to show a
-/// different set of levels in the same track UI. A mod patching them is doing
-/// what the game does, not fighting it - which is why a 10-card mixed track
-/// rendered correctly, scrollbar and star fractions and all, the first time it
-/// was tried.
+/// from LevelSelect and overrides SetLevels and SetupSections (among others)
+/// to show a different set of levels in the same track UI. A mod patching
+/// them is doing what the game does, not fighting it: the scrollbar and star
+/// fractions come with it.
 ///
-/// Two things about the level select that cost time to learn:
+/// Two things about the level select that are not obvious:
 ///
 /// - The menu object is BUILT ONCE AND CACHED. An override installed after
 ///   first construction changes nothing until something forces a rebuild.
@@ -97,9 +96,8 @@ internal static class Track
     /// <summary>
     /// What each position in the built track IS.
     ///
-    /// The track is no longer one card per slot: pack dividers and the credits
-    /// card are cards too. Reading a slot index off a card's position was
-    /// already an assumption; with dividers in the list it would simply be
+    /// The track is not one card per slot: pack dividers and the credits card
+    /// are cards too, so a slot index read off a card's position would be
     /// wrong, and a wrong slot index launches the wrong puzzle and files a
     /// check against the wrong location. So the mapping is built at the same
     /// moment the track is, and read back rather than inferred.
@@ -113,31 +111,25 @@ internal static class Track
     ///
     /// The click path calls StartLevel with its DEFAULT startLevelIndex of 0 -
     /// the level to start is decided elsewhere - so that argument alone cannot
-    /// confirm the arm belongs to this launch. In 0.3.0 the only other evidence
-    /// was _pendingFrame with a two-frame budget, and the arm was cleared
-    /// before the budget was checked, so any unrelated launch in between
-    /// consumed it. ResolveSlotFor now takes either of two proofs - the level
-    /// index matching, or the arm being fresh - and clears only on use.
+    /// confirm the arm belongs to this launch. ResolveSlotFor takes either of
+    /// two proofs - the level index matching, or the arm being fresh - and
+    /// clears it only on use.
     /// </summary>
     private static int _pendingSlot = -1;
 
     /// <summary>
     /// The frame <see cref="_pendingSlot"/> was armed on.
     ///
-    /// Used to ACCEPT an arm, never to reject one - which is the difference
-    /// between this and the version that shipped in 0.3.0. There it was the
-    /// only evidence, with a two-frame budget, and the arm was cleared before
-    /// the budget was even checked; a Cat Trap restart landing nine frames
-    /// later ate it and the level rebuilt unseeded.
+    /// It can ACCEPT an arm, never reject one. As the only evidence, with a
+    /// two-frame budget, it would let an unrelated launch in between - a Cat
+    /// Trap restart a few frames later - eat the arm and rebuild the level
+    /// unseeded.
     ///
-    /// It is still worth having alongside the index match, because the index
-    /// match rests on ActiveLevelInterface already pointing at the NEW level
-    /// when a click reaches StartLevel. That is what the surrounding code
-    /// implies - the card selection sets the active level and StartLevel takes
-    /// its index argument as a default 0 - but it is an inference, not
-    /// something measured. An arm placed this frame or last is a launch that
-    /// followed its own click either way, so the two signals together do not
-    /// depend on that inference being right.
+    /// It is still needed alongside the index match: a click reaches
+    /// StartLevel with index 0 and no active interface (see BeforeStartLevel),
+    /// so its target can only come from the arm itself, read while the arm is
+    /// this fresh (PendingLevelIndex). The arrow route passes its index
+    /// outright and is matched on that.
     /// </summary>
     private static int _pendingFrame = -1;
 
@@ -150,9 +142,8 @@ internal static class Track
         _run = slot;
         // FROM THE SLOT HANDED IN, not Plugin.Seed: Plugin sets its seed only
         // after Begin returns, and Rebuild below already asks for the finale
-        // - so reading Plugin.Seed there found no seed and cached the base
-        // game's credits on a DLC2 seed (measured 2026-09-28, "the run ends
-        // on Credits (level 84)").
+        // - so reading Plugin.Seed there would find no seed and cache the
+        // base game's credits on a DLC seed.
         _finale = slot.Credits ?? "";
         _creditsSearched = false;
         _credits = null;
@@ -177,8 +168,8 @@ internal static class Track
     /// so a slot drawn from those five would sit unopenable behind a counter
     /// the run never touches.
     ///
-    /// AND IT WOULD NOT LOOK LIKE A LOCK. Measured 2026-09-17: asking for a
-    /// gated level does not throw or return false - LevelManager.SetActiveLevel
+    /// AND IT WOULD NOT LOOK LIKE A LOCK. Asking for a gated level does not
+    /// throw or return false - LevelManager.SetActiveLevel
     /// redirects to the DLC level select and returns, so the puzzle simply
     /// never opens and nothing says why. That is the failure this prevents.
     ///
@@ -247,9 +238,9 @@ internal static class Track
     ///
     /// Asked only once this run's own checks are loaded. Begin runs ahead of
     /// Plugin, Inventory and Checks taking the new slot (Plugin.OnReady and
-    /// StartOffline), and the goal read there came from no seed at all -
-    /// Remaining(null) is 0, so the finale's row was written the moment the
-    /// item was held, puzzles still owed - or, on a takeover, from the
+    /// StartOffline), and the goal read there would come from no seed at all -
+    /// Remaining(null) is 0, so the finale's row would be written the moment
+    /// the item is held, puzzles still owed - or, on a takeover, from the
     /// offline run's own count.
     /// </summary>
     private static bool CreditsPlayable()
@@ -264,9 +255,9 @@ internal static class Track
     /// The row is what lets the card start, and only ApplyUnlocks writes it -
     /// on a pack, a menu opening and the run's start. A location the server
     /// sent, or a collect, meets the count with none of those, and the card
-    /// then selected without starting until the menu was reopened (the 0.4.3
-    /// run). The Credits item arriving with the count already met was the
-    /// same: the redraw it got never wrote the row.
+    /// would then select without starting until the menu was reopened. The
+    /// same goes for the Credits item arriving with the count already met: a
+    /// redraw alone does not write the row.
     /// </summary>
     internal static void OpenFinale()
     {
@@ -308,16 +299,12 @@ internal static class Track
     /// select instead (Navigation.ShowTrackFromThePostLevel after a puzzle,
     /// ShowTrackByWayOfTitle from the Daily page).
     ///
-    /// Forward from where the player IS: searching from zero every time sent
-    /// "next" back to the start of the run after a puzzle near the end.
+    /// Forward from where the player IS, so "next" after a puzzle near the end
+    /// does not go back to the start of the run.
     ///
-    /// THE UNFINISHED FALLBACK IS GONE, on purpose. When nothing was
-    /// reachable this used to open any open slot with work left, on the
-    /// reasoning that an arrow landing somewhere beats an arrow doing
-    /// nothing. In play it opened puzzles the player could not advance - the
-    /// 0.4.2 playtest, after Shells #2 and Trim Plant #2 - and droha asked
-    /// for the level select there instead (2026-09-26), so the player can see
-    /// what they are waiting on.
+    /// NO FALLBACK to an open slot with work left that cannot be advanced:
+    /// the level select is the better answer there, since it shows the
+    /// player what they are waiting on.
     /// </summary>
     internal static int NextPlayableSlot()
     {
@@ -329,9 +316,9 @@ internal static class Track
     /// Any uncollected location on this slot, reachable or not.
     ///
     /// Delegates to the router rather than keeping its own copy. The same
-    /// predicate is what the star goal counts and what the level select
-    /// draws a star for, and three implementations of "nothing left to do"
-    /// would eventually disagree about which puzzles are finished.
+    /// predicate is what the Skip checks, and the yellow star on a card means
+    /// exactly this; separate implementations of "nothing left to do" would
+    /// eventually disagree about which puzzles are finished.
     /// </summary>
     private static bool HasWorkLeft(int slot)
     {
@@ -356,27 +343,20 @@ internal static class Track
     /// <summary>
     /// Mark a slot as the one about to launch, and return its level index.
     ///
-    /// Used by routes that bypass the card click - the "next" arrow - so the
+    /// Used by routes that bypass the card click - the "next" arrow, and Play
+    /// and the daily rescue through TitleScreen.AfterGetLevelIndex - so the
     /// launch still gets its baked seed and forced reload.
     /// </summary>
     internal static int ArmSlot(int slot)
     {
         if (_state == null || slot < 0 || slot >= _state.Slots.Count) return -1;
 
-        // Arming is NOT the same as playing, and conflating them was a bug.
-        // AfterGetNextLevelIndex arms from a postfix on GetNextLevelIndex,
-        // which the game also calls while building the post-level UI - so this
-        // used to announce a slot the player had not started. The 0.3.0
-        // playtest log caught it:
-        //
-        //     checks: now playing slot 22
-        //     checks: playing Breadtags as slot 19 (resolved from the running level)
-        //
-        // Checks.EnsureSlot corrected it there by looking at the running level,
-        // but only because the running level happened to be resolvable; on a
-        // repeated level its fallback picks the earliest open instance, which
-        // can file a check against the wrong card. EnterSlot now happens where
-        // the launch actually resolves, in BeforeStartLevel.
+        // Arming is NOT the same as playing. AfterGetNextLevelIndex arms from
+        // a postfix on GetNextLevelIndex, which the game also calls while
+        // building the post-level UI, so entering the slot here would announce
+        // one the player has not started - and on a repeated level, file a
+        // check against the wrong card. EnterSlot happens where the launch
+        // actually resolves, in BeforeStartLevel.
         _pendingSlot = slot;
         _pendingFrame = UnityEngine.Time.frameCount;
         return _state.Slots[slot].LevelIndex;
@@ -387,10 +367,9 @@ internal static class Track
     ///
     /// What Play should open. FarthestPlayableSlot is the right answer for
     /// where to SCROLL the level select - the far end of what is available is
-    /// where a player is working - but the wrong one for Play, which on a
-    /// fresh run jumped past three perfectly playable puzzles to land on the
-    /// fourth. Play means "carry on", and carrying on starts at the earliest
-    /// thing not yet done.
+    /// where a player is working - but the wrong one for Play, where it would
+    /// skip playable puzzles before it. Play means "carry on", and carrying on
+    /// starts at the earliest thing not yet done.
     /// </summary>
     internal static int FirstPlayableSlot() => Picker()?.First() ?? -1;
 
@@ -404,55 +383,23 @@ internal static class Track
     /// </summary>
     private static int FarthestPlayableSlot() => Picker()?.Farthest() ?? -1;
 
-    // Track.LaunchSlot USED TO LIVE HERE AND IS DELETED ON PURPOSE.
-    //
-    // It called manager.StartLevel(index, true, false, -1) - note the third
-    // argument, forceReload: false. That was wrong twice over.
-    //
-    // First, StartLevel loads a level UNDERNEATH whatever screen is up without
-    // changing the game state, which is what made the daily-page rescue run
-    // away: the state stayed DailyTidy, the watchdog saw it again next frame,
-    // and hundreds of levels initialised on top of each other. See
-    // DailyGuard.RescueAttempts.
-    //
-    // Second, forceReload: false. A generator slot survives that because
-    // BeforeStartLevel upgrades the flag to true on its way through; a
-    // campaign slot takes the `Seed < 0` early return and never gets the
-    // upgrade, so relaunching an already-loaded campaign level would not
-    // reload it. Harmless while the campaign was unreachable, and a real bug
-    // the moment base_weight made those levels routine.
-    //
-    // It had no callers left. Anything that wants to open a slot should do
-    // what DailyGuard.Rescue does: queue the slot with
-    // TitleScreen.QueueSlotForGameplay and let the game's own state transition
-    // carry it.
-
     private static float _sinceTrackCheck;
 
     /// <summary>
     /// Rebuild the track if what is on screen does not match the plan.
     ///
-    /// The rebuild used to hang off LevelsTrack.MenuActivated, and that event
-    /// does not fire on every route into the level select - opening it from the
-    /// TITLE does not raise it. When that happened the SetLevels and
-    /// SetupSections postfixes still replaced the data, so the menu held our
-    /// entries and pack sections, but nothing called LevelsTrack.Init, so no
-    /// icons were ever built. The result is a level select that renders as an
-    /// empty coloured screen - correct underneath, invisible on top.
+    /// A BACKSTOP, NOT THE MECHANISM. The events cover different subsets of
+    /// the routes into the level select: LevelsTrack.MenuActivated misses the
+    /// route in from the TITLE, SetupSections only fires when the game
+    /// rebuilds. Both call Badges.RepaintSoon, so between them the first paint
+    /// is event driven.
     ///
-    /// Comparing the card count against the plan catches that whatever route
-    /// was taken, including ones nobody has found. It is the cheap check the
-    /// event-based version should have had behind it from the start.
-    ///
-    /// IT IS A BACKSTOP, NOT THE MECHANISM. droha asked the right question -
-    /// why poll for something that has an event - and the answer is that the
-    /// events cover different subsets: MenuActivated misses the route in from
-    /// the title, SetupSections only fires when the game rebuilds. Both now
-    /// call Badges.RepaintSoon, so between them the first paint is event
-    /// driven and this timer no longer decides when the player sees the run's
-    /// furniture. What it still earns its keep for is the case the comment
-    /// above describes: a route nobody has found, where the data is replaced
-    /// but no icons are built, which renders as an empty coloured screen.
+    /// What this catches is a route neither covers: the SetLevels and
+    /// SetupSections postfixes replace the data, so the menu holds our entries
+    /// and pack sections, but nothing calls LevelsTrack.Init, so no icons are
+    /// built. The level select then renders as an empty coloured screen -
+    /// correct underneath, invisible on top. Comparing the card count against
+    /// the plan catches that whatever route was taken.
     /// </summary>
     internal static void TickTrackIntegrity(float dt)
     {
@@ -599,17 +546,10 @@ internal static class Track
             // THE CREDITS CARD, which is neither a divider nor a slot.
             //
             // It is appended to the track after the slot loop in SetLevels, so
-            // the loop below - which walks _order - never reaches it, and
-            // nothing ever gave it a completion row. A card without one draws
-            // locked, so the finale sat on the track greyed out at the exact
-            // moment it became playable. droha: "i see a level with a hand
-            // print as the icon. it's greyed out like I can't play it. I think
-            // it's the credits but I can't tell."
-            //
-            // The click was never the problem - IsRefused already allows this
-            // card once Remaining hits zero. Only the drawing was wrong, which
-            // is the worse kind of bug: the game let you in and the card said
-            // you could not come.
+            // the loop below - which walks _order - never reaches it. A card
+            // without a completion row draws locked, so without this the
+            // finale would sit greyed out at the exact moment it became
+            // playable, though IsRefused lets the click through.
             //
             // GATED ON BEING PLAYABLE, not merely on holding the item. While
             // puzzles are still owed the card SHOULD look locked, because it
@@ -643,28 +583,20 @@ internal static class Track
                 if (level == null) continue;
 
                 // ONLY on creation. Re-asserting it on every menu activation
-                // replayed the unlock animation on every visit, dragging the
+                // replays the unlock animation on every visit, dragging the
                 // track around and starting a level nobody clicked.
                 //
-                // MEASURED 2026-09-09, because the surrounding claim was wrong.
-                // This used to say the track "plays its unlock animation and
-                // then CLEARS it", which contradicts content-report.md on unlockedOnLevelSelect
-                // ("this card has already played its unlock animation") and is
-                // not what happens: reading the save either side of opening the
-                // level select shows the flags unchanged, 8 true and 1 false
-                // both times. Nothing clears anything.
+                // The track does not clear the flag after its animation: the
+                // save reads the same either side of opening the level select.
+                // So a completion row vanilla creates when a level is beaten -
+                // "finish N, create N+1" - arrives with the flag false, is
+                // skipped by the `continue` below, and never replays the
+                // animation: a replay needs the flag re-SET, and nothing
+                // re-sets it.
                 //
-                // That matters because it settles a suspected bug as not one.
-                // Vanilla creates a completion row of its own whenever a level
-                // is beaten - "finish N, create N+1" - and those rows arrive
-                // with the flag false and are skipped by the `continue` below,
-                // so they never get repaired. It looked like the replay bug
-                // coming back once campaign levels became drawable. It cannot:
-                // a replay needs the flag re-SET, and nothing re-sets it.
-                //
-                // A vanilla row also cannot make a locked card playable, which
-                // was the other worry. IsRefused gates on _state.IsOpen, the
-                // run's own pack state, and never reads the save.
+                // A vanilla row also cannot make a locked card playable.
+                // IsRefused gates on _state.IsOpen, the run's own pack state,
+                // and never reads the save.
                 if (SaveSystem.data.LevelHasCompletionData(level)) continue;
 
                 SaveSystem.data.CreateLevelCompletionData(level, null);
@@ -707,8 +639,8 @@ internal static class Track
     /// Both of those DERIVE from LevelSelect, so a patch on the base class fires
     /// for all three and a plain FindObjectOfType returns whichever exists. Left
     /// unchecked, connecting replaces the Archive menu's contents with the run
-    /// and the rebuild lands on an arbitrary track - which is why one menu open
-    /// was rebuilding six times.
+    /// and the rebuild lands on an arbitrary track, several times per menu
+    /// open.
     /// </summary>
     internal static bool IsCampaignSelect(LevelSelect? select)
         => select != null
@@ -747,13 +679,14 @@ internal static class Track
     ///
     /// Needed because the menu is constructed once and cached: reopening it
     /// does not re-run Setup, so a track installed after that first build is
-    /// invisible until these four calls are made by hand.
+    /// invisible until SetLevels, SetupSections, Init and
+    /// SetInitialScrollPosition are called by hand.
     ///
     /// SetLevels and SetupSections alone are NOT enough - they change the data
     /// the menu holds while leaving the icons that were already laid out on
     /// screen. Init and SetInitialScrollPosition are what rebuild the track
-    /// itself. Leaving them out is why the first attempt showed the vanilla
-    /// campaign with the patches applied and no error anywhere.
+    /// itself. Without them the vanilla campaign shows with the patches
+    /// applied and no error anywhere.
     /// </summary>
     private static void Rebuild()
     {
@@ -846,8 +779,9 @@ internal static class Track
         // The other half of the event coverage. MenuActivated fires on every
         // open EXCEPT from the title; SetupSections fires on the rebuild, which
         // is what the title route does raise. Between the two, the first paint
-        // is driven by an event on every route we know of, and the poll below
-        // is left as a backstop for one we do not.
+        // is driven by an event on every route we know of, and the timed
+        // polls (Badges' own, and TickTrackIntegrity for a track whose cards
+        // were never built) are left as a backstop for one we do not.
         Badges.RepaintSoon();
     }
 
@@ -896,11 +830,8 @@ internal static class Track
             // it is what the run ends with.
             //
             // On the track from the start, drawn locked (the game's outline)
-            // until it is playable. It used to appear only once the Credits
-            // item arrived, and then already filled in: droha, 2026-09-26,
-            // "the credits page was not available on [the second player]'s level select page
-            // till its item was found ... It should always show the outline
-            // version." The drawing follows playability (the completion row
+            // until it is playable, so the end of the run is always in view.
+            // The drawing follows playability (the completion row
             // ApplyUnlocks writes, and OpenFinale when nothing else runs it);
             // the click follows IsRefused.
             var credits = CreditsLevel(manager);
@@ -908,15 +839,13 @@ internal static class Track
             {
                 // A DIVIDER FIRST, so the finale reads as its own chapter.
                 //
-                // Every pack on the track gets a break card and the ending did
-                // not, so the credits sat directly against the last puzzle of
-                // the last pack and looked like one more card in it. droha:
-                // "There should be a chapter break between the last pack and
-                // credits so it's more obvious."
+                // Every pack on the track gets a break card. Without one here
+                // the credits sit directly against the last puzzle of the last
+                // pack and look like one more card in it.
                 //
-                // The next divider art in rotation, by the same rule the packs
-                // use - the count of packs already placed - so the ending gets
-                // a card the run has not just shown.
+                // Divider art from the same rotation the packs use, at index
+                // bounds.Count (two steps past the last pack's), so the ending
+                // gets a card the run has not just shown.
                 var finaleBreak = DividerFor(dividers, bounds.Count);
                 if (finaleBreak != null)
                 {
@@ -942,7 +871,7 @@ internal static class Track
     /// Vanilla splits the track into five chapters. Partitioning a randomized
     /// run by each puzzle's ORIGINAL chapter would scatter it back into the
     /// buckets its puzzles came from - five chapters in no order, which is not
-    /// a run. But one unbroken section of 79 cards is no better: there is
+    /// a run. But one unbroken section of every card is no better: there is
     /// nothing to navigate by and no sense of progress.
     ///
     /// Packs are the natural unit, because they are what the player actually
@@ -967,16 +896,12 @@ internal static class Track
             // by hand.
             // THE DIVIDER MAKES THE BREAK, NOT THE CREDITS CARD.
             //
-            // The credits used to start a section of their own, which is how
-            // the overview scrollbar came to draw the finale as a chapter
-            // boundary rather than a card - droha: "on the scroll bar in level
-            // select the credits looks like a chapter break?" Once a real
-            // divider card was put in front of it there were two breaks in a
-            // row, which made it worse rather than better.
-            //
+            // A section starting at the credits would make the overview
+            // scrollbar draw the finale as a chapter boundary rather than a
+            // card, and with the divider in front of it, two breaks in a row.
             // So the credits are an ordinary card inside the section the
-            // divider opens. The break is the divider's job, and the ending
-            // reads as a chapter with one thing in it.
+            // divider opens, and the ending reads as a chapter with one thing
+            // in it.
             var breaks = new List<int> { 0 };
             for (int i = 1; i < _plan.Count; i++)
             {
@@ -994,9 +919,8 @@ internal static class Track
                 var slice = new Il2CppSystem.Collections.Generic.List<LevelInterface>();
                 for (int i = start; i < end; i++) slice.Add(levels[i]);
 
-                // Named for what the section CONTAINS, now that the credits
-                // no longer start one. The finale also does not consume a pack
-                // number - it is not a pack.
+                // Named for what the section CONTAINS. The finale does not
+                // consume a pack number - it is not a pack.
                 var finale = false;
                 for (int i = start; i < end; i++)
                 {
@@ -1030,9 +954,8 @@ internal static class Track
             //
             // NOT when the rebuild was ours and only about colour. A recolour
             // that also scrolled would move the player off the card they were
-            // looking at, which is the exact thing RepaintSections was written
-            // to avoid - and it would have done it, because this line does not
-            // care who called SetupSections.
+            // looking at, which is the exact thing RepaintSections exists to
+            // avoid.
             if (!_recolouring) _scrollPending = 0.35f;
 
             // The menu is being built right now, so every poll that decorates
@@ -1049,38 +972,18 @@ internal static class Track
         }
     }
 
-    /// <summary>
-    /// Scroll the track to the last card worth looking at.
-    ///
-    /// The game opens the level select at the far END of the track. On the
-    /// vanilla campaign that is roughly where the player is; on a run it is
-    /// forty cards past anything they can do, so every visit starts with a
-    /// scroll back. Reported from a playtest as "it scrolls me to the end
-    /// every time".
-    ///
-    /// FarthestPlayableSlot is the right target rather than "last unlocked":
-    /// it already skips a slot whose remaining checks are all blocked by an
-    /// ability or a pack, so this lands on work rather than on a locked card.
-    ///
-    /// Failure here is cosmetic, so it is swallowed rather than allowed to
-    /// take the section layout down with it - the track is already built and
-    /// correct by this point, and a run that opens at the wrong scroll
-    /// position is a nuisance, not a broken one.
-    /// </summary>
+    /// <summary>Seconds until TickScroll applies the opening scroll, or 0 when none is pending.</summary>
     private static float _scrollPending;
 
     /// <summary>
     /// Apply the opening scroll once the level select has settled.
     ///
-    /// Doing it inside SetupSections did not work, and the log is what proved
-    /// it: the mod picked the right card - "opening the level select on card
-    /// 3" - and the screen still arrived at the far end. The game finishes
-    /// opening AFTER the sections are built and scrolls where it likes, so a
-    /// scroll set during setup is simply overwritten.
+    /// Not inside SetupSections: the game finishes opening AFTER the sections
+    /// are built and scrolls where it likes, so a scroll set during setup is
+    /// overwritten.
     ///
     /// A short delay rather than a frame count: the settle is a transition, not
-    /// a fixed number of frames, and a frame budget is the kind of guess that
-    /// has already cost this project a day elsewhere.
+    /// a fixed number of frames.
     /// </summary>
     internal static void TickScroll(float dt)
     {
@@ -1093,6 +996,14 @@ internal static class Track
         OpenOnTheWorkingEnd();
     }
 
+    /// <summary>
+    /// Scroll the track to PositionToOpenOn.
+    ///
+    /// Failure here is cosmetic, so it is swallowed rather than allowed to
+    /// take anything down with it - the track is already built and correct by
+    /// this point, and a run that opens at the wrong scroll position is a
+    /// nuisance, not a broken one.
+    /// </summary>
     private static void OpenOnTheWorkingEnd()
     {
         try
@@ -1100,11 +1011,10 @@ internal static class Track
             var position = PositionToOpenOn();
             if (position < 0) return;
 
-            // SetScrollToItem is on LevelsTrack, NOT on LevelsOverviewScrollbar.
-            // The metadata puts its name next to OverviewItemUnlock, which made
-            // the scrollbar look like the owner; it is not, and the compiler
-            // said so. Neighbouring names in the string heap are not evidence
-            // of a declaring type - that inference has now been wrong twice.
+            // SetScrollToItem is on LevelsTrack, NOT on LevelsOverviewScrollbar,
+            // though the metadata puts its name next to OverviewItemUnlock:
+            // neighbouring names in the string heap are not evidence of a
+            // declaring type.
             var track = CampaignTrack();
             if (track == null) return;
 
@@ -1122,9 +1032,8 @@ internal static class Track
     /// <summary>
     /// A background colour per section.
     ///
-    /// Taken from the game's own chapter colours where there are enough of
-    /// them, so the track looks like the game rather than like a mod, and
-    /// cycling after that. Any opaque colour beats the transparent default.
+    /// A fixed palette of six muted colours, cycled by index. Any opaque
+    /// colour beats the transparent default.
     ///
     /// THE CALLER ADDS Backgrounds.EffectiveTraps TO THE INDEX, which is how a
     /// Background Change Trap reaches the level select (and how a Background
@@ -1198,27 +1107,20 @@ internal static class Track
     /// The divider for pack N, cycling the game's chapter cards when the run
     /// has more packs than the game has chapters.
     ///
-    /// This used to return null past the last chapter, on the reasoning that "a
-    /// repeated chapter number reads as a bug, and a run with no divider is
-    /// merely plainer than one with". The shortfall turned out to be far worse
-    /// than plainer. The game has exactly FIVE chapter cards; items.MAX_PACKS is
-    /// 14, so a default 79-puzzle run asks for fifteen dividers. It got five:
-    /// breaks before slots 4, 8, 12, 16 and 21, and then nothing at all, so
-    /// packs 5 to 14 - fifty-eight cards - ran together as one unbroken block.
-    /// That is not plainer, it is the track losing its structure exactly where
-    /// a long run needs it most.
+    /// The game has exactly FIVE chapter cards, and a run can have up to
+    /// items.MAX_PACKS packs plus the finale's break. Stopping at five would
+    /// run every later pack together as one unbroken block, the track losing
+    /// its structure exactly where a long run needs it most.
     ///
     /// Cycling is safe: a LevelInterface already appears more than once on a
-    /// track whenever the run repeats a level, which 16 of 79 slots do in the
-    /// reference seed, so nothing here is new. And the repeated NUMBER the old
-    /// comment worried about is not what the player reads - AfterSetupSections
+    /// track whenever the run repeats a level, so nothing here is new. And the
+    /// repeated chapter NUMBER is not what the player reads - AfterSetupSections
     /// titles each section from the pack ("Pack 7"), so the heading stays
     /// correct and only the card art behind it comes round again.
     ///
-    /// Instantiating fresh cards was the alternative and was rejected: a cloned
-    /// LevelInterface carries a level id and registers with the manager, and
-    /// inventing levels to use as scenery is a much larger risk than a repeated
-    /// picture.
+    /// Not fresh cards: a cloned LevelInterface carries a level id and
+    /// registers with the manager, and inventing levels to use as scenery is a
+    /// much larger risk than a repeated picture.
     /// </summary>
     private static LevelInterface? DividerFor(List<LevelInterface> chapters, int pack)
     {
@@ -1235,9 +1137,8 @@ internal static class Track
     /// THERE ARE THREE OF THEM once the DLCs are installed - the base game's
     /// at index 84, DLC1's at 1129 and DLC2's at 1233. The run ends on the one
     /// its seed names (slot_data "credits"): the generator picks among the base
-    /// game's and those of the DLCs the seed is built for (droha, 2026-09-28:
-    /// "if they are enabled it should randomize which credits is played at the
-    /// end"). A seed without the key, or naming one that is not installed,
+    /// game's and those of the DLCs the seed is built for. A seed without the
+    /// key, or naming one that is not installed,
     /// ends on the base game's - found by skipping the DLC ones rather than by
     /// 84 happening to come first in the array.
     /// </summary>
@@ -1250,8 +1151,7 @@ internal static class Track
         try
         {
             // BY ID, not by walking LevelInterfaces: that list is the base
-            // game's, and a DLC's credits are not in it (measured 2026-09-28:
-            // a DLC2 seed found "DLC2 Credits ... not here").
+            // game's, and a DLC's credits are not in it.
             if (wanted.Length > 0)
             {
                 LevelInterface? named = null;
@@ -1303,10 +1203,9 @@ internal static class Track
     /// Which slot an icon IS, by its position in the track.
     ///
     /// Position, not level index, because a run can contain the SAME level
-    /// more than once - 16 of 79 slots in the reference seed do. Those repeats
-    /// carry different generator seeds and are different puzzles, so looking a
-    /// card up by its level would collapse them onto the first one and launch
-    /// the wrong layout.
+    /// more than once. Those repeats carry different generator seeds and are
+    /// different puzzles, so looking a card up by its level would collapse
+    /// them onto the first one and launch the wrong layout.
     /// </summary>
     private static int SlotIndexOf(LevelIcon icon)
     {
@@ -1351,13 +1250,11 @@ internal static class Track
     /// DrawLockedIfShut for every card, once the track is built.
     ///
     /// NEEDED BECAUSE THE PER-CARD POSTFIX CANNOT PLACE A CARD WHILE THE
-    /// TRACK IS BEING BUILT. Traced 2026-09-27 (DevTools trace:LevelIcon.*):
-    /// LevelsTrack.Init calls each card's Init, SetLevelIconAppearance,
-    /// SetUnlockableLevelIcon and SetCurrentIcon BEFORE the card is in
-    /// trackItems, so PositionOf answers -1 and the postfix returns - and the
-    /// rebuild draws Shells #2 and Books (Randomized) #2 in full colour in an
-    /// unopened Pack 5, as droha's 0.4.2 screenshots show. After Init every
-    /// card is in the list.
+    /// TRACK IS BEING BUILT. LevelsTrack.Init calls each card's Init,
+    /// SetLevelIconAppearance, SetUnlockableLevelIcon and SetCurrentIcon
+    /// BEFORE the card is in trackItems (a DevTools trace: of those methods), so
+    /// PositionOf answers -1 and the postfix returns, leaving cards in an
+    /// unopened pack in full colour. After Init every card is in the list.
     /// </summary>
     private static void DrawShutCardsLocked(LevelsTrack track)
     {
@@ -1374,12 +1271,11 @@ internal static class Track
     /// A card in a pack not opened yet draws locked, whatever its save row says.
     ///
     /// The game picks a card's art from the LEVEL's save row, and every copy of
-    /// a generator in the run shares one level: droha, 2026-09-25, on a
-    /// locked Pack 11 whose Microscope #3 and Clock #3 drew in full colour
-    /// because Microscope and Clock were open in earlier packs. A click there
-    /// was already refused (IsRefused reads the run's pack state); only the
-    /// drawing lied. The locked art is the icon's own defaultLevelIcon, the one
-    /// the game draws on a card with no save row.
+    /// a generator in the run shares one level, so a copy in a shut pack draws
+    /// in full colour once an earlier copy is open. A click there is already
+    /// refused (IsRefused reads the run's pack state); only the drawing would
+    /// lie. The locked art is the icon's own defaultLevelIcon, the one the
+    /// game draws on a card with no save row.
     /// </summary>
     private static void DrawLockedIfShut(LevelIcon icon)
     {
@@ -1407,12 +1303,11 @@ internal static class Track
     /// <summary>
     /// Swallow a click on a pack divider completely.
     ///
-    /// Blocking DoStartLevel was not enough. A real click enters through
+    /// Blocking DoStartLevel is not enough. A real click enters through
     /// OnPointerClick, which also selects the card and drives a transition -
     /// and a chapter card has no puzzle behind it, so that transition ends on a
-    /// blank screen. Testing with DoStartLevel directly missed this entirely:
-    /// the guard fired, the track stayed intact, and the bug was still there
-    /// for anyone using a mouse.
+    /// blank screen. Calling DoStartLevel directly, as a test might, never
+    /// shows this.
     ///
     /// Refused at the click, so a divider behaves as the scenery it is.
     /// </summary>
@@ -1436,16 +1331,11 @@ internal static class Track
     /// Whether this card must not be launched, and why.
     ///
     /// Shared by the click prefix and the DoStartLevel backstop so the two can
-    /// never disagree - which they did in 0.3.0, and that gap is the whole bug.
-    /// Only the DIVIDER refusal had been moved up to OnPointerClick; the locked
-    /// -slot and locked-credits refusals stayed on DoStartLevel, which runs
-    /// AFTER OnPointerClick has selected the card and started the menu
-    /// transition. Returning false that late leaves the player in a transition
-    /// to nothing: a flat single-colour screen with no way out. That is exactly
-    /// the failure already recorded for chapter cards in
-    /// docs/history/verification-log.md, "Beating a level can drop the run onto the
-    /// Daily Tidy page", and these two cases were simply never
-    /// moved with it.
+    /// never disagree. Every refusal has to happen at the click: DoStartLevel
+    /// runs AFTER OnPointerClick has selected the card and started the menu
+    /// transition, and returning false that late leaves the player in a
+    /// transition to nothing - a flat single-colour screen with no way out
+    /// (see BeforeIconClicked).
     ///
     /// <paramref name="announce"/> is set only on the click, so a refusal
     /// explains itself once rather than twice.
@@ -1463,7 +1353,7 @@ internal static class Track
 
         // The credits card is not a slot. It is playable only once the
         // Credits item is held AND enough puzzles have been beaten. It is on
-        // the track from the start now, so the item has to be asked here too.
+        // the track from the start, so the item has to be asked here too.
         if (planned == CreditsCard)
         {
             var left = Credits.Remaining(Plugin.Seed);
@@ -1508,9 +1398,9 @@ internal static class Track
     /// Refuse to launch a puzzle the player has not been given yet, and
     /// remember which slot is being launched.
     ///
-    /// DoStartLevel is the choke point every launch path funnels into, which is
-    /// why the guard sits here rather than on the click handler - verified in
-    /// Phase 0 by invoking it directly.
+    /// DoStartLevel is the choke point every launch path funnels into. The
+    /// refusal is made at the click (BeforeIconClicked); this is the backstop
+    /// for routes that never click.
     /// </summary>
     [HarmonyPatch(typeof(LevelIcon), nameof(LevelIcon.DoStartLevel))]
     [HarmonyPrefix]
@@ -1522,8 +1412,8 @@ internal static class Track
 
             // The refusal itself lives in IsRefused, already applied at the
             // click. Repeated here as a backstop for launch routes that do not
-            // go through OnPointerClick at all - a controller, or the boot
-            // command - without announcing a second time.
+            // go through OnPointerClick at all - a controller, or DevTools
+            // clickcard: - without announcing a second time.
             if (IsRefused(__instance, announce: false))
             {
                 _pendingSlot = -1;
@@ -1592,20 +1482,13 @@ internal static class Track
         // has to come from somewhere else.
         //
         // THE ARMED CARD FIRST, and the active interface only as a fallback.
-        // This used to ask the active interface alone, on the reasoning that
-        // "the card selection already made the level active". It does not:
-        // opening the level select tears the previous level down, so at the
-        // moment a card click reaches StartLevel the active interface is NULL.
-        // target came out -1, this returned before applying anything, and the
-        // clicked card launched a generator with no baked seed - a different
-        // layout from the one the run intends.
-        //
-        // droha found it as "Play opens a different Calendar level than
-        // clicking the first card". Play was the correct one; every card click
-        // was wrong. It hid for so long because it is invisible on a hand-made
-        // level, which is most of them, and because the arrow route - the one
-        // the harness exercises - passes a real index and never takes this
-        // branch.
+        // Opening the level select tears the previous level down, so at the
+        // moment a card click reaches StartLevel the active interface is NULL:
+        // asked alone, target comes out -1, this returns before applying
+        // anything, and the clicked card launches a generator with no baked
+        // seed - a different layout from the one the run intends. Invisible on
+        // a hand-made level, and the arrow route passes a real index and never
+        // takes this branch.
         //
         // The click prefix knows exactly which card was clicked, which is more
         // authoritative than anything reconstructed afterwards.
@@ -1616,12 +1499,12 @@ internal static class Track
 
         var slot = ResolveSlotFor(target);
 
-        // A level the run does not contain, or one we could not place. Falling
-        // through used to mean no seed and no reload, and the comment below
-        // says what that looks like: an EMPTY level with no way out. That soft
-        // lock is never the better outcome, so a generator level still gets a
-        // reload and a stable seed derived from its index, above 0 (Core
-        // LaunchRequest.FallbackSeed: a negative one left 6 of the 20 empty).
+        // A level the run does not contain, or one we could not place. No
+        // seed and no reload would mean, as the comment below says, an EMPTY
+        // level with no way out. That soft lock is never the better outcome,
+        // so a generator level still gets a reload and a stable seed derived
+        // from its index, above 0 (Core LaunchRequest.FallbackSeed: a
+        // negative one leaves 6 of the 20 empty).
         if (slot < 0)
         {
             Checks.LeaveSlot($"level {target}");
@@ -1649,9 +1532,7 @@ internal static class Track
         // Both of these, or a generator level comes up EMPTY - no objects, no
         // way out, nothing in the log. Those levels are normally reached only
         // through Daily Tidy, which builds them from a seed; reached from the
-        // level select they are never populated unless we say so here. The boot
-        // command always passed both, which is exactly why scripted testing
-        // never saw it and the first real click did.
+        // level select they are never populated unless we say so here.
         forceReload = true;
 
         Plugin.Logger.LogInfo(
@@ -1692,8 +1573,7 @@ internal static class Track
     ///
     /// Only trusted while the arm is FRESH. A click and its StartLevel happen
     /// within a frame or two of each other; anything older is a leftover from
-    /// a launch that never happened, and letting that pick the target is how
-    /// the stale-slot bug worked.
+    /// a launch that never happened, and must not pick the target.
     /// </summary>
     private static int? PendingLevelIndex()
     {
@@ -1705,22 +1585,15 @@ internal static class Track
     /// <summary>
     /// Which slot a launch of <paramref name="target"/> belongs to.
     ///
-    /// This replaces a two-frame TTL on the pending slot, and the 0.3.0
-    /// playtest log says why it had to:
+    /// An arm's age alone is not enough. The game calls GetNextLevelIndex
+    /// (postfixed by Navigation) while building the post-level UI - not only
+    /// when launching - so finishing a puzzle arms a slot speculatively. If
+    /// the next unrelated StartLevel could consume that arm, a Cat Trap
+    /// restart would rebuild the running puzzle with randomSeed -1, silently
+    /// swapping the player's seeded layout for the generator's stock one (two
+    /// instances of one generator would come out identical).
     ///
-    ///     track: ignoring a pending slot 22 set 9 frames ago
-    ///     trap: 1 cat(s) reset the puzzle
-    ///
-    /// GetNextLevelIndex is a postfix, and the game calls it while building the
-    /// post-level UI - not only when launching - so finishing a puzzle armed a
-    /// slot speculatively. The old code then cleared the arm BEFORE testing its
-    /// age, so the next unrelated StartLevel ate it. A Cat Trap restart landing
-    /// in that window rebuilt the running puzzle with randomSeed -1, silently
-    /// swapping the player's seeded layout for the generator's stock one; two
-    /// instances of one generator that both hit this came out identical, which
-    /// is what was reported as "the same random level twice".
-    ///
-    /// Matching on the level index proves what the frame count only guessed at.
+    /// Matching on the level index proves what the frame count only guesses at.
     /// </summary>
     private static int ResolveSlotFor(int target)
     {
@@ -1730,8 +1603,8 @@ internal static class Track
         //    launch is the one it was armed for: the level index matches, or it
         //    was armed within the last couple of frames, which only a launch
         //    following its own click can be. A stale arm for a different level
-        //    satisfies neither and is now inert rather than something to race
-        //    against - which is what let a Cat Trap restart consume it.
+        //    satisfies neither and is inert, so a Cat Trap restart cannot
+        //    consume it.
         var pending = _pendingSlot;
         if (pending >= 0 && pending < _order.Count)
         {

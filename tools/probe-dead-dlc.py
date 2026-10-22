@@ -2,29 +2,23 @@
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-dead-dlc.py 2>/dev/null
 
-WHY THIS EXISTS, and it is not hypothetical. The 0.4.0 DLC gate run stalled at
-5 of 8 puzzles: the Progressive Puzzle Pack had been placed on
-`Game Pieces (Cupboards and Drawers) - Drawers`, and that location cannot be
-earned. The level registers seven controllers and raises a solved event for
-six - `Drawers/DrawerController` is the CONTAINER the other six live in, not an
-objective, so it never reports. One unearnable location holding the only pack
-item is a run that cannot continue, and nothing before this measured for it.
+A controller that is mechanism rather than puzzle (a drawer that holds the
+real objectives, like Game Pieces (Cupboards and Drawers)'s
+`Drawers/DrawerController`) never raises a solved event, so its location
+cannot be earned; holding a progression item there stalls the run. Known
+cases are "notALocation": true in levels.json, or left out of the table
+altogether (SurveyCrossCheckTests pins those).
 
-This is the same class as TupperwareTower's two StackableGrids and
-SomethingEggstra Fridge's spare groups, both already pinned in
-SurveyCrossCheckTests: a controller that is mechanism rather than puzzle.
-
-HOW IT MEASURES. One seed containing every level of interest, then per level:
-boot it, solve EVERYTHING, and diff the checks that arrived against the group
+HOW IT MEASURES. One seed containing every DLC puzzle, then per level: boot
+it, solve EVERYTHING, and diff the checks that arrived against the group
 locations the level is supposed to mint. Whatever never arrives is a location
-nobody can earn.
+nobody can earn. Totals are diffed rather than attributed per controller,
+because a check that arrives a moment late would land in the next
+controller's window.
 
-Deliberately no per-controller attribution. The first version solved one
-controller at a time and blamed whichever one preceded a quiet stretch of log,
-which reported 46 dead controllers including `Angled Image Frame / Angled` -
-that level's only controller and its entire puzzle. The fault was the
-attribution, not the game: a check that arrives a moment late lands in the next
-controller's window. Diffing totals cannot make that mistake.
+Prints one line per level and every NEVER CHECKED location, and writes them
+to testserver/logs/dead-controllers.tsv. Runs inside harness_env, so the
+player's config and save folder are restored afterwards.
 
 The seed must CONTAIN the level - the mod files a check only against a slot the
 run holds - which is why this generates its own rather than reusing the gate's.
@@ -46,7 +40,7 @@ OUT = os.path.join(e2e.REPO, "testserver", "out-deaddlc")
 YAML_DIR = os.path.join(e2e.REPO, "testserver", "yaml-deaddlc")
 REPORT = os.path.join(e2e.REPO, "testserver", "logs", "dead-controllers.tsv")
 
-#: Every DLC puzzle, in one run. 62 of them and the option caps at 79, so they
+#: Every DLC puzzle, in one run. 62 of them and this run asks for 79, so they
 #: all fit - locks off and no packs, so every slot is playable immediately.
 YAML = """name: {slot}
 game: A Little to the Left
@@ -101,11 +95,8 @@ def generate():
 def probe(log, index, level_id, expected):
     """Group locations the level should mint that never got a check.
 
-    NO PER-CONTROLLER ATTRIBUTION. An earlier version solved one controller at
-    a time and blamed whichever one preceded a quiet log chunk, which reported
-    a level's only controller as dead because its check arrived a moment late.
-    Solving everything and diffing what arrived against what should have
-    needs no attribution and cannot make that mistake.
+    Solves everything and diffs; see the module docstring for why there is
+    no per-controller attribution.
     """
     opened, _out = e2e.boot_level(log, index)
     if not opened:

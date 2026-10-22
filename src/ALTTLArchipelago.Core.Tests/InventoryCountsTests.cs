@@ -4,7 +4,7 @@ namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
 /// Counting received items. Every test here is a way a reconnect could corrupt
-/// what the player holds - which is not hypothetical: it happened.
+/// what the player holds.
 /// </summary>
 public class InventoryCountsTests
 {
@@ -40,9 +40,9 @@ public class InventoryCountsTests
         // The failure this guards is quiet rather than loud. Anything the
         // counter does not recognise falls through to isAbility, and the mod
         // then hands the player a mechanic they were never sent - so a new
-        // item name that is missing from ItemNames.IsSpecial does not error,
-        // it silently unlocks something. "Hint Page" is a plausible ability
-        // name to a matcher that works by elimination.
+        // item name that InventoryCounts.From does not match explicitly does
+        // not error, it silently unlocks something. "Hint Page" is a plausible
+        // ability name to a matcher that works by elimination.
         var counts = InventoryCounts.From(
             new[] { ItemNames.HintPage }, _ => true);
 
@@ -69,8 +69,8 @@ public class InventoryCountsTests
     {
         // Anything the counter does not recognise falls through to isAbility,
         // and the mod then hands the player a mechanic they were never sent.
-        // A name from an older seed - these three were the filler pool before
-        // backgrounds replaced them - must do nothing rather than something.
+        // A name the item table does not have must do nothing rather than
+        // something.
         var counts = InventoryCounts.From(
             new[] { "Colour Scheme", "Title Theme", "Daily Badge" }, IsAbility);
 
@@ -82,11 +82,7 @@ public class InventoryCountsTests
     [Fact]
     public void BackgroundsAreCountedSoAReplayLandsOnTheSameColour()
     {
-        // The invariant the whole background design rests on. The colour shown
-        // is palette[count % length], so it is a pure function of the count -
-        // which is what makes Archipelago's replay of the entire item list on
-        // every connect a no-op. A handler that stepped the palette forward on
-        // each arrival would put the player on a different colour every login.
+        // Why the count is the state: InventoryCounts.BackgroundTraps.
         var list = new[]
         {
             ItemNames.BackgroundTrap, ItemNames.BackgroundTrap,
@@ -103,9 +99,8 @@ public class InventoryCountsTests
     [Fact]
     public void EveryBackdropReadsTheOneBackgroundCounter()
     {
-        // There used to be two items and two counters, and the pause screen
-        // could sit several colours behind the puzzle. One item, one counter:
-        // the puzzle, the pause screen and the level select all step together.
+        // One item, one counter: the puzzle, the pause screen and the level
+        // select all step together.
         var counts = InventoryCounts.From(
             new[] { ItemNames.BackgroundTrap, ItemNames.BackgroundTrap,
                     ItemNames.BackgroundTrap }, IsAbility);
@@ -128,9 +123,9 @@ public class InventoryCountsTests
     [Fact]
     public void ABackgroundChangeTrapIsNotMistakenForAnAbility()
     {
-        // The rename is exactly the kind of change that drops an item out of
-        // IsSpecial and leaves it landing in the held-ability set instead,
-        // where it would silently unlock nothing and gate nothing.
+        // A renamed item is exactly the kind of change that drops a name out of
+        // InventoryCounts.From's explicit matches and leaves it landing in the
+        // held-ability set instead, where it would unlock and gate nothing.
         var counts = InventoryCounts.From(
             new[] { ItemNames.BackgroundTrap }, IsAbility);
 
@@ -159,14 +154,10 @@ public class InventoryCountsTests
         // a reconnect - the SESSION BOUNDARY is. Feed the counter a list that
         // has the replay appended to the previous session's items and it will
         // faithfully report twice as many packs, because that is what it was
-        // given.
-        //
-        // This is exactly what happened. Inventory._received was cumulative
-        // across an in-session reconnect, so packs and skips silently doubled
-        // and traps fired a burst. The fix was Inventory.NewSession(), not
-        // anything here. If this test ever starts failing, someone has taught
-        // the counter to dedupe, and that would hide the real bug rather than
-        // fix it - two packs really are two packs.
+        // given. Inventory.NewSession() is what keeps a reconnect from
+        // appending the replay. If this test ever starts failing, someone has
+        // taught the counter to dedupe, and that would hide such a bug rather
+        // than fix it - two packs really are two packs.
         var oneSession = new[] { ItemNames.Pack, ItemNames.Pack };
         var appendedTwice = oneSession.Concat(oneSession);
 

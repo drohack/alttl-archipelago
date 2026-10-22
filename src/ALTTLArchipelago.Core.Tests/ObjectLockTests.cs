@@ -3,10 +3,7 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// Paper Plane Supplies' 14 holder pieces are held by Containables and the
-/// Drawer Controller and nothing else (DevTools sharing:, 2026-09-23), so while
-/// the drawer counted as a group, holding Drawer freed them and the Containers
-/// lock did nothing.
+/// ObjectLock: which controllers decide whether an object moves.
 /// </summary>
 public class ObjectLockTests
 {
@@ -44,8 +41,8 @@ public class ObjectLockTests
     /// <summary>
     /// AnimScrubbables is a door on the three cupboard levels and a PUZZLE on
     /// Wilting Flowers, whose "Upright" flowers are the thing to solve. Treated
-    /// as a cover there, they stopped freezing and could be stood up without
-    /// the ability (code survey, 2026-09-25).
+    /// as a cover there, they would stop freezing and could be stood up
+    /// without the ability.
     /// </summary>
     [Theory]
     [InlineData("DLC1 Tea Cabinet", true)]
@@ -156,8 +153,8 @@ public class ObjectLockTests
     [InlineData("GoodTidings_Presents (Stacked)")]
     public void AStackedLevelReloadsWhenItsPiecesUnlock(string level)
     {
-        // droha, Cat Food Cans, 2026-09-27: unlocked in place, the covered
-        // cans could be picked up and not put down.
+        // Unlocked in place, the covered pieces can be picked up and not put
+        // down (ObjectLock.ResetOnUnlockLevels).
         Assert.True(ObjectLock.ResetOnUnlock(level, 6, 0));
         Assert.True(ObjectLock.ResetOnUnlock(level, 6, 2));
     }
@@ -167,9 +164,8 @@ public class ObjectLockTests
     [InlineData("Clover")]
     public void ASymmetryLevelWhoseIntroTintsReloadsWhenItsPiecesUnlock(string level)
     {
-        // Unlocked in place, its pieces came back at 1.0 against the game's
-        // 0.9 (probe-lock-roundtrip.py, 2026-09-30). Shells and Wreath have
-        // no intro tint and unlock in place.
+        // Unlocked in place, its pieces come back at 1.0 against the game's
+        // 0.9. Shells and Wreath have no intro tint and unlock in place.
         Assert.True(ObjectLock.ResetOnUnlock(level, 24, 0));
         Assert.False(ObjectLock.ResetOnUnlock("Shells", 20, 0));
         Assert.False(ObjectLock.ResetOnUnlock("GoodTidings_Wreath", 14, 0));
@@ -180,18 +176,17 @@ public class ObjectLockTests
     {
         Assert.True(ObjectLock.HoldsIndexes("DLC2 Robots", indexablesLocked: true));
         Assert.False(ObjectLock.HoldsIndexes("DLC2 Robots", indexablesLocked: false));
-        // Math Set's compass and half circle extended without Ordering
-        // (droha, 2026-10-01); both its Solutions ask for Ordering.
+        // Math Set: both its Solutions ask for Ordering.
         Assert.True(ObjectLock.HoldsIndexes("DLC2 Math Set", true));
-        // Junk Drawer Transforming was finished with Ordering locked, and its
-        // logic asks only for Drawer, as Combs' does: holding either would
-        // make a seed unwinnable.
+        // Not Junk Drawer Transforming or Combs: they finish with Ordering
+        // locked and their logic asks only for Drawer, so holding their
+        // indexes would make a seed unwinnable (ObjectLock.IndexHoldLevels).
         Assert.False(ObjectLock.HoldsIndexes("DLC2 Junk Drawer Transforming", true));
         Assert.False(ObjectLock.HoldsIndexes("DLC2 Combs", true));
         Assert.False(ObjectLock.HoldsIndexes(null!, true));
         Assert.Equal(2, ObjectLock.IndexHoldLevels.Count);
         // Robot 3's heart is on its chest-and-arms layer; Robots 2 and 7 draw
-        // their buttons into their one body layer (droha, 2026-10-01).
+        // their buttons into their one body layer.
         Assert.Equal(new[] { "Robot3 Chest and Arms" }, ObjectLock.IndexHoldArt["DLC2 Robots"]);
         Assert.All(ObjectLock.IndexHoldArt.Keys, level => Assert.Contains(level, ObjectLock.IndexHoldLevels));
     }
@@ -209,11 +204,7 @@ public class ObjectLockTests
     }
 
     /// <summary>
-    /// Books (Randomized): a seed with a *_SYMMETRIC rule adds a second
-    /// controller, Draggables, over the same 11 books Shuffle holds. By its
-    /// class it needs nothing, so it freed every book and a player without
-    /// Swapping could finish the puzzle (the 0.4.3 run, "abilities: 1 locked,
-    /// 1 open, 11 objects, waiting on Swapping").
+    /// Books (Randomized)'s symmetric-rule Draggables (ObjectLock.LockedAs).
     /// </summary>
     [Fact]
     public void BooksSymmetricDraggablesLocksAsShuffle()

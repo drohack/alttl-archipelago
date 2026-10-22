@@ -95,7 +95,8 @@ The run is shaped like the base campaign - a scrolling filmstrip of cards -
 but most of the puzzles in it are **procedurally generated**. Sixteen of the
 game's puzzles build a fresh layout from a seed, so they are new even if you
 have finished the game. They are mixed with the seasonal Archive puzzles and
-with hand-made campaign puzzles where those are the only source of a mechanic.
+with hand-made campaign puzzles, drawn by their own weight and reserved where
+they are the only source of a mechanic.
 
 **Locations.** Three kinds. Every distinct **solution** is a check, and puzzles
 with several valid arrangements give several, each named for its ending
@@ -135,8 +136,9 @@ rather than two.
   entry: puts every backdrop back to the game's own colour until the next
   Background Change Trap. Never automatic.
 
-**The goal.** Two conditions, and both are required: beat (or star) a set
-number of puzzles, AND find the Credits item. Either one alone does nothing.
+**The goal.** Two conditions, and both are required: beat a set number of
+puzzles (or collect a set number of stars, by `goal`), AND find the Credits
+item. Either one alone does nothing.
 Together they unlock the credits card, which sits at the end of the track and
 is not part of any pack - and you then have to go and play it. Reaching the
 count does not end the run by itself, deliberately: the run ends when you
@@ -151,8 +153,8 @@ come back to when the missing ability arrives.
 ### Ability locks
 
 Twelve of the base game's own mechanics are items. The level select carries
-all twelve as a strip, so what is still out there is visible rather than
-something to keep a list of.
+every one this seed uses as a strip (all twelve by default), so what is still
+out there is visible rather than something to keep a list of.
 
 Dim is a mechanic you have not found yet; lit is one you hold:
 
@@ -212,14 +214,15 @@ without revisiting the puzzle.
 All set in the yaml. The ones that change a run most:
 
 - `puzzle_count` - 10 to 130. The smallest run is two full packs of 5; the
-  game's own campaign is 79, and past about 84 the level select's overview
-  strip shrinks to fit.
+  game's own campaign is 79, and on a run much longer than the default the
+  level select's overview strip shrinks to fit.
 - `goal` - `beat_levels` (beat `levels_to_beat` puzzles, 50 by default) or
   `collect_stars` (collect `stars_to_collect` stars, one per solution found,
   65 by default - what 50 of a default run's 70 puzzles are worth).
 - `pack_size` - how many puzzles a pack opens, 5 to 20. Read it as a floor
-  rather than a promise: packs grow together when yours would need more than
-  the fourteen a run can carry.
+  rather than a promise: a run carries a limited number of packs (about one
+  per five or six puzzles, never more than fourteen), and when packs of your
+  size would need more, they all grow together.
 - `generator_weight`, `archive_weight`, `base_weight`, `cupboards_weight`,
   `stars_weight` - relative weights for where each puzzle comes from:
   procedurally generated, seasonal event, main campaign, and each DLC. Ratios

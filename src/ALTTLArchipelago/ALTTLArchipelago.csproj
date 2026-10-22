@@ -29,11 +29,7 @@
     <!-- One number in three files: here, [BepInPlugin] in Plugin.cs, and
          world_version in apworld/alttl/archipelago.json. The mod and the
          apworld ship together, so they carry the same version.
-         "In sync only by care" is what this comment used to say, and the care
-         ran out: world_version reached 0.3.0 while these two sat at 0.1.0,
-         which would have let a player hold a mod and an apworld agreeing on a
-         number and disagreeing about the item table. tools/check-version.py
-         now fails the build instead. -->
+         tools/check-version.py fails CI when the three disagree. -->
     <Version>1.0.2</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>annotations</Nullable>

@@ -1,6 +1,6 @@
 # Ending names as built
 
-For droha's review (2026-09-28, playtest items 3-5). Every puzzle's endings,
+Every puzzle's endings,
 from `apworld/alttl/data/names.json`. Each ending is one check, named after the
 puzzle ("Spoons - Solution: Stacked"), and always the same check whichever
 order they are found in. A puzzle with one ending is just "- Solution".
@@ -9,7 +9,7 @@ order they are found in. A puzzle with one ending is just "- Solution".
   has seen it yet; until then an id the table does not know fills the next
   "Other" check, so nothing is lost. Every different id a puzzle reports
   fills a check no earlier one did, so a wrong guess in the table costs a
-  name, not a check (2026-10-02).
+  name, not a check.
 - **Other checks on the puzzle**: its part checks, shown once per puzzle. A group
   that is itself an ending (Spoons' stack) is that ending's check, not a part.
 
@@ -28,14 +28,13 @@ Mirror's big items in place are its one part ("Still Life": jug, candle, dish,
 bottle and the books-and-box stack, needing Stacking). Its little things - the
 lemon wedge, the lemon, frond and skull in their containers, the candle put out -
 are part of the Solution, no check of their own (`solutionOnlyParts`).
-Breadtags' Crumbs and Interlocking are the same: its one check is the
-Solution (droha, 2026-09-28: "just have the solution").
+Breadtags' Crumbs and Interlocking, Bowls' Crack and Pattern, and Canapes'
+Cracker Positions are the same: no check of their own.
 
 ## Endings nobody has seen
 
-None. droha played the fourteen that were left on 2026-09-28 (Storage Boxes,
-Candles, Buttons, Math Set, Bookshelf, Corn, Ghost Cat, the Boss); the Boss's
-Lock and Compass endings came from the game's save, where every found id is kept.
+None: every entry in levels.json `endings` has an id. The Boss's Lock and
+Compass endings came from the game's save, where every found id is kept.
 
 ## Every puzzle
 
@@ -51,8 +50,8 @@ Lock and Compass endings came from the game's save, where every found id is kept
 | Books 2 | Solution: Shuffle 1 | `Shuffle_0` | - |
 |  | Solution: Shuffle 2 | `Shuffle_1` |  |
 | Books 3 | Solution: Design (Shuffle) | `Design-(Shuffle)_0` | - |
-|  | Solution: Height | `Height-(Draggables)_1` |  |
-| Bowls | Solution: Match 1 | `Match-(Draggables)_0` | Crack, Pattern |
+|  | Solution: Height | `Height-(Draggables)_1\|Height-(Draggables)_0` |  |
+| Bowls | Solution: Match 1 | `Match-(Draggables)_0` | - |
 |  | Solution: Match 2 | `Match-(Draggables)_1` |  |
 | Boxes (Stacked) | Solution: Stacked Boxes 1 | `Stacked-Boxes_0` | - |
 |  | Solution: Stacked Boxes 2 | `Stacked-Boxes_1` |  |
@@ -181,7 +180,7 @@ finishes (`Endings.Canonical`) and files it as that rule's Shuffle entry; the
 | Cookies (Good Tidings) | Solution: Row Col Sets 1 | `RowColSets_0` | - |
 |  | Solution: Row Col Sets 2 | `RowColSets_1` |  |
 |  | Solution: Row Col Sets 3 | `RowColSets_2` |  |
-| Popcorn (Good Tidings) | Solution | `TopRow_0` | Bot Row, Mid Row, Top Row |
+| Popcorn (Good Tidings) | Solution | `TopRow_0\|TopRow_1` | Bot Row, Mid Row, Top Row |
 | Wreath (Good Tidings) | Solution | `SymmetricalPlaceables_0` | - |
 | Presents Stacked (Good Tidings) | Solution | `Stacked-Boxes_0` | - |
 | Cookies Jigsaw (Good Tidings) | Solution | `Match-Candy-Cane_0` | Match Candy Cane, Match Gingerbread Man, Match Reindeer, Match Snowflake, Match Tree |
@@ -200,7 +199,7 @@ finishes (`Endings.Canonical`) and files it as that rule's Shuffle entry; the
 | Chocolate Bars (Trick or Tidy) | Solution: Design (Shuffle) 1 | `Design-(Shuffle)_0` | - |
 |  | Solution: Design (Shuffle) 2 | `Design-(Shuffle)_1` |  |
 |  | Solution: Design (Shuffle) 3 | `Design-(Shuffle)_2` |  |
-|  | Solution: Height | `Height-(Draggables)_0` |  |
+|  | Solution: Height | `Height-(Draggables)_0\|Height-(Draggables)_1` |  |
 | Jack O'Lanterns (Trick or Tidy) | Solution: Ordered 1 | `Ordered_0` | - |
 |  | Solution: Ordered 2 | `Ordered_1` |  |
 |  | Solution: Ordered 3 | `Ordered_2` |  |
@@ -238,10 +237,10 @@ finishes (`Endings.Canonical`) and files it as that rule's Shuffle entry; the
 | Pressed Flowers (Cupboards and Drawers) | Solution | `Flower-Shapes_0` | - |
 | Bathroom Cupboard (Cupboards and Drawers) | Solution | `Cupboard_0` | Broom/Dustpan, Glove Hanging, Items |
 | Lunch Tray (Cupboards and Drawers) | Solution | `TrayOrganizer_0` | Broccoli Organizer, Celery, Cracker, Peas, Sandwich, Tray Organizer |
-| Kitchen Hanging Tools 1 (Cupboards and Drawers) | Solution | `HangingObjectsController_0` | Guiding Targets, Hanging Objects, Knives |
+| Kitchen Hanging Tools 1 (Cupboards and Drawers) | Solution | `HangingObjectsController_0` | Hanging Objects, Knives |
 | Kitchen Utensils Drawers (Cupboards and Drawers) | Solution | `Top-Drawer_0` | Bottom Drawer, Top Drawer |
 | Tea Cabinet (Cupboards and Drawers) | Solution | `Cupboard_0` | Cupcake, Items Placements, Jam Jars Stack, Spoon, Teacup Stack, Teapot Stack |
-| Kitchen Hanging Tools 2 (Cupboards and Drawers) | Solution | `HangingObjectsController_0` | Draggables For Console, Hanging Objects |
+| Kitchen Hanging Tools 2 (Cupboards and Drawers) | Solution | `HangingObjectsController_0` | - |
 | Pantry (Cupboards and Drawers) | Solution | `Cupboard_0` | Apple Basket, Can Stacks, Items Placements, Mixer, Mixing Bowl, Potato Crate |
 | Junk Drawer 2 (Cupboards and Drawers) | Solution | `Draggables_0` | Draggables, Shuffleables |
 | Filing Cabinet (Cupboards and Drawers) | Solution: Folder 1 | `FolderShuffleables_0` | - |
@@ -257,7 +256,7 @@ finishes (`Endings.Canonical`) and files it as that rule's Shuffle entry; the
 | Sewing Box (Cupboards and Drawers) | Solution | `Drawers_0` | Buttons Sortable, Curved Needles, Large Spools, Safety Pin, Scissors, Small Spools, Supplies, Top Drawer, Zipper |
 | Jewelry Box (Cupboards and Drawers) | Solution | `Drawers_0` | Brooches, Cameos, Gold Bars, Locket, Radiolaria, Rings, Watches |
 | Daggers (Cupboards and Drawers) | Solution | `Drawers_0` | - |
-| Trophy Cabinet (Cupboards and Drawers) | Solution | `Cupboard_0` | Cupboard Doors, Items Placements |
+| Trophy Cabinet (Cupboards and Drawers) | Solution | `Cupboard_0` | - |
 | Nesting Boxes (Cupboards and Drawers) | Solution | `BoxOrganizer_0` | Box Organizer, Cat Organizer |
 | Nested Drawers (Cupboards and Drawers) | Solution | `Drawers_0` | - |
 | Boss (Cupboards and Drawers) | Solution | `KeysDraggables_0` | Dining Room, Keys, Landscape, Parking Lot |
@@ -266,7 +265,7 @@ finishes (`Endings.Canonical`) and files it as that rule's Shuffle entry; the
 
 | Puzzle | Ending | Game id | Other checks on the puzzle |
 |---|---|---|---|
-| Canapes (Seeing Stars) | Solution: Stacked Groups 1 | `Stacked-Groups_0` | Cracker Positions |
+| Canapes (Seeing Stars) | Solution: Stacked Groups 1 | `Stacked-Groups_0` | - |
 |  | Solution: Stacked Groups 2 | `Stacked-Groups_1` |  |
 |  | Solution: Stacked Groups 3 | `Stacked-Groups_2` |  |
 | Forks (Seeing Stars) | Solution: Shuffle 1 | `Shuffle_0` | - |

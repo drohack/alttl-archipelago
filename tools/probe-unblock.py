@@ -2,24 +2,20 @@
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-unblock.py [levelIndex ...]
 
-WHAT probe-blocked.py LEAVES OPEN. It boots a level with ability locks OFF and
-reports which groups the GAME still refuses to let you touch - a shut drawer,
-an unrevealed phase. That names the victims. It does not name the CAUSE, and
-the cause is the dependsOn edge the table is missing.
+With no index it takes the pending levels with gameBlocks from
+testserver/logs/handtest-queue.json. It launches the game, waits for the mod
+to connect, boots each level, then solves one controller at a time with
+DevTools `solve:` and re-measures `locks` after each. A group whose blocked
+count falls when controller C is solved was being gated by C: that is the
+missing dependsOn edge, measured rather than inferred from containment.
+Results go to testserver/logs/unblock-report.json; the game is closed at the
+end.
 
-So this solves one controller at a time and re-measures after each. A group
-whose blocked count falls when controller C is solved was being gated by C.
-That is the edge, measured, rather than inferred from a containment guess -
-and the containment guess has already been wrong in both directions once
-(2026-09-22, checked against the one hand audit available).
+Solves are CUMULATIVE, not isolated (one boot per level, not per
+controller), so a group freed at step three might have been freed by step two
+as well. Where that matters, re-run with a single index and read the order.
 
-CUMULATIVE, NOT ISOLATED, and the difference matters. Solving C then D and
-measuring after each costs one boot per level; isolating every controller
-would cost one boot per controller and take an hour. The cost is that a group
-freed at step three might have been freed by step two as well. Where that
-matters, re-run with a single index and read the order.
-
-NOT A SUBSTITUTE FOR PLAY. `solve:` forces a controller's solved state, which
+Not a substitute for play: `solve:` forces a controller's solved state, which
 is not the same as a player opening a drawer - the game may reveal content on
 the solved EVENT rather than on the interaction. A group that stays blocked
 here might still be reachable by hand, and one that unblocks might still be

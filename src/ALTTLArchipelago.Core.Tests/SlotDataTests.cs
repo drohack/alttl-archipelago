@@ -4,13 +4,9 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// Parses the REAL payload the generator produces, not a hand-written mock.
-///
-/// fixtures/slot-data-example.json is written by the apworld's own tests from
-/// an actual generated seed. Parsing a mock would only prove the mock matches
-/// the DTO; parsing the generator's output proves the two languages agree,
-/// which is the thing that can actually break. A field renamed in Python fails
-/// here rather than reading as null in a player's game.
+/// Parses the REAL payload the generator produces (ExampleSeed), so a field
+/// renamed in Python fails here rather than reading as null in a player's
+/// game.
 /// </summary>
 public class SlotDataTests
 {
@@ -54,7 +50,7 @@ public class SlotDataTests
 
     /// <summary>
     /// Which levels are generators comes from the level data, not the
-    /// payload: slot_data no longer says, because the mod never asked.
+    /// payload: slot_data does not say, because the mod never asks.
     /// </summary>
     [Fact]
     public void GeneratorSlotsCarryASeedAndFixedLevelsDoNot()
@@ -111,7 +107,7 @@ public class SlotDataTests
     [Fact]
     public void AMissingFieldFallsBackToTheOptionDefault()
     {
-        // A server predating a field sends it missing, not wrong. The mod must
+        // A payload without a field has it missing, not wrong. The mod must
         // then behave like the yaml default rather than like zero.
         var sparse = SlotData.FromJson("""{"slots": []}""");
 
@@ -120,7 +116,7 @@ public class SlotDataTests
         Assert.Equal(65, sparse.StarsToCollect);
         Assert.True(sparse.AbilityLocks);
         Assert.Empty(sparse.StartingAbilities);
-        // A 0.4.3 seed names no finale: the mod ends it on the base game's.
+        // No finale named: the mod ends on the base game's.
         Assert.Equal("", sparse.Credits);
     }
 
@@ -171,7 +167,7 @@ public class SlotDataTests
     public void DifferentDrawsGetDifferentFingerprints()
     {
         // Two multiworlds sharing a fingerprint would share a save file and
-        // merge their progress - the exact bug this replaced.
+        // merge their progress.
         var a = Example();
         var b = Example();
         b.Slots[0].Seed += 1;
@@ -219,10 +215,8 @@ public class SlotDataTests
     [Fact]
     public void ADifferentApworldVersionIsRefused()
     {
-        // The pairing this exists to catch: the player updated one of the two
-        // files in the release and not the other. Location ids move between
-        // releases, so the run would send the wrong checks under the right
-        // names and nothing would say so.
+        // The player updated one of the two files in the release and not the
+        // other (why it matters: SlotData.VersionMismatch).
         var slot = new SlotData { WorldVersion = "0.3.1" };
 
         var why = slot.VersionMismatch("0.3.2");
@@ -235,8 +229,7 @@ public class SlotDataTests
     [Fact]
     public void APatchLevelDifferenceIsStillAMismatch()
     {
-        // Deliberately strict. Allowing "same major.minor" would wave through
-        // exactly the pairing that breaks: 0.3.1 to 0.3.2 moved location ids.
+        // Deliberately strict (SlotData.VersionMismatch).
         var slot = new SlotData { WorldVersion = "0.3.1" };
 
         Assert.NotNull(slot.VersionMismatch("0.3.9"));
@@ -245,8 +238,7 @@ public class SlotDataTests
     [Fact]
     public void ASeedThatPredatesTheCheckIsAllowed()
     {
-        // An unknown is not a mismatch. Refusing here would strand runs that
-        // are very probably fine, for a field their generator never had.
+        // An unknown is not a mismatch (SlotData.WorldVersion).
         var slot = new SlotData { WorldVersion = "" };
 
         Assert.Null(slot.VersionMismatch("0.3.2"));
@@ -255,9 +247,8 @@ public class SlotDataTests
     [Fact]
     public void AnUnreadableModVersionDisablesTheCheck()
     {
-        // The caller passes "" when the assembly version cannot be read.
-        // Failing every connection over a packaging oddity would be a worse
-        // failure than the one being guarded against.
+        // The caller passes "" when the assembly version cannot be read
+        // (ConnectGuard.Evaluate's modVersion).
         var slot = new SlotData { WorldVersion = "0.3.1" };
 
         Assert.Null(slot.VersionMismatch(""));

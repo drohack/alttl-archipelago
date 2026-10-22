@@ -9,13 +9,10 @@
        game installed, and that job is the real guarantee: anything needing the
        game cannot compile there.
 
-       The rule used to ban <PackageReference> too, which was stricter than the
-       boundary it defends and cost real coverage. Archipelago.MultiClient.Net
-       is an ordinary NuGet package that restores and runs fine on a bare
-       runner, so banning it protected nothing while leaving four Unity-FREE
-       files - the connection, the inventory, the goal latch and the run state -
-       stranded in the plugin project with no tests. Two of the five bugs the
-       2026-09-04 audit found were in exactly that untested code.
+       Packages are not banned: Archipelago.MultiClient.Net is an ordinary
+       NuGet package that restores and runs fine on a bare runner, so banning
+       it would protect nothing and push Unity-free code back into the plugin
+       project, where nothing tests it.
 
        So: packages by exception, listed below with a reason. Anything that
        drags in the game does not belong here at all. -->

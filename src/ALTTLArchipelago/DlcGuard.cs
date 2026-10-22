@@ -6,40 +6,42 @@ namespace ALTTLArchipelago;
 /// Keep a run out of a DLC's own level select.
 ///
 /// THE PROBLEM. The game routes a finished level by asking what it was, and a
-/// DLC puzzle belongs to its DLC - so LevelManager.GoToLevelSelectForLevel
-/// sends the player to the Seeing Stars menu rather than the run's track, with
-/// the finished level still loaded behind it. Measured over one eight-puzzle
-/// DLC run: seven transitions into DLCLevels_GameState, and the mod then tried
-/// to paint the run's cards onto a track it does not own -
-/// "card at position 17 but the plan covers 0 (39 cards on the track)".
+/// DLC puzzle belongs to its DLC - so after one, the post-level Level Select
+/// (ReplayMenu.LevelSelect) opens that DLC's own menu (Seeing Stars, say)
+/// rather than the run's track, with the finished level still loaded behind
+/// it. Left there, the mod tries to paint the run's cards onto a track it
+/// does not own:
 ///
-/// TWO THINGS THAT DID NOT WORK, both recorded so they are not tried again:
+///     track: card at position 17 but the plan covers 0 (39 cards on the track)
 ///
-///  1. Redirecting the post-level menu through Navigation.GoToTrack. That
-///     calls GoToLevelSelectForLevel, which produces a level select with no
-///     Close button and then a NullReferenceException inside
-///     MenuManager.TransitionMenuOut - the failure
-///     Navigation.BeforeReplayLevelSelect already documents.
-///  2. A postfix on LevelInterface.IsDLCLevel answering false during a run.
-///     It binds and it answers, and the routing ignores it: the DLC state was
-///     still entered seven times in a full run afterwards. Whatever
-///     GoToLevelSelectForLevel asks, it is not that.
+/// NOT STOPPED AT THE SOURCE. What does not work, so it is not tried again:
+///
+///  1. Redirecting the post-level menu through Navigation.GoToTrack, even for
+///     DLC levels only. That calls GoToLevelSelectForLevel, which produces a
+///     level select with no Close button and then a NullReferenceException
+///     inside MenuManager.TransitionMenuOut - the failure
+///     Navigation.BeforeReplayLevelSelect documents.
+///  2. Answering false from LevelInterface.IsDLCLevel during a run, or
+///     blanking the finished level's DLC details for the length of
+///     ReplayMenu.LevelSelect. That method does read IsDLCLevel (DevTools
+///     xrefs), yet neither keeps the DLC menu from being built. A
+///     GoToLevelSelectForLevel prefix and a Gameplay_GameState.ContextualState
+///     postfix never run on the route. The xref scan stops at the method's
+///     eighth call, so where the game decides is still unread.
 ///
 /// WHAT WORKS IS WATCHING THE STATE, as DailyGuard's TickRescue does for the
 /// Daily Tidy page. Tick sees the game arrive in the DLC's level select and
 /// then opens the run's track through the game's own navigation, handing
 /// GoToLevelSelectForLevel a campaign level (see Open). Nothing refuses the
-/// transition: there is no SetGameState patch here (see the note on Tick).
+/// transition: there is no SetGameState patch here. A SetGameState prefix in
+/// this class fails Harmony's IL compile and disables the whole class, and
+/// SetGameState&lt;T&gt; cannot be patched at all (DailyGuard).
 ///
 /// DEFERRED, NOT IMMEDIATE. Switching state while the game is still switching
-/// is re-entrancy, and DailyGuard's comment is blunt about what that has cost
-/// this project before. The switch is armed and happens on a later frame.
+/// is re-entrancy (see DailyGuard.RescueDelay). The switch is armed and
+/// happens on a later frame.
 ///
-/// CLOSE FROM THE TRACK, 2026-09-24. The track this opens closes back to the
-/// DLC menu it was opened from, so reopening the track there looped on every
-/// press; that arrival now goes to the title (see _enteredFrom). Stopping the
-/// post-level route from reaching the DLC menu at all is still open: see
-/// Navigation.BeforeReplayLevelSelect for where the decision was measured.
+/// Close on the track this opens goes to the title instead: see _enteredFrom.
 /// </summary>
 internal static class DlcGuard
 {
@@ -60,26 +62,11 @@ internal static class DlcGuard
     ///
     /// LEVELS MEANS CLOSE WAS PRESSED ON THE RUN'S TRACK. The track's Close
     /// goes back to wherever the level select was opened from, and when this
-    /// guard opened it, that is the DLC menu. Opening the track again there is
-    /// what made Close loop forever (measured 2026-09-24: one reopen per
-    /// press), so that arrival goes to the title instead: the player asked to
-    /// leave the level select.
+    /// guard opened it, that is the DLC menu. Opening the track again there
+    /// would make Close loop forever, one reopen per press, so that arrival
+    /// goes to the title instead: the player asked to leave the level select.
     /// </summary>
     private static string? _enteredFrom;
-
-    // THE SetGameState PREFIX USED TO LIVE HERE, AND IT WAS NEVER INSTALLED.
-    //
-    // It was written to refuse a transition into DLCLevels_GameState, and the
-    // file recorded that it "sees NOTHING on the DLC route ... so every one of
-    // them came through the generic overload". That explanation was wrong.
-    // DlcGuard was simply missing from the list of classes Plugin patches, so
-    // NONE of its attributes were ever applied; only Tick, which Update calls
-    // directly, ever ran. Measured 2026-09-18 by adding it to that list.
-    //
-    // Adding it there then produced "PATCH FAILED, dlc guard IS DISABLED: IL
-    // Compile Error" and took the whole class down with it. Since this prefix
-    // had never once run, it was deleted rather than reinstated, and Tick is
-    // the whole guard: it watches for the state and leaves it.
 
     /// <summary>
     /// Notice the game in the DLC's level select, and open the run's track a
@@ -135,18 +122,18 @@ internal static class DlcGuard
             return;
         }
 
+        // Logged rather than silent: this line is the only evidence the guard
+        // ran. An absent warning proves nothing.
         Plugin.Logger.LogInfo("dlc guard: opening the run's track");
         Open(gm);
-        // Logged rather than silent: this is the ONLY evidence the guard is
-        // working. Two earlier attempts were called fixed on the strength of
-        // warnings NOT appearing, and both were wrong.
     }
 
     private static void Arm()
     {
         if (_openIn > 0f) return;
-        // Two frames of the previous screen is a much smaller price than the
-        // re-entrancy of switching state from inside the game's own switch.
+        // A tenth of a second of the previous screen is a much smaller price
+        // than the re-entrancy of switching state from inside the game's own
+        // switch.
         _openIn = 0.1f;
     }
 
@@ -157,22 +144,19 @@ internal static class DlcGuard
             gm ??= GameManager.Instance;
             if (gm == null) return;
 
-            // NAVIGATE, DO NOT JUST SWITCH STATE. This used the generic
-            // SetGameState<Levels_GameState>, and the log could not tell the
-            // difference: the state came out Levels_GameState and every
-            // assertion passed. The SCREEN did not. Measured 2026-09-18 from a
-            // screenshot - after finishing DLC2 Broken Vases the Seeing Stars
-            // menu was already built, switching the state did not close it,
-            // and BOTH LEVEL SELECTS RENDERED AT ONCE: the DLC's title and its
-            // "1/17 (6%)" header over the run's track, two progress strips,
-            // two sets of cards, with the finished level still loaded. The
-            // giveaway in the log is "track: built 8 items" twice.
+            // NAVIGATE, DO NOT JUST SWITCH STATE. A plain
+            // SetGameState<Levels_GameState> leaves the DLC menu built, and
+            // BOTH LEVEL SELECTS RENDER AT ONCE: the DLC's title and progress
+            // header over the run's track, two progress strips, two sets of
+            // cards. The state reads Levels_GameState, so only the screen
+            // shows it; the giveaway in the log is "track: built N items"
+            // twice.
             //
             // GoToLevelSelectForLevel is the game's own navigation and it does
             // the teardown, the transition and the menu setup. Navigation's
-            // pause-menu route already relies on exactly that, handing it a
-            // campaign level to reach the campaign track; this asks for the
-            // same thing from here.
+            // pause-menu route relies on exactly that, handing it a campaign
+            // level to reach the campaign track; this asks for the same thing
+            // from here.
             var home = Navigation.CampaignLevelForRouting();
             if (home != null && gm.levelManager != null)
             {
@@ -224,12 +208,11 @@ internal static class DlcGuard
     /// down, the way Navigation.TickTitleLeftUnder takes the title down from
     /// under the track (MenuManager.DeactivateMenu, the menu system's own).
     ///
-    /// MEASURED 2026-10-01 (droha's screenshot from the DLC gate, then 2 of 2
-    /// by hand): a DLC level left unfinished by its Level Select, the track's
-    /// Close, and the forced title left LevelSelect active with TitleMenu -
-    /// the cards, the strip and the Close X drawn over Play, Levels and Quit.
-    /// The track was built again in the DLC state and again on the title, and
-    /// the switch to the title does not take a menu down.
+    /// The switch to the title does not take a menu down: a DLC level left
+    /// unfinished by its Level Select, then the track's Close, then the
+    /// forced title leaves LevelSelect active with TitleMenu - the cards, the
+    /// strip and the Close X drawn over Play, Levels and Quit (the track is
+    /// built again in the DLC state and again on the title).
     ///
     /// Only while the title is the menu system's active menu: a player who has
     /// pressed Levels by then has made the level select the active one, and

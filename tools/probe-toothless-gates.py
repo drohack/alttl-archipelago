@@ -1,29 +1,22 @@
 """Which ability gates do not actually gate anything?
 
-THE SHAPE, found by hand on 2026-09-19. Books 3 has a Shuffleables group of
-17 books (Swapping) and a Draggables group over the SAME 17 books. Draggables
-is baseline - no ability gates it - and AbilityLocks merges per object with
-UNLOCKED WINNING, so the baseline group frees every object the gated group was
-meant to hold. Holding no abilities at all, nothing on the level was dimmed,
-and force-solving it filed `Books 3 - Design (Shuffle)` - a location the logic
-says needs Swapping.
+The shape: Books 3 has a Shuffleables group of 17 books (Swapping) and a
+Draggables group over the SAME 17 books. Draggables is baseline - no ability
+gates it - and AbilityLocks merges per object with UNLOCKED WINNING, so the
+baseline group frees every object the gated group was meant to hold, and a
+player holding nothing can earn a location the logic says needs Swapping.
+This counts how many such gates there are.
 
-That is a live leak rather than a harness artifact: nothing was locked, so a
-player could have done it by hand. Spoons has the same shape and was recorded
-as a one-off. This counts how many more there are.
+It connects a run holding ZERO abilities, so every gated class is locked,
+then opens each level and asks the game (DevTools `locks`) what the mod
+actually did.
 
-THE MEASUREMENT. Connect a run holding ZERO abilities, so every gated class is
-locked, then open each level and ask the game what the mod actually did.
-
-DECIDED ON `blocked`, NOT `dimmed`, and the first run of this probe got that
-wrong. `dimmed` is read back off the renderer colour, so an object with no
-renderer can never count as dimmed however perfectly it is locked - Mirror's
-CandleStateController (1 object, shared=0) and PawPrints' three Clearables
-groups were all reported as toothless on that basis and none of them is.
+Decided on `blocked`, not `dimmed`. `dimmed` is read back off the renderer
+colour, so an object with no renderer never counts as dimmed however well it
+is locked (Mirror's CandleStateController, PawPrints' Clearables).
 `blocked` counts !Interactable || PreventSelection, which is precisely what
-the merge leak undoes: when a baseline controller shares an object, the dimmer
-sets Interactable back to TRUE and blocked falls to zero. Books 3, the case
-this probe was written for, has blocked=0 as well as dimmed=0.
+the merge leak undoes: when a baseline controller shares an object, the
+dimmer sets Interactable back to TRUE and blocked falls to zero.
 
 `dimmed` is still recorded, because a gate that blocks without dimming is a
 different bug - a locked object with nothing on screen to say so.
@@ -36,6 +29,10 @@ DLC levels are skipped unless --dlc is passed and Steam is running; without the
 entitlement they will not open and would be recorded as false negatives.
 
     py -3.13 tools/probe-toothless-gates.py [--dlc]
+
+Serves the newest seed in testserver/out-abilitytest on port 38281 unless a
+server is already up, launches the game, and writes
+docs/reference/toothless-gates.md.
 """
 import json
 import os

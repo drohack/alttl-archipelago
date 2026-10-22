@@ -1,22 +1,18 @@
 """The DLC path, tested a piece at a time.
 
-WHY THIS FILE EXISTS. Every DLC behaviour here was, until 2026-09-20,
-covered only by test_fill_stress - a 47-configuration sweep that proves
-seeds fill and says nothing about what is in them - or by a fifteen-minute
-release gate. Three seams had no test at all:
+test_fill_stress proves DLC seeds fill but not what is in them. This covers
+the seams it cannot see:
 
-  * slots._eligible, the ONLY code that keys levels to DLCs, including the
-    four DLC levels whose source is "generator" and which a source test
-    would happily let into a base-game run.
-  * bypassedAbilities and the enforced_* views, which landed the same day.
-    The existing negative reachability test derives its expectation FROM
-    world.requirements, so a wrong subtraction is self-consistent and
-    invisible to it.
-  * slot_data with a DLC switched on. The golden fixture is built with
-    options={}, so data.classes_for("Distributing") had never once been
-    reached through it.
+  * slots._eligible, the ONLY content gate, which admits a DLC level only
+    when its DLC is on, including the four DLC levels whose source is
+    "generator" and which a source test would let into a base-game run.
+  * bypassedAbilities and the enforced_* views. The negative reachability
+    test derives its expectation FROM world.requirements, so a wrong
+    subtraction would be self-consistent and invisible to it.
+  * slot_data with a DLC switched on, which test_slot_data's golden (both
+    DLCs off) never reaches.
 
-These need no multiworld and no fill. They run in milliseconds.
+Most need no multiworld and no fill and run in milliseconds.
 """
 
 import random
@@ -56,10 +52,10 @@ GENERATOR_SOURCE_DLC = {
     "DLC2 Bread Crusts",
 }
 
-#: Every level that declares an ability it does not actually need, with
-#: the ability dropped. Pinned by name: each was established by droha
-#: playing the level by hand, and "we measured this once" is not a thing
-#: a future edit should be able to undo quietly.
+#: Every level that declares an ability it does not actually need, with the
+#: ability dropped. Pinned by name: each was established by playing the level
+#: (proven-requirements.json, docs/history/gate-sharing.md), and an edit
+#: must not be able to undo that quietly.
 BYPASSES = {
     "Books 3": {"Swapping"},
     "Workbench": {"Drawer"},
@@ -69,28 +65,15 @@ BYPASSES = {
     "DLC1 Kitchen Hanging Tools 2": {"Drawer"},
     "DLC2 Junk Drawer Transforming": {"Ordering"},
     "DLC2 Combs": {"Ordering"},
-    # 2026-09-23, two locks-on runs: holding only Gadgets droha finished it
-    # ("eyes appear, level completes, nothing is greyed out") with both groups
-    # solved; holding only Ordering nothing could be picked up.
     "DLC2 Cat Eyes": {"Ordering"},
-    # Its Drawer was an extraAbilities guess. droha's four runs (2026-09-23)
-    # fired every group without it, and the second player finished the whole level without
-    # it (2026-09-25, 0.4.1 multiworld). Bypassed rather than deleted, so the
-    # draw view - and every frozen plan - keeps it.
+    # MedicineCabinet, DLC1 Pantry, DLC1 Trophy Cabinet and DLC1 Media Cabinet
+    # bypass an extraAbilities entry rather than removing it, so the draw view
+    # keeps it (EXTRA_ONLY_BYPASSES). DLC2 Figurines bypasses the Sticking its
+    # SortingItems_Draggables controller declares.
     "MedicineCabinet": {"Drawer"},
-    # The second player, 2026-09-25, 0.4.1 multiworld (their LogOutput): finished Pantry and
-    # Trophy Cabinet with nothing locked, before Drawer arrived, so their
-    # Solutions were withheld for an extraAbilities Drawer nothing in either
-    # level needs. Figurines: both copies' Solutions and Sorting Items done
-    # before Sticking arrived - its figurines are also held by a plain
-    # Draggables group, so nothing locks them. Its Gadgets stays: the grouping
-    # was never played.
     "DLC1 Pantry": {"Drawer"},
     "DLC1 Trophy Cabinet": {"Drawer"},
     "DLC2 Figurines": {"Sticking"},
-    # The second player (0.4.1) and droha's hand test (2026-09-28, holding only Ordering and
-    # Stacking, opened from the track) both finished it with its Solution
-    # withheld for the extraAbilities Drawer.
     "DLC1 Media Cabinet": {"Drawer"},
 }
 
@@ -104,10 +87,8 @@ class TestTheFixedLayoutFourFollowTheirDlc(unittest.TestCase):
     """Level.draw_source: the four DLC levels whose source is "generator"
     roll under their DLC's weight, never under generator_weight.
 
-    Measured before the change, 2026-09-27, 300 seeds of 70 puzzles with
-    both DLCs on: all four were in every run at the default weights, and
-    still in every run with both DLC weights at 0. mechanic_coverage is 0
-    here so the reserve, which picks by ability, cannot bring one in.
+    mechanic_coverage is 0 here so the reserve, which picks by ability,
+    cannot bring one in.
     """
 
     def draws(self, weights, seeds=range(40)):
@@ -130,7 +111,8 @@ class TestTheFixedLayoutFourFollowTheirDlc(unittest.TestCase):
 
 
 class TestTheContentGate(unittest.TestCase):
-    """slots._eligible - the only thing that keys levels to a DLC."""
+    """slots._eligible - the only content gate: a DLC level is eligible
+    only while its DLC is on."""
 
     def eligible(self, **kwargs):
         return {level.level_id for level in slots._eligible(_Options(**kwargs))}
@@ -186,10 +168,10 @@ class TestTheContentGate(unittest.TestCase):
 class TestTheBypassSubtraction(unittest.TestCase):
     """bypassedAbilities, and the two views it feeds.
 
-    The split is the whole point: `abilities` drives the DRAW and is
-    frozen by test_regression's goldens, `enforced_*` drives the
-    REQUIREMENT. Subtracting in the wrong place either moves every seed
-    or leaves the logic overstating what a level needs.
+    The split is the whole point: `abilities` drives the DRAW, which
+    test_regression's goldens pin, and `enforced_*` drives the REQUIREMENT.
+    Subtracting in the wrong place either changes the draw or leaves the
+    logic overstating what a level needs.
     """
 
     def test_the_bypass_table_is_exactly_the_hand_tested_eight(self):
@@ -210,9 +192,8 @@ class TestTheBypassSubtraction(unittest.TestCase):
                                  level.enforced_abilities)
 
     def test_the_draw_view_still_carries_the_bypassed_ability(self):
-        """Or every frozen plan in fixtures/plan-0.3.4.json moves.
-
-        This is why the subtraction is not simply applied to `abilities`.
+        """Otherwise the draw, which fixtures/plan-0.3.4.json pins, would
+        change. This is why the subtraction is not applied to `abilities`.
         """
         for level_id, bypassed in BYPASSES.items():
             with self.subTest(level_id):
@@ -228,9 +209,9 @@ class TestTheBypassSubtraction(unittest.TestCase):
     def test_requirements_uses_the_enforced_view_not_the_draw_view(self):
         """The wiring. A correct subtraction nothing calls is worth nothing.
 
-        Both DLC bypass shapes are covered: Kitchen Hanging Tools drops
-        Drawer, Combs drops Ordering. Every ending and the Beaten token,
-        which read separate code since fixed endings (rules.ending_abilities).
+        Every BYPASSES entry is checked, base game and DLC alike. The endings
+        (rules.ending_abilities) and the Beaten event (rules.requirements) are
+        both checked, because they read separate code.
         """
         for level_id, bypassed in BYPASSES.items():
             level = data.BY_ID[level_id]
@@ -248,18 +229,16 @@ class TestTheBypassSubtraction(unittest.TestCase):
     def test_part_requirements_use_the_enforced_view_too(self):
         """The solution and the part read SEPARATE tables.
 
-        Checking only the solution left rules.py free to read
-        level.part_abilities for the parts, and a mutation doing exactly
-        that went unnoticed - every one of the eight has at least one
-        group that declares the bypassed ability, so this is not a
-        vacuous pass.
+        Checking only the solution would leave rules.py free to read
+        level.part_abilities for the parts. Every multi-group level checked
+        here has a group declaring the bypassed ability (asserted below), so
+        this is not a vacuous pass.
         """
         tested = 0
         for level_id, bypassed in BYPASSES.items():
             level = data.BY_ID[level_id]
-            # DLC2 Combs lost its Drawer part on 2026-09-23 (solved at load,
-            # so notALocation) and has one group left: no part checks. A level
-            # whose groups are its endings is still tested, through those.
+            # A one-group level (DLC2 Combs) has no part checks; the test
+            # above covers its endings.
             if len(bases.parts_of(level)) <= 1:
                 continue
             exposed = {p for p, a in level.part_abilities.items()
@@ -276,7 +255,7 @@ class TestTheBypassSubtraction(unittest.TestCase):
             plan = [slots.Slot(level=level, instance=1, seed=-1)]
             out = rules.requirements(plan, 2, True)
             # A group that is an ending of its own is checked through that
-            # ending's location (Endings, 2026-09-28).
+            # ending's location.
             ending_of = {group: locations.ending_name(level, 1, suffix)
                          for _id, suffix, group in level.endings if group}
             for part in exposed:
@@ -326,8 +305,8 @@ class TestTheDlcAbility(unittest.TestCase):
         self.assertNotIn("DLC2", data.ALL_ABILITIES)
 
     def test_every_ability_has_at_least_one_level_that_uses_it(self):
-        """Including the DLC ones. test_tables asks this of the base twelve
-        only, so an ability with no level would go unnoticed."""
+        """Including the DLC ones (test_tables asks the same of
+        data.ALL_ABILITIES)."""
         used = {a for level in data.LEVELS for a in level.abilities}
         for ability in data.ALL_ABILITIES:
             with self.subTest(ability):
@@ -335,12 +314,12 @@ class TestTheDlcAbility(unittest.TestCase):
 
 
 class TestTheDlcIdsNeverMove(unittest.TestCase):
-    """Ids are baked into every seed already generated and into saves.
+    """Where the DLC ids sit, so an UNINTENDED shift fails here.
 
-    Frozen deliberately, on droha's call, while the DLC DRAW is left free:
-    levels.json is still being corrected, so pinning which levels a seed
-    picks would produce churn, but an id that shifts silently corrupts
-    somebody's in-flight run.
+    Ids may move between releases (the mod refuses a seed from another
+    world_version); an intended shift is re-pinned here. The DLC DRAW is not
+    pinned: levels.json still changes, and pinning which levels a seed picks
+    would only produce churn.
     """
 
     def test_the_dlc_block_sits_after_credits(self):
@@ -357,83 +336,11 @@ class TestTheDlcIdsNeverMove(unittest.TestCase):
         for level in data.LEVELS:
             per_dlc[level.dlc] += (len(locations.names_for(level, 1))
                                    * level.max_instances)
-        # 431 -> 427 on 2026-09-23: Medicine Cabinet's Jar Lid and the three
-        # Drawer Chores drawers are solved the moment the level opens, so they
-        # became notALocation. droha: "we shouldn't be sending checks for
-        # opening a level".
-        # 427 -> 425 on 2026-09-24: droha played Workbench and "Draggables
-        # For Targets" never fired, so it is notALocation; the level is then
-        # single-part, so its Tools part check (same event as Solution 1)
-        # went too.
-        # 425 -> 423 the same day: droha could not peel Fruit Stickers holding
-        # only Tidying, so Remove Stickers depends on Match Stickers too; the
-        # mutual pair is one group and the level has no part checks.
-        # 423 -> 404 on 2026-09-28: fixed endings. A part that is an ending of
-        # its own is that ending's check, and Medicine Cabinet's thirteen
-        # parts are six per colour, Mirror's eight four.
-        # 404 -> 402 the same day: Mirror is two parts, the big items and the little things (droha, 2026-09-28).
-        # 402 -> 401: Mirror's little things folded into its Solution (droha, 2026-09-28).
-        # 401 -> 385: Breadtags is just its Solution, on all eight copies
-        # (droha, 2026-09-28: "just have the solution").
-        # 385 -> 383 on 2026-09-30: Bowls' Crack and Pattern each fire with
-        # one of its two endings (droha's hand test), so they are part of the
-        # Solution.
+        # Location names per block. A change here is an id shift: re-pin
+        # deliberately and give the reason in the commit.
         self.assertEqual(383, per_dlc[""])
-        # 146 -> 149 on 2026-09-23: DLC1 Boss's Dining Room, Parking Lot and
-        # Landscape registered and solved in droha's play and were restored.
-        # 149 -> 148 the same day: Kitchen Utensils Drawers' "Drawers" check
-        # never fires (the level ends before both drawers can be shut), so it
-        # is notALocation; its contents still need Drawer.
-        # 148 -> 138: ten DLC1 drawers and cupboard doors are solved the
-        # moment the level opens (tools/probe-solved-at-load.py), so they
-        # are notALocation.
-        # 138 -> 136 on 2026-09-25: Daggers' two part checks need Drawer just
-        # as its Solution does, so droha dropped them ("it's all or nothing").
-        # 136 -> 115 the same day: Trophy Cabinet's layout does not change
-        # with the seed (droha: "dup levels that are exactly the same"), so
-        # it is drawn once and its later copies' locations are gone.
-        # 115 -> 114 on 2026-09-28: fixed endings (see above).
-        # 114 -> 111 the same day: Lunch Tray's Trays, Fossils' Drawers and
-        # Nesting Boxes' Boxes never solve in play (droha's recordings and
-        # both players' runs), so they are notALocation.
-        # 111 -> 110 on 2026-09-29: the Boss's Drawer part never fired in
-        # droha's full play of it (hand test), so it is notALocation too.
-        # 110 -> 107 on 2026-09-30: Kitchen Hanging Tools 1's Guiding Targets
-        # and 2's Draggables For Console never fired in droha's play, so they
-        # are notALocation; KHT2 is then one group, with no part check.
-        # 107 -> 105 on 2026-10-02: Trophy Cabinet's Cupboard Doors fired
-        # alone mid-level in a player's run; droha: "cupboard doors shouldn't
-        # have a check. it's a required ability." notALocation, as on Clock
-        # Cupboard and Tea Cabinet; one group left, so Items Placements' part
-        # check goes too and the level keeps its Solution (Gadgets held).
         self.assertEqual(105, per_dlc["DLC1"])
-        # 267 -> 269 on 2026-09-23: DLC2 Boss lost its Drawer Controller (it
-        # never solved, even in a full completion) and gained Locks, Compass
-        # and Knives, which droha's play showed register and solve. Ids after
-        # it moved; droha: "i do not care about seed ids moving ever" - a
-        # version mismatch just means downloading the matching mod.
-        # 269 -> 263: Material Drawers, Sticky Drawer and Combs' drawers and
-        # Robots' spring pair are solved at load, so notALocation.
-        # 263 -> 261: Junk Drawer Transforming's drawer can never be shut
-        # before the last piece (droha, played), so it is notALocation and
-        # the level is left with one merged group - no part checks.
-        # 261 -> 260: Ink Bottles' GridPuzzleBase never fires on either
-        # solution (droha, played both), so it is notALocation.
-        # 260 -> 141 on 2026-09-25: Water Glasses, Figurines and Bread Crusts
-        # are fixed-layout (data.FIXED_LAYOUT), drawn once, so their later
-        # copies' locations are gone.
-        # 141 -> 124 on 2026-09-28: fixed endings (see above).
-        # 124 -> 123 on 2026-10-02: Canapes' Cracker Positions is part of
-        # every Solution, not a check (droha: "it's not really a mini
-        # solution"), so solutionOnlyParts.
         self.assertEqual(123, per_dlc["DLC2"])
-        # 680 -> 708 on 2026-09-28: the achievement checks, appended after
-        # everything else - 18 base (Breadtags' repeats one each), 5 DLC1 and
-        # 5 DLC2 - so no earlier id moved.
-        # 708 -> 698 the same day: Sweep (Sharp Pencils, Breadtags' eight) and
-        # Path of Destruction are part checks the run already has, so 8 base.
-        # 698 -> 697: Keep Away never fired in a run with its condition met,
-        # so 7 base.
         awarded = sum(len(locations.achievement_names_for(level, 1)) * level.max_instances
                       for level in data.LEVELS)
         self.assertEqual(17, awarded)
@@ -454,9 +361,9 @@ def _dlc_slot_data(options, seed):
     """slot_data from a real generated DLC run.
 
     The golden in test_slot_data is built with options={} - both DLCs OFF -
-    so every DLC assertion over there can only ever prove a negative, and
-    data.classes_for("Distributing") had never been reached through the
-    payload the mod actually parses.
+    so every DLC assertion over there can only prove a negative, and it never
+    reaches data.classes_for("Distributing") through the payload the mod
+    parses.
     """
     from Fill import distribute_items_restrictive
     from test.bases import WorldTestBase
@@ -492,8 +399,8 @@ DLC_ONLY = {
 
 
 class TestTheFinaleFollowsTheDlcs(unittest.TestCase):
-    """droha, 2026-09-28: "if they are enabled it should randomize which
-    credits is played at the end". pool.pick_finale, seeded per world."""
+    """pool.pick_finale: any enabled DLC's finale can end the run, seeded
+    per world."""
 
     @staticmethod
     def _pick(dlc1, dlc2, seed):
@@ -527,14 +434,13 @@ class TestSlotDataCarriesTheDlc(unittest.TestCase):
     """What the mod actually receives for a DLC run.
 
     Slower than the rest of this file - it generates and fills - but still
-    seconds, and it is the only place the DLC half of the handoff is
-    exercised at all.
+    seconds, and with TestNotALocation it is the only place the DLC half of
+    the handoff is exercised.
     """
 
-    #: Was the gate's seed, 20260906, until 2026-09-27: the four
-    #: FIXED_LAYOUT levels moved under their DLC's weight
-    #: (Level.draw_source), the DLC-only draw changed, and that seed stopped
-    #: drawing DLC2 Pizza. 20260908 is the first after it that does.
+    #: A seed whose DLC-only draw includes DLC2 Pizza, the only level that
+    #: uses Distributing (test_this_seed_really_does_exercise_the_dlc_ability
+    #: says so if that stops being true).
     SEED = 20260908
 
     @classmethod
@@ -571,9 +477,9 @@ class TestSlotDataCarriesTheDlc(unittest.TestCase):
                                  sorted(classes))
 
     def test_distributing_is_minted_exactly_when_a_level_needs_it(self):
-        """The bug pool.py documents: filtering the live abilities through
-        data.ABILITIES alone dropped Distributing while the rules still
-        required it, leaving DLC2 Pizza unreachable.
+        """pool.py filters the live abilities through ALL_ABILITIES: through
+        data.ABILITIES alone, Distributing would be dropped while the rules
+        still required it, leaving DLC2 Pizza unreachable.
 
         Stated as an invariant rather than pinned to a seed that happens
         to draw Pizza - it is the only level in the table that uses the

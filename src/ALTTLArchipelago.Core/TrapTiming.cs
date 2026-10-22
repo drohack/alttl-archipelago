@@ -40,23 +40,20 @@ public enum CatReset
 /// every frame a trap is owed.
 ///
 /// A FINISHED PUZZLE MISSES BEFORE ANYTHING ELSE IS ASKED, the hold included.
-/// The hold used to come first: a trap landing as a generator went straight
-/// on found the level transitioning, was held through the whole exit, and
-/// came out the far side after the 3 s grace had run - so it reset the
-/// finished puzzle and threw the queued next slot away (the second player's
-/// 0.4.2 playtest log: Buttons, Trim Plant #2, Stamps (Randomized) #3, Clock).
+/// With the hold first, a trap landing as a finished level goes straight on
+/// finds the level transitioning, is held through the whole exit, and comes
+/// out the far side after the 3 s grace has run - resetting the finished
+/// puzzle and throwing the queued next slot away.
 ///
 /// THE CREDITS ARE NOT A PUZZLE. The goal is reported as they start, and the
 /// server's release then delivers every item left in the world, the run's own
-/// Cat Traps included; each one reset the credits (the second player's 0.4.3
-/// ending, which then threw on the way out).
+/// Cat Traps included; each one would reset the credits.
 /// </summary>
 public static class TrapTiming
 {
     /// <summary>
     /// How long a reset waits for a level's own cat (CatGrab) at most. Its
-    /// grab is gone in 1.6 to 2.3 s on all four levels (DevTools `catevent`,
-    /// 2026-09-30).
+    /// grab is gone in 1.6 to 2.3 s on all four levels (DevTools `catevent`).
     /// </summary>
     public const float CatCap = 4f;
 
@@ -64,7 +61,7 @@ public static class TrapTiming
     /// How long a started cat may take to show its paw before ours goes
     /// instead. Not the same frame: whether the paw is out is only asked on
     /// the next ones. On a seeded Shells that drew its leaf layout the cat
-    /// never came at all (tools/probe-trap-window.py, 2026-09-30).
+    /// never comes at all (tools/probe-trap-window.py).
     /// </summary>
     public const float CatStartWindow = 0.5f;
 

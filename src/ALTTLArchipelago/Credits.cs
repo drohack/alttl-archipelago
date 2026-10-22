@@ -9,20 +9,16 @@ namespace ALTTLArchipelago;
 ///
 /// Two conditions, deliberately separate:
 ///
-/// - the Credits ITEM has arrived, which is what puts the card on the track at
-///   all. Until then the run has no ending in it.
-/// - enough puzzles have been BEATEN, which is what unlocks the card.
+/// - the Credits ITEM has arrived. The card is always on the track, drawn
+///   locked (Track.AfterSetLevels); without the item it cannot be played.
+/// - the seed's goal is met - enough puzzles BEATEN, or enough stars
+///   (Checks.GoalProgress) - which is what unlocks the card.
 ///
-/// The count comes from Level Beaten tokens, granted by an event location for
-/// finishing a puzzle. The mod needs no rule of its own for this: it simply
-/// counts what arrived.
+/// Both counts come from collected locations, not received items: a Level
+/// Beaten token rides on an event location, so the server never delivers it.
 ///
-/// A SKIP now finishes a puzzle and grants that token, so a skipped puzzle
-/// does count. That reversed in 0.3.1 - the token used to be withheld so Skips
-/// could not shortcut the goal, and the price was a skipped card that could
-/// never reach its star, because the star needs every location on the slot.
-/// The shortcut is now bounded by skip_count rather than forbidden. See
-/// Checks.OnLevelComplete and the SkipCount option text.
+/// A Skip sends the whole slot, Beaten token and Solutions included, so a
+/// skipped puzzle counts toward either goal; see Skips.
 /// </summary>
 internal static class Credits
 {
@@ -35,11 +31,10 @@ internal static class Credits
     ///
     /// IT CARRIES THE CREDITS-PLAYED FLAG BACK IN, and that is not optional.
     /// Reporting the goal requires the credits to have been played, and this
-    /// method replaces the latch wholesale - so before RunState persisted the
-    /// flag, finishing a run offline, playing the credits and reconnecting
-    /// wiped the one fact the report depends on, and the goal was never sent.
-    /// The multiworld then waited forever on a slot that had genuinely
-    /// finished. Same for a relaunch between the credits and the report.
+    /// method replaces the latch wholesale - so without the flag RunState
+    /// persists, finishing a run offline, playing the credits and reconnecting
+    /// (or relaunching between the credits and the report) would wipe the one
+    /// fact the report depends on, and the goal would never be sent.
     ///
     /// Reset still clears "already reported", deliberately: the client
     /// library gives no acknowledgement, so re-sending on the next connection
@@ -80,9 +75,8 @@ internal static class Credits
     ///
     /// Told by Checks, whose level watch sees the card load (the completion
     /// event, minutes later, is only a backstop). The goal is reported as the
-    /// animation starts by design; the old log text "played to the end" said
-    /// otherwise (droha's 19:50:19 log). The credits are not a slot and hold
-    /// no checks, so this is the one thing that cares.
+    /// animation starts by design. The credits are not a slot and hold no
+    /// checks, so this is the one thing that cares.
     /// </summary>
     internal static void NotePlayed()
     {
@@ -99,8 +93,8 @@ internal static class Credits
     /// Watch for the run being won.
     ///
     /// A poll rather than a hook on the beaten token arriving, because the goal
-    /// also becomes true on a reconnect that replays the whole item list - and
-    /// the version that only reacts to new arrivals would miss it every time.
+    /// also becomes true on a reconnect that replays the whole item list, which
+    /// a hook that only reacts to new arrivals would miss.
     /// </summary>
     internal static void Tick(float dt, SlotData? slot, Connection? session)
     {

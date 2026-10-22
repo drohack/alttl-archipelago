@@ -12,7 +12,7 @@ ladder in the repo's `CLAUDE.md`.
 
 | Tool | What it checks |
 |---|---|
-| `check-docs.py` | Relative links resolve, one `<summary>` per member, no `file:line` citations in code, stated versions match the manifest |
+| `check-docs.py` | Relative links resolve, one `<summary>` per member, no `file:line` citations in code, stated versions match the manifest, comments carry no history (dates, people, release numbers, "used to") |
 | `check-devtools.py` | Every DevTools command is dispatched and documented in `docs/dev/devtools.md`, both ways |
 | `check-patches.py` | Every Harmony class is patched and every tick is called by the plugin |
 | `check-slot-defaults.py` | SlotData's defaults match the yaml option defaults |
@@ -65,14 +65,14 @@ ladder in the repo's `CLAUDE.md`.
 | `merge-levels.py` | no | Splice swept rows into levels.json |
 | `merge-drawers.py` | no | Backfill the `drawers` block onto older rows |
 | `levelsweep.py` | yes | The DevTools level sweep with the mod parked |
-| `classify-controllers.py` | no | Classify every controller; writes `docs/reference/controller-classes.tsv` |
+| `classify-controllers.py` | no | Classify every controller; `--write` updates `docs/reference/controller-classes.tsv` |
 | `check-game-facts.py` | no | Compare the level table with a dump from the running game |
 
 ## Probes (one question each, answered in game)
 
 | Tool | The question |
 |---|---|
-| `probe-forceable.py` | Does every level behave as the gate's paper plan assumes? (writes `fixtures/forceability.jsonl`) |
+| `probe-forceable.py` | Does every level behave as the gate's paper plan assumes? (writes `testserver/logs/forceability.jsonl`; copy it to `fixtures/forceability.jsonl` to update the fixture) |
 | `probe-lock-roundtrip.py` | Lock every level, give everything back: does it come back as it was? |
 | `probe-slots.py` | Can the harness handle each level of a seed, one at a time? |
 | `probe-session.py` | The same levels in one session, the way the gate plays them |
@@ -87,14 +87,14 @@ ladder in the repo's `CLAUDE.md`.
 | `probe-instance-checks.py` | Does a generator drawn twice pay out both instances? |
 | `probe-launch-count.py` | Does one harness launch produce one game? |
 | `probe-level-requirements.py` | Which controllers does each level need to complete? |
-| `probe-object-sharing.py` | Which ability gates can be bypassed? (writes `docs/reference/gate-sharing.md`) |
+| `probe-object-sharing.py` | Which ability gates can be bypassed? (writes `docs/reference/gate-sharing.md`; the earlier results are in `docs/history/gate-sharing.md`) |
 | `probe-toothless-gates.py` | Which ability gates gate nothing? (writes `docs/reference/toothless-gates.md`) |
 | `probe-occlusion.py` / `analyse-occlusion.py` | Which groups sit under another group's objects? |
 | `blocking.py` / `analyse-stuck.py` | Ability-locked objects on top of free ones; which stuck groups understate a requirement |
 | `probe-offline-goal.py` | Does a run finished offline report its goal on reconnect? |
 | `probe-skip-beaten.py` / `probe-skip-path.py` | What a Skip does on a beaten puzzle; can the harness get past an unforceable one |
 | `probe-star.py` | What the save records when a level is finished |
-| `probe-trap-window.py` / `repro-trap-freeze.py` | When a cat trap goes off: a settled puzzle, a load, a real finish that moves on without the panel, the retry panel, a level's own cat (the four `CatGrab` levels), the credits (own seed, muted, PASS/FAIL per case); the 0.3.1 trap freeze and its guard |
+| `probe-trap-window.py` / `repro-trap-freeze.py` | When a cat trap goes off: a settled puzzle, a load, a real finish that moves on without the panel, the retry panel, a level's own cat (the four `CatGrab` levels), the credits (own seed, muted, PASS/FAIL per case); the trap freeze and its guard (`docs/history/trap-freeze-repro.md`) |
 | `probe-unblock.py` / `probe-unlock.py` | Which solve stops the game blocking others; lock, grant, solve |
 | `emptysoak.py` | Hammer level loads looking for the blank-level bug |
 | `offline_test.py` / `offline-reconnect-test.py` | A run survives the server going away; Connect during an offline run |

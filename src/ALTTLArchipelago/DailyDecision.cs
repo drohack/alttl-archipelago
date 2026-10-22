@@ -6,14 +6,13 @@ namespace ALTTLArchipelago;
 /// <summary>
 /// A finished run puzzle never goes to the Daily Tidy page: the game's own
 /// decision is answered where it is made, so the daily guard's rescue never
-/// has to run (droha, 2026-10-01: "If we know what levels go there can't we
-/// just prevent those levels from doing it?").
+/// has to run.
 ///
 /// WHERE THE GAME DECIDES. Every way out of a finished level ends in
 /// LevelManager.OnLevelCompleteTweenOutComplete(LevelInterface), the tween
 /// callback of TransitionLevelOut: the game's straight-on route and the
 /// retry panel's Continue alike. From the interop xref cache and the
-/// function's machine code (2026-10-01) it does:
+/// function's machine code it does:
 ///
 ///     if ((li.DailyDates.Length > 0 || li is randomized) && !li.IsArchiveLevel)
 ///         StopGame(true); SetGameState&lt;DailyTidy_GameState&gt;(...);
@@ -23,9 +22,8 @@ namespace ALTTLArchipelago;
 ///
 /// The condition is IsDailyTidy's body compiled inline, which is why
 /// DailyGuard's IsDailyTidy postfix never sees it. Every generator passes it
-/// (they are randomized), so every generator finish went to the Daily page
-/// and was rescued from it: 105 times in the second player's 0.4.2 playtest. DevTools
-/// trace on the gate's seed showed it in that order on Stamps (Randomized):
+/// (they are randomized), so without this every generator finish would go to
+/// the Daily page. A DevTools trace on Stamps (Randomized) shows the order:
 /// the tween-out, get_IsArchiveLevel, StopGame(True), the Daily state.
 ///
 /// THE ONE REAL CALL IN THAT CONDITION is get_IsArchiveLevel, so it is

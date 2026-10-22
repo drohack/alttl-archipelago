@@ -8,16 +8,15 @@ namespace ALTTLArchipelago;
 /// The backstop behind AbilityLocks.HoldButtons, which turns a held state's
 /// button colliders off so no press reaches it: a press that reaches one
 /// anyway is refused (IndexIncrementTrigger.OnTriggerClicked) and logged as
-/// a warning. Refusing a press mid-handling is what left Robot 3's hearts
-/// container switched off (droha's A/B, 2026-10-01), so this line in a log
-/// says a button has a collider HoldButtons does not know about.
+/// a warning. Refusing a press mid-handling can leave a level half-changed
+/// (Robot 3's hearts container switched off), so this line in a log says a
+/// button has a collider HoldButtons does not know about.
 ///
-/// ONLY THE PRESS, NOT THE STATE. The first builds also refused
-/// IndexedAttribute.Next, Prev and SetIndex. The game sets states itself: Robot
-/// 8's head by SetIndex every frame, which the hold kept at 0 until Ordering
-/// came, and the state change it then fired mid-level left Robot 3's hearts
-/// container switched off, so no heart would go in (DevTools trace, droha's
-/// A/B, 2026-10-01).
+/// ONLY THE PRESS, NOT THE STATE: IndexedAttribute.Next, Prev and SetIndex
+/// are left alone, because the game sets states itself. Robot 8's head is set
+/// by SetIndex every frame; holding it at 0 until Ordering came would fire a
+/// state change mid-level that leaves Robot 3's hearts container switched
+/// off, so no heart would go in (DevTools trace).
 ///
 /// Its own patch class, so a game update that renames this costs only this.
 /// </summary>

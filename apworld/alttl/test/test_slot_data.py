@@ -48,10 +48,8 @@ def _build() -> dict:
 #: What the golden stores instead of the real world_version.
 #:
 #: The version changes every release and the golden does not otherwise, so
-#: pinning the real value would fail this test on every single bump and make
-#: "regenerate the golden" a step in the release process that someone will
-#: eventually forget - which is exactly what happened the first time, on
-#: 0.3.3, with CI going red on a release whose artifacts were fine.
+#: pinning the real value would fail this test on every bump and make
+#: "regenerate the golden" a release step someone will eventually forget.
 #:
 #: The golden exists to catch drift in the SHAPE and CONTENT of the payload.
 #: That world_version is present and correct is pinned separately by

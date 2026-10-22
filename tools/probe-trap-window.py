@@ -7,6 +7,7 @@ Prints one line per step and a verdict per case (PASS/FAIL against what the
 mod should do), ends with a summary line, and writes every trap line to
 testserver/logs/trap-window.txt. About 5 minutes. The game is closed first and
 at the end; the player's files are snapshotted and put back (harness_env).
+It starts its own MultiServer and stops at once if the AP port is taken.
 
 THE SEED IS ITS OWN. Base game, 10 puzzles, generators only, every ability
 and the Credits item held from the start, levels_to_beat 1 and no traps in
@@ -19,12 +20,11 @@ two-solution one (it stops on the retry panel).
 THE CASES
 - A: a trap in a settled puzzle springs.
 - B: a trap sent just before a level reload is HELD through the load and
-  springs on the far side (the 0.3.1 freeze guard).
+  springs on the far side (the mod's freeze guard).
 - C: a REAL finish (`solve:`, which raises the game's own event; `complete`
-  never gave a real post-level state) of a straight-on generator, a trap sent
-  the moment LevelComplete is logged. It must miss: in the second player's
-  0.4.2 playtest such traps were held through the exit, came out after the
-  3 s grace, and reset the finished puzzle.
+  does not give a real post-level state) of a straight-on generator, a trap
+  sent the moment LevelComplete is logged. It must miss: held through the
+  exit, it would come out after the 3 s grace and reset the finished puzzle.
 - D: a trap sent 6 s after a finish that left the retry panel up. It must
   miss: nothing is played until a restart launches the puzzle again.
 - F: a trap on each level with its own cat that takes things (CatGrab:
@@ -39,9 +39,9 @@ THE CASES
   comes: ours then, and the same reset. Screens per level, shoved / paw /
   after: %TEMP%/claude-trapcat-<index>-<stage>.png; delete after reading.
 - E: a trap sent while the credits play. It must miss: the goal's release
-  delivered a run's own traps there and reset the credits (the second
-  player's 0.4.3 ending, which then threw). The camera repaints during the
-  credits are recorded too; with the fix there should be none.
+  can deliver a run's own traps there, and one that sprang would reset the
+  credits. The camera repaints during the credits are recorded too; there
+  should be none.
 """
 import importlib.util
 import os
@@ -62,9 +62,8 @@ handtest = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(handtest)
 
 ROOT = e2e.REPO
-# A run artifact, kept out of the tree's docs: the verdict lines above are
-# what a run is judged by, and docs/history/trap-window.md is the 2026-09-13
-# record of the first version.
+# A run artifact, kept out of the tree's docs: the verdict lines are what a
+# run is judged by.
 OUT = os.path.join(ROOT, "testserver", "logs", "trap-window.txt")
 YAML_DIR = os.path.join(ROOT, "testserver", "yaml-trapwindow")
 OUT_DIR = os.path.join(ROOT, "testserver", "out-trapwindow")
@@ -74,8 +73,8 @@ TRAP = "Cat Trap"
 BACKGROUND = "Background Change Trap"
 CREDITS_INDEX = 84
 
-#: One solution: they move on without the panel, by the panel's route since
-#: 2026-10-01 (Core AfterPuzzleRoute; the game's own straight-on before).
+#: One solution: they move on without the panel, by the panel's route (Core
+#: AfterPuzzleRoute).
 ONE_SOLUTION_GENERATORS = {997, 998, 996, 12, 70, 58, 73, 69, 62, 75, 1000, 28}
 #: Two solutions: the retry panel after the first. Not Books (Randomized),
 #: whose controllers change with the seed.
@@ -90,10 +89,11 @@ RESOLVED = ["cat(s) reset the puzzle", "cat(s) found nothing", "cat(s) arrived"]
 CAT_GRAB_LEVELS = {9: "Stamps", 32: "Place Setting", 62: "Shells", 1016: "MerryMess_Crackers"}
 
 #: A generator: launched seeded it can draw its leaf layout, where its cat
-#: never comes (2026-09-30), so ours going instead passes there too.
+#: never comes, so ours going instead passes there too.
 CAT_MAY_NOT_COME = {62}
 
-#: Unity's own log: the game's exceptions land here, never in LogOutput.log.
+#: Unity's own log: the game's exceptions always land here, and in
+#: LogOutput.log only when BepInEx.cfg sets WriteUnityLog.
 PLAYER_LOG = os.path.join(os.environ.get("USERPROFILE", ""), "AppData", "LocalLow",
                           "maxinferno", "A Little To The Left", "Player.log")
 
@@ -126,8 +126,8 @@ def layout(log, tag):
 
 def settled_layout(log, tag, seconds=12.0):
     """The layout once it stops changing: read every second until two readings
-    agree. Shells' leaves are still flying into their rows 2.5 s after a reset,
-    which read as 5 pieces not put back (2026-09-30; droha saw them back)."""
+    agree. Shells' leaves are still flying into their rows 2.5 s after a
+    reset."""
     last = layout(log, f"{tag}-0")
     end = time.time() + seconds
     n = 0
@@ -425,10 +425,10 @@ def main():
             findings["C: trap at a straight-on finish"] = traps(text)
             findings["C: where the run went"] = lines(
                 text, r"navigation: |daily guard|checks: now playing|track: slot ")
-            # A miss either way: on 2026-09-29 the pre-fix build found no level
-            # here (the exit had torn it down); the playtest's resets did not
-            # reproduce against a local server, so Core TrapTimingTests holds
-            # the ordering that caused them.
+            # A miss either way ("too late", or "found nothing" once the exit
+            # has torn the level down). A reset of the finished puzzle does
+            # not reproduce against a local server, so Core TrapTimingTests
+            # holds the ordering that causes it.
             results["C"] = verdict(text, ["too late", "found nothing"], "reset the puzzle")
 
             # --- D: the retry panel, well after the grace ----------------

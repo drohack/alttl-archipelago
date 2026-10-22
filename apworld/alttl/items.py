@@ -1,7 +1,8 @@
 """The item table.
 
-IDs ARE POSITIONAL AND MUST NEVER MOVE - same rule as locations, same reason.
-Append only.
+Ids are positional in _ALL_NAMES. They may move between releases: the mod
+refuses a seed from another world_version. New names are appended so existing
+ids stay put when nothing forces a move.
 
 Item names carry no numbers. "Skip", never "Skip x3"; the amounts that matter
 travel in slot_data, so ids stay identical whatever a player's yaml says.
@@ -22,7 +23,8 @@ PROGRESSIVE_PACK = "Progressive Puzzle Pack"
 
 #: Unlocks the credits card. Its own item rather than riding the last pack, so
 #: it can arrive from any world at any point; the card still stays locked until
-#: enough puzzles are beaten, which is what actually gates the goal.
+#: the goal's count is met (puzzles beaten, or stars under Collect Stars),
+#: which is what actually gates the goal.
 CREDITS_ITEM = "Credits"
 
 #: Clears a puzzle. Logic-neutral - packs arrive from the multiworld rather
@@ -44,43 +46,26 @@ HINT_PAGE = "Hint Page"
 
 ABILITY_ITEMS: List[str] = list(data.ABILITIES)
 
-#: Abilities the DLCs introduce. Appended after every base item name below,
-#: never merged into ABILITY_ITEMS: that list sits in the middle of the id
-#: sequence, so a thirteenth name inside it would move Cat Trap, Background
-#: Change Trap and Hint Page down one and repoint every seed in flight.
+#: Abilities the DLCs introduce. Appended after the base item names in
+#: _ALL_NAMES rather than merged into ABILITY_ITEMS, which sits mid-sequence:
+#: a name added there would move every id after it.
 DLC_ABILITY_ITEMS: List[str] = list(data.DLC_ABILITIES)
 
 #: Recolours every backdrop in the game - the puzzle, the pause screen and the
 #: level select - using the game's own palette so the result never looks
-#: foreign.
-#:
-#: ONE ITEM, NOT TWO. This was "Level Background" and "Menu Background", two
-#: filler items doing almost the same thing, and the level select was not
-#: covered at all. droha asked for them merged and named as what they actually
-#: are: the puzzle backdrop can land on a colour close to the pieces and hide
-#: them, which is a trap and, in droha's words, "still funny".
+#: foreign. A trap because the puzzle backdrop can land on a colour close to
+#: the pieces and hide them.
 BACKGROUND_TRAP = "Background Change Trap"
 
 #: Spent from the pause menu to put every backdrop back to the game's own
-#: colour. droha, 2026-09-25: a way to undo the traps above, "but it's not
-#: automatic. you know when you're doing it." Half of the filler left after
-#: the traps and the Hint Pages (droha, 2026-09-28), and what
-#: get_filler_item_name hands out. Its name goes last in _ALL_NAMES (ids are
-#: positional).
+#: colour: the deliberate undo for Background Change Traps. The filler that
+#: pool.filler_sequence and get_filler_item_name hand out.
 BACKGROUND_RESET = "Background Reset Token"
 
-#: Filler that actually does something.
-#:
-#: This list used to read Title Theme, Colour Scheme and Daily Badge, and all
-#: three were names with no code behind them - about three quarters of a
-#: default seed paid out in items that did nothing at all. They are deleted
-#: rather than kept alongside this one, because filler that does nothing
-#: dilutes filler that does.
-#:
-#: What this list feeds is the id table: every id after it is positional in
-#: _ALL_NAMES (see the note there), so it stays a LIST even holding one name.
-#: The filler Archipelago asks for beyond the pool is pool.filler_sequence,
-#: which hands out Background Reset Tokens.
+#: The Background Change Trap's span of the id sequence: a list, though it
+#: holds one name, because it sits at a fixed place in _ALL_NAMES. Despite the
+#: name, classification() makes it a trap; the filler Archipelago asks for
+#: beyond the pool is BACKGROUND_RESET (pool.filler_sequence).
 FILLER_ITEMS: List[str] = [
     BACKGROUND_TRAP,
 ]
@@ -99,8 +84,8 @@ STAR_TOKEN = "Star"
 
 #: Names a player can use anywhere a single item name works - !hint,
 #: start_inventory, item_links, plando. Without them Archipelago supplies only
-#: "Everything", so there was no way to say "any ability", which with twelve
-#: ability items is the group someone actually reaches for.
+#: "Everything", and "any ability" is the group someone actually reaches
+#: for.
 #:
 #: Built from the same lists the pool is, so a new trap or ability joins its
 #: group without anyone remembering to add it here.
@@ -116,22 +101,11 @@ _ALL_NAMES: List[str] = (
     + ABILITY_ITEMS
     + TRAP_ITEMS
     + FILLER_ITEMS
-    # Appended last, and new names must keep being appended last. Ids are
-    # positional: slipping HINT_PAGE in beside SKIP where it reads better would
-    # renumber every ability, trap and filler after it and silently repoint
-    # every seed already in flight.
-    #
-    # Note that dropping a name from FILLER_ITEMS above does exactly that to
-    # HINT_PAGE - it sits after them, so shortening that list by one moves its
-    # id down by one. That is why world_version is bumped alongside; there is
-    # no way to shrink an earlier list and leave later ids alone.
+    # From here on, names in the order they were added. A change to any list
+    # above moves every id after it, which a new release may do
+    # (world_version changes with it).
     + [HINT_PAGE]
-    # DLC abilities last, after every base name. Ids are positional, so this
-    # is the only place a new ability can go without moving an existing id.
     + DLC_ABILITY_ITEMS
-    # Appended after the DLC abilities, 2026-09-27. A future DLC ability
-    # would go before it and move it one id; ids may move between versions
-    # (the mod refuses a seed from another world_version).
     + [BACKGROUND_RESET]
 )
 
@@ -160,29 +134,12 @@ def classification(name: str) -> ItemClassification:
     return ItemClassification.filler
 
 
-#: The smallest a pack may be. A run must not begin on a single puzzle that an
-#: unlucky ability draw can lock, so this is the floor on the size itself.
-#:
-#: IT IS A FLOOR ON THE SIZE, NOT A SEPARATE OPENING. It used to be the latter:
-#: the free opening was held at 4 while the packs widened past it, so a default
-#: run opened 4 and then handed out 6 at a time. droha, seeing that: "the packs
-#: should all be the same size, the 4 minimum open just means they have
-#: something to do in 4 levels at the start, not that the starting levels in a
-#: pack are all completable." The guarantee is kept by raising the SIZE to this
-#: floor and letting the opening equal it, so every block matches.
+#: The smallest a pack may be, so a run never begins on one puzzle an unlucky
+#: ability draw can lock. A floor on the pack SIZE; the free opening is one
+#: pack, so it inherits the floor.
 MIN_OPENING = 5
 
-#: Packs used to WIDEN as the run went on - "every N packs, the next one is a
-#: puzzle wider" - so a 40-puzzle run unlocked 4, 4, 4, 5, 5, 6, 6, 6. That was
-#: chosen to fit the cap below while starting gently, and it was the wrong
-#: trade: a pack is supposed to be a guarantee, and "four puzzles, usually"
-#: is not one. droha put it plainly - packs should be uniform, and if the size
-#: has to change for generation to work then change the SIZE, not the shape.
-#:
-#: So the ramp is gone. When the requested size needs more packs than the cap
-#: allows, every pack grows by the same amount instead, and only the last one
-#: is short because a run rarely divides evenly.
-
+#: The pack-count cap: round(puzzles x PACKS_PER_PUZZLE), at most MAX_PACKS.
 PACKS_PER_PUZZLE = 0.18
 MAX_PACKS = 14
 
@@ -194,10 +151,9 @@ def _pack_cap(puzzle_count: int) -> int:
 def _schedule(puzzle_count: int, pack_size: int, opening: int) -> List[int]:
     """Cumulative boundaries for uniform packs of `pack_size` after `opening`.
 
-    Callers now pass `opening == pack_size`, so every block is the same width.
-    The parameter survives because the two are conceptually different - the
-    opening is free and the packs are earned - and collapsing them into one
-    argument would hide that from the next reader.
+    Callers pass `opening == pack_size`, so every block is the same width. The
+    parameter stays separate because the two mean different things: the
+    opening is free and the packs are earned.
     """
     out = [min(opening, puzzle_count)]
     while out[-1] < puzzle_count:
@@ -212,21 +168,13 @@ def pack_boundaries(puzzle_count: int, pack_size: int) -> List[int]:
     k packs are held. packs_needed and pack_count both read this, so "which
     slot does this pack open" and "how many packs exist" cannot drift apart.
 
-    EVERY PACK IS THE SAME SIZE. That is the whole point of a pack - it is a
-    guarantee about how much the run opens up, and a guarantee that varies is
-    not one. The only short pack is the last, because a run rarely divides
-    evenly, and that one is the remainder rather than a choice.
+    Every pack is the same size, and the free opening is one of those blocks:
+    a pack is a guarantee about how much the run opens up. Only the last block
+    is short, as the remainder.
 
-    The cap below is real and has to be respected, so when the requested size
-    would need more packs than the run can carry, the SIZE grows - uniformly,
-    for every pack - until it fits. A player who asks for packs of 2 in a
-    40-puzzle run gets packs of 6, not packs of 2, 4, 6, 8, 10.
-
-    THE FREE OPENING IS ONE OF THOSE BLOCKS, not an exception to them. It used
-    to be pinned at MIN_OPENING while the packs widened around it, which is how
-    a default run came out 4, 6, 6, 6 ... 3 and read as a bug. The opening
-    follows the size now, including through the widening below, so the only
-    short block is the remainder.
+    The size is at least MIN_OPENING, and when the requested size would need
+    more packs than the cap allows (_pack_cap), the size grows uniformly until
+    it fits: a 130-puzzle run with packs of 5 gets packs of 9.
     """
     cap = _pack_cap(puzzle_count)
 
@@ -251,12 +199,10 @@ def pack_boundaries(puzzle_count: int, pack_size: int) -> List[int]:
 def opening_size(puzzle_count: int, pack_size: int) -> int:
     """How many puzzles are open before any pack arrives.
 
-    Read off pack_boundaries rather than recomputed, and that matters: the
-    opening is the WIDENED size now, so `max(pack_size, MIN_OPENING)` is wrong
-    whenever the cap forces packs to grow. Two callers had that expression
-    inline - pool.py's ability-granting window and slots.py's solvable-opening
-    claim - and both would have believed a 79-puzzle run opens 5 when it opens
-    6, seeding the run's difficulty against the wrong window.
+    Read off pack_boundaries rather than recomputed: the opening is the
+    widened size, so `max(pack_size, MIN_OPENING)` is wrong whenever the cap
+    forces packs to grow. pool.py's ability-granting window and slots.py's
+    solvable opening both read this.
     """
     return pack_boundaries(puzzle_count, pack_size)[0]
 

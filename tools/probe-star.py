@@ -1,7 +1,7 @@
 """Measure what the game records in the save when a level is finished.
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-star.py
-    py -3.13 tools/probe-star.py --setup-only   serve a seed, droha plays
+    py -3.13 tools/probe-star.py --setup-only   serve a seed, a person plays
     py -3.13 tools/probe-star.py --dump         read the save back out
     py -3.13 tools/probe-star.py --save         same, offline, no game needed
 
@@ -10,9 +10,13 @@ with nothing gated, launches, then for one plain level per source (generator,
 base, archive) boots it, forces every controller solved through the game's own
 dispatcher, and dumps the save before and after. Prints both rows per level.
 
-The base and archive levels are the CONTROL: droha confirmed those star
-correctly, so if they do not come out solved the method did not work and the
-generator row means nothing. Two earlier readings were discarded that way.
+The default run and --setup-only close the game and delete every save_ap_*
+file in the save folder (harness_env.mod_files), and leave the server running
+on the hand-test port.
+
+The base and archive levels are the CONTROL: they star correctly in play, so
+if they do not come out solved the method did not work and the generator row
+means nothing.
 
 `solved` is the column that matters - the star draws only on a solved level.
 `found`, `completed`, `store` and `solutionsInSave` say why it moved or not.
@@ -33,9 +37,10 @@ OUT_DIR = os.path.join(e2e.REPO, "testserver", "out-star")
 TSV = os.path.join(e2e.GAME, "BepInEx", "alttl-unlocks.tsv")
 LEVELS = os.path.join(e2e.REPO, "apworld", "alttl", "data", "levels.json")
 
-#: How many controller slots to force solved per level. Comfortably more than
-#: any level in the table has; solving past the end matches nothing and logs
-#: that it matched nothing.
+#: How many controller slots to force solved per level. Fewer than the
+#: largest plain level has (MedicineCabinet), which this leaves part solved;
+#: solving past the end of a smaller one matches nothing and logs that it
+#: matched nothing.
 SOLVE_SLOTS = 12
 
 #: Everything open. The star is a base-game display question and has nothing
@@ -101,8 +106,8 @@ def save_report():
 
     Needs no game running and no DevTools, so it works after a session has
     ended. `solutions` is the arrangements actually found; `numSolutions` is
-    how many the level has. An empty `solutions` on a level that was beaten is
-    the symptom droha reported as an empty completion star.
+    how many the level has. An empty `solutions` on a level that was beaten
+    shows as an empty completion star.
     """
     levels = {l["levelId"]: l.get("source") for l in
               json.load(open(LEVELS, encoding="utf-8"))["levels"]}
@@ -146,7 +151,7 @@ def save_report():
 
 
 def dump_only():
-    """Read the save back out of a game droha is already playing.
+    """Read the save back out of a game a person is already playing.
 
     Prints every level that has banked at least one solution, which is the
     set they just played, with the source beside it.

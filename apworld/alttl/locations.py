@@ -1,9 +1,8 @@
 """The location table.
 
-IDs ARE POSITIONAL AND MUST NEVER MOVE. They are derived from the order this
-module builds names in, and that order is part of the datapackage checksum
-every client verifies. Appending is safe; inserting, reordering or renaming
-breaks every seed already in flight.
+Ids are positional: they follow the order _build produces names in. They may
+move between releases (the mod refuses a seed from another world_version);
+_build's order keeps them still where it can.
 
 The table is static: it covers every location any yaml could ever produce, not
 the ones a particular seed uses. Archipelago's location_name_to_id is a
@@ -14,7 +13,7 @@ location.
 Names are content-based rather than positional - "Medicine Cabinet - Blue
 Bottles", not "Slot 07 - Part 3" - because slot 7 holds a different puzzle in
 every seed. Position is carried per-seed by extend_hint_information instead,
-so a hint reads "... at Medicine Cabinet - Blue Bottles in droha's World at
+so a hint reads "... at Medicine Cabinet - Blue Bottles in <player>'s World at
 Pack 2, puzzle 4".
 """
 
@@ -64,7 +63,7 @@ def achievement_names_for(level: data.Level, instance: int) -> List[str]:
 
 def ending_name(level: data.Level, instance: int, suffix: str) -> str:
     """One ending's location: "Spoons - Solution: Stacked", or numbered
-    ("Books (Randomized) - Solution 2") on a generated puzzle."""
+    ("Solution 2") for a level with no ending table."""
     return f"{instance_tag(level, instance)} - {suffix}"
 
 
@@ -75,10 +74,8 @@ def ending_names_for(level: data.Level, instance: int) -> List[str]:
 def names_for(level: data.Level, instance: int) -> List[str]:
     """The real, checkable locations one instance of a level contributes.
 
-    One per distinct solution, always. Plus one per controller group, but only
-    when the level has more than one - on a single-group level the group check
-    and the first solution check are the same event, so minting both would
-    double count.
+    One per ending, always, plus one per group in level.part_locations (only
+    on a level with more than one group; see Level.part_locations).
     """
     out = ending_names_for(level, instance)
     if level.has_parts:
@@ -89,22 +86,17 @@ def names_for(level: data.Level, instance: int) -> List[str]:
 def _build() -> List[str]:
     """Every location name any yaml could produce, in id order.
 
-    BASE CONTENT, THEN CREDITS, THEN DLC - and the odd-looking placement of
-    Credits is the whole point. It used to be appended after every level, so
-    adding 62 DLC levels ahead of it would have pushed it 413 places down and
-    moved the one id that every seed in flight uses to finish. Putting the DLC
-    block after it instead makes the whole change a pure append: all 432 ids
-    the pre-DLC table handed out still mean exactly what they meant.
+    Base content, then Credits, then DLC, then achievements, so the base
+    game's ids (Credits included) do not move when DLC levels or achievements
+    are added.
 
     Within each block, ordered by the game's own level index, so the sequence
-    is stable against anything we might later change about display names or
-    sorting. DLC indices start at 1100, well past the base game's highest at
-    1022, so the two blocks do not interleave anyway - the split is about
-    where Credits sits, not about the levels.
+    does not depend on display names. DLC indices start at 1100, past the base
+    game's highest (1022), so the blocks do not interleave anyway; the split
+    is about where Credits sits.
     """
     base: List[str] = []
     dlc: List[str] = []
-    # Achievements last of all (2026-09-28), so adding them moved no id.
     awarded: List[str] = []
     for level in sorted(data.LEVELS, key=lambda l: l.level_index):
         target = dlc if level.dlc else base
@@ -124,11 +116,10 @@ LOCATION_NAME_TO_ID: Dict[str, int] = {
 def _name_groups() -> Dict[str, Set[str]]:
     """One group per puzzle, plus one per source.
 
-    WHY THIS IS WORTH HAVING. A run carries up to 432 location names, and
-    without groups a player wanting to exclude a puzzle they dislike has to
-    list every solution and part of it by hand. Archipelago resolves these for
-    `exclude_locations` and `priority_locations` itself - LocationSet sets
-    `convert_name_groups` - so naming the puzzle is the whole implementation.
+    Without groups, a player excluding a puzzle they dislike has to list every
+    solution and part of it by hand. Archipelago resolves these for
+    `exclude_locations` and `priority_locations` itself (LocationSet sets
+    `convert_name_groups`), so naming the puzzle is the whole implementation.
 
     Keyed by the puzzle's DISPLAY name, which is what a player sees on the
     card and in the spoiler. A generator drawn several times has an instance
@@ -150,22 +141,19 @@ def _name_groups() -> Dict[str, Set[str]]:
     return groups
 
 
-#: How a source is spelled to a player. str.capitalize() lowercases everything
-#: after the first character, so "dlc1" came out "Dlc1" and "dlc2" "Dlc2" -
-#: group names a player types into exclude_locations by hand, in a game whose
-#: own installer calls them DLC1 and DLC2.
+#: How a source is spelled to a player, where str.capitalize() would get it
+#: wrong: the game's own installer calls them DLC1 and DLC2, not "Dlc1".
 _SOURCE_DISPLAY: Dict[str, str] = {"dlc1": "DLC1", "dlc2": "DLC2"}
 
 
 def _source_group_names(source: str) -> List[str]:
     """The group keys one source contributes, preferred spelling first.
 
-    BOTH spellings are emitted for the two DLC sources, and the legacy one is
-    kept on purpose. Name groups are resolved out of a player's yaml, so a
-    yaml already written against "Dlc1" would silently stop matching - and a
-    group name that resolves to nothing is not an error in Archipelago, it is
-    an empty set, which looks exactly like an exclusion that worked. The alias
-    costs one dict entry and cannot break anyone.
+    Both spellings are emitted for the two DLC sources ("DLC1" and "Dlc1"),
+    so a yaml naming either resolves. Archipelago rejects a location option
+    naming something that is neither a location nor a group
+    (Options.VerifyKeys.verify), so without the alias a yaml written against
+    "Dlc1" would fail to generate.
     """
     pretty = _SOURCE_DISPLAY.get(source, source.capitalize())
     legacy = source.capitalize()

@@ -73,9 +73,8 @@ internal static class GameDisplay
     /// the save still naming the old index, and the save is the one the game
     /// reads at startup - so the next launch would undo this.
     ///
-    /// Fullscreen is left exactly as it is. The size was the complaint; the
-    /// window mode is the player's to set, and a guard that quietly changed
-    /// it would be the same kind of bug wearing different clothes.
+    /// Fullscreen is left exactly as it is: the window mode is the player's to
+    /// set.
     /// </summary>
     internal static void Apply(SettingsMenu menu, int index, int width, int height)
     {
@@ -104,18 +103,13 @@ internal static class GameDisplay
     ///
     /// CHANGING THE SIZE COSTS THE FOREGROUND. Unity rebuilds the window for
     /// the new resolution and Windows hands focus to whatever was behind it,
-    /// so correcting the size a few seconds into the boot dropped the game
-    /// behind whatever else was open. droha: "the game always opens up in
-    /// the background for some reason?" Measured on a fresh launch - the
-    /// game held the foreground at eight seconds and had lost it to an
-    /// Explorer window by twelve, which is exactly when the correction
-    /// lands.
+    /// so correcting the size a few seconds into the boot drops the game
+    /// behind whatever else is open.
     ///
-    /// A fix for damage this class does, so it is this class's to repair.
     /// Windows only grants SetForegroundWindow to a process that already
-    /// holds it, which is true here: the game was in front a moment ago and
-    /// the resize is its own doing. If the rules refuse, the call does
-    /// nothing and the worst case is what happens today.
+    /// holds the foreground, which is true here: the game was in front a
+    /// moment ago and the resize is its own doing. If the rules refuse, the
+    /// call does nothing and the game is left behind, as without it.
     /// </summary>
     private static void KeepFocus()
     {

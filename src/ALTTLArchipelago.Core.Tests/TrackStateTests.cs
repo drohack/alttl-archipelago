@@ -90,8 +90,8 @@ public class TrackStateTests
     [Fact]
     public void APayloadWithNoBoundariesFallsBackToTheOpening()
     {
-        // A generator too old to send them. Opening everything would hand the
-        // player the whole run; opening nothing would strand them.
+        // Opening everything would hand the player the whole run; opening
+        // nothing would strand them.
         var data = Seed(12);
         data.PackBoundaries.Clear();
         data.PackSize = 4;

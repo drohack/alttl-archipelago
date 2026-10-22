@@ -7,10 +7,8 @@ namespace ALTTLArchipelago;
 /// <summary>
 /// No Steam achievements and no Steam stats while this mod is loaded.
 ///
-/// droha, 2026-09-26: the second player got Steam achievements playing the run's credits,
-/// and "we should never send any steam achievements when archipelago mod is
-/// enabled". A run replays the game out of order, with skips, admin sends and
-/// cat traps, so nothing it does says what the achievement claims.
+/// A run replays the game out of order, with skips, admin sends and cat
+/// traps, so nothing it does says what the achievement claims.
 ///
 /// STOPPED AT STEAMWORKS, which is every route. The interop's own caller
 /// counts: SteamUserStats.SetAchievement has ONE caller in the game
@@ -20,8 +18,8 @@ namespace ALTTLArchipelago;
 /// AchievementManager.SetAchievementMet (43 callers), is stopped too, so its
 /// local "achieved" flag stays honest and the log can name what was held back.
 ///
-/// On unless [Steam] AllowAchievements is set; the default is to block, as
-/// droha asked, whether or not a run is connected.
+/// On unless [Steam] AllowAchievements is set; the default is to block,
+/// whether or not a run is connected.
 /// </summary>
 [HarmonyPatch]
 internal static class SteamAchievements
@@ -37,7 +35,7 @@ internal static class SteamAchievements
     {
         // A CHECK FIRST, whatever Steam is allowed. Every award goes through
         // here, including one the player's profile already holds (Exacting
-        // Eggs, 2026-09-28), so a run with `achievements` on sees them all.
+        // Eggs), so a run with `achievements` on sees them all.
         string id = "";
         try { id = achievement?.m_eAchievementID.ToString() ?? ""; }
         catch { id = ""; }
@@ -48,8 +46,7 @@ internal static class SteamAchievements
         }
 
         if (!Blocked) return true;
-        // The id when the name is empty: one award in the 0.4.2 playtest
-        // logged as '' because its name was.
+        // The id when the name is empty, so an unnamed award does not log as ''.
         string name;
         try { name = achievement?.m_strName ?? ""; }
         catch { name = ""; }
@@ -94,10 +91,9 @@ internal static class SteamAchievements
     /// Every achievement earnable in the run, whatever the Steam profile holds.
     ///
     /// The game copies the profile's unlocks into each AchievementData's
-    /// m_bAchieved, and a checker may skip one already met. droha, 2026-09-28:
-    /// "we need the achievements to not care about what the user has". (Keep
-    /// Away, which looked like that, stayed silent with the flag cleared too,
-    /// and is left out of the checks for it.)
+    /// m_bAchieved, and a checker may skip one already met, which would make
+    /// its check depend on the player's profile. (Keep Away stays silent with
+    /// the flag cleared too, and is left out of the checks for it.)
     ///
     /// Only the in-memory flag: SetAchievementMet is stopped above, so nothing
     /// sets it back or reaches Steam. Cleared at every slot entry, restarts

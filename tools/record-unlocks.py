@@ -16,12 +16,9 @@ group's timeline and a candidate edge: the group solved most recently before
 it opened. A group open from the first poll has no candidate - nothing had to
 come first.
 
-WHY. Every probe that tried to answer "what gates this group" without a player
-was wrong at least once - on 2026-09-23 occlusion put Tupperware Nesting's
-lids inside Stack 1, a forced-solve sweep said nothing unlocked them, and
-droha found by playing that they appear after the food. The player's order is
-the truth; this only writes down WHEN each group opened, so the edge comes
-from real play instead of from a guess.
+The player's order is the truth for "what gates this group"; probes that
+guess it without a player (occlusion, forced solves) can be wrong. This only
+writes down WHEN each group opened during real play.
 
 WHAT IT CANNOT SEE: a group that is touchable but physically covered (the
 chalk behind a drawer read touchable the whole time). So after each level ask
@@ -61,9 +58,8 @@ SOLVED = re.compile(r"\]\s+\[\d+\] (.+?) type=\S+ solved=(True|False)")
 def snapshot(log):
     """{group: (total, stuck, done)} and {group: solved}, from one poll.
 
-    Everything logged since the last poll is KEPT and returned. The first
-    version discarded it before polling, which threw away the game's own
-    LevelComplete line and recorded the level the mod navigated to next.
+    Everything logged since the last poll is KEPT and returned, so the game's
+    own LevelComplete line is seen before the mod navigates to the next level.
     """
     text = log.new()
     e2e.dev("reachable", settle=0.6)
@@ -100,12 +96,10 @@ def boot(log, index):
 
     FROM THE TITLE, because booting while the game still shows a FINISHED
     level loads it twice: switching back to gameplay from the completion
-    screen acts as a retry. Measured 2026-09-23 - every boot from the title
-    or from a level in progress came out as one level; both boots from a
-    finished level came out as two. `dedupe` could get the count to one but
-    left a level that looked alive and could not be dragged ("i can kind of
-    click on them and they twitch, but i can't drag"), so it is not used
-    here: a count that is not 1 stops the sweep instead.
+    screen acts as a retry. Booting from the title or from a level in
+    progress loads one. `dedupe` can get the count to one but leaves a level
+    whose objects cannot be dragged, so it is not used here: a count that is
+    not 1 stops the sweep instead.
     """
     log.new()
     e2e.dev("menu:title", settle=3.0)
@@ -180,7 +174,7 @@ def record(log, index, label):
         if "LevelComplete " in text:
             print(f"[{label}   {t:6.1f}s] level complete", flush=True)
             # Let the completion animation play out before the next boot
-            # replaces the level - droha saw it run over the next one.
+            # replaces the level, or it runs over the next one.
             time.sleep(5.0)
             break
         if os.path.exists(STOP) or os.path.exists(STOP_ALL):

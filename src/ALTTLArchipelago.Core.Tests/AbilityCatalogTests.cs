@@ -5,15 +5,14 @@ namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
 /// The ability grouping is authored data shared across two languages: the
-/// Python apworld reads apworld/alttl/data/abilities.json, and the C# mod has
-/// it compiled into Abilities.cs because loading a file at runtime inside a
-/// BepInEx plugin is one more thing to ship and get wrong.
+/// Python apworld reads apworld/alttl/data/abilities.json, and the C# side
+/// has the ability names in Abilities.cs and the class grouping in DataTools'
+/// AbilityClasses (which the mod reads from slot_data).
 ///
 /// Two copies means drift, and drift here is silent and severe: the generator
 /// would place items the mod never applies, or gate levels the mod thinks are
 /// free. Since a cross-language derivation is not practical, a test enforces
-/// the equality instead - the same trick cw4 uses where an import cycle blocks
-/// a derivation.
+/// the equality instead.
 /// </summary>
 public class AbilityCatalogTests
 {
@@ -84,10 +83,9 @@ public class AbilityCatalogTests
     }
 
     /// <summary>
-    /// DLC abilities come after every base one, because that is what makes
-    /// adding a DLC safe: item ids are positional, so a thirteenth name
-    /// inserted among the twelve renumbers Cat Trap, Background Change Trap
-    /// and Hint Page and repoints every seed in flight.
+    /// DLC abilities come after every base one: item ids are positional, so a
+    /// thirteenth name inserted among the twelve would move every item id
+    /// after it. Pinned so an unintended move shows up.
     /// </summary>
     [Fact]
     public void EveryDlcAbilityIsAppendedAfterTheBaseTwelve()
@@ -100,8 +98,8 @@ public class AbilityCatalogTests
     }
 
     /// <summary>
-    /// The level select's strip reads alphabetically, the DLC mechanic last
-    /// (droha, 2026-09-30), while the item-id order stays as it is.
+    /// The level select's strip reads alphabetically, the DLC mechanic last,
+    /// while the item-id order stays as it is.
     /// </summary>
     [Fact]
     public void TheStripIsAlphabeticalWithTheDlcMechanicLast()

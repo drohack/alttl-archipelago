@@ -8,15 +8,14 @@ namespace ALTTLArchipelago;
 ///
 /// The game records "you have seen the colour assist prompt" and friends as
 /// booleans in the SAVE. That is fine in vanilla, where there is one save. A
-/// run gets its own file, so every new seed looked like a fresh install and
-/// asked again - and this project generates a lot of seeds.
+/// run gets its own file, so every new seed would look like a fresh install
+/// and ask again.
 ///
-/// SaveRedirect already copies the flags forward from the campaign save, which
-/// helps a player who answered them before installing the mod. droha's campaign
-/// save has every flag false, so there was nothing to copy and the prompts came
-/// back on every seed: "shouldn't that be gone once i select the option?"
+/// SaveRedirect copies the flags forward from the campaign save, which helps
+/// a player who answered them before installing the mod; a campaign save with
+/// every flag false has nothing to copy.
 ///
-/// So the mod keeps its own note instead. Answering a prompt in ANY run is
+/// So the mod keeps its own note as well. Answering a prompt in ANY run is
 /// remembered here and applied to every run after it.
 ///
 /// WHY NOT JUST WRITE THE CAMPAIGN SAVE. Because a run must never open the

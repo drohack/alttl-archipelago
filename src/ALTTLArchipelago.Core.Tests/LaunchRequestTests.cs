@@ -11,9 +11,8 @@ public class LaunchRequestTests
     [Fact]
     public void AGeneratorOutsideTheRunIsGivenASeedTheGameBuildsFrom()
     {
-        // A negative seed reads as "no seed" and the generator comes up empty:
-        // Post-It Notes (998) booted outside the run, 9 of 9 empty
-        // (2026-10-01). The old fallback gave 6 of the 20 a negative seed.
+        // A negative seed reads as "no seed" and the generator comes up empty
+        // (LaunchRequest.FallbackSeed).
         foreach (var index in Generators)
             Assert.True(LaunchRequest.FallbackSeed(index) > 0, $"level {index}");
     }
@@ -29,8 +28,8 @@ public class LaunchRequestTests
     [Fact]
     public void TheGamesOwnCallForTheFinishedGeneratorIsLeftAlone()
     {
-        // The quick gate of 2026-10-01, Stamps (Randomized) at frames 3815
-        // and 5005: "asked index=0 forceReload=False seed=-1", active=997.
+        // The game's own call on a finished Stamps (Randomized): "asked
+        // index=0 forceReload=False seed=-1", active=997.
         Assert.True(LaunchRequest.AsksForTheRunningLevel(0, false, false, 997, true));
         Assert.True(LaunchRequest.AsksForTheRunningLevel(997, false, false, 997, true));
     }
@@ -38,8 +37,8 @@ public class LaunchRequestTests
     [Fact]
     public void AReloadTheGameMeansIsStillSeeded()
     {
-        // Retry, a Cat Trap's reset, DevTools boot: forceReload (slot 4 Fruit
-        // Stickers in the same gate, "asked index=29 forceReload=True").
+        // Retry, a Cat Trap's reset, DevTools boot: forceReload (Fruit
+        // Stickers, "asked index=29 forceReload=True").
         Assert.False(LaunchRequest.AsksForTheRunningLevel(29, true, false, 29, true));
         Assert.False(LaunchRequest.AsksForTheRunningLevel(0, true, false, 997, true));
     }

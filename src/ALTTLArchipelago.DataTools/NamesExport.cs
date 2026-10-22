@@ -15,8 +15,8 @@ namespace ALTTLArchipelago.DataTools;
 /// means the generator and the mod disagree about what a check is called.
 ///
 /// Written by `dotnet run --project src/ALTTLArchipelago.DataTools -- names`;
-/// NamesExportTests fails while the committed file differs from Build(). An
-/// intentional change breaks seeds already in flight.
+/// NamesExportTests fails while the committed file differs from Build(), so an
+/// unintended change shows up and an intended one is regenerated.
 /// </summary>
 public static class NamesExport
 {
@@ -75,7 +75,10 @@ public static class NamesExport
         public string display { get; set; } = "";
         public Dictionary<string, PartEntry> parts { get; set; } = new();
 
-        /// <summary>Absent on a generated puzzle, which keeps numbered solutions.</summary>
+        /// <summary>
+        /// Absent only for a level with no endings table, which keeps numbered
+        /// solutions.
+        /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public List<EndingEntry>? endings { get; set; }
     }

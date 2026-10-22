@@ -2,33 +2,21 @@
 
 The one claim tools/offline_test.py cannot make, because it needs the pane.
 
-What is being tested is an invariant, not a repaired crash. Inventory clears
-the item list at the top of every connection ATTEMPT, which is right when the
-attempt is the start of a session and wrong when it is not - and the list is
-now written to disk as the offline cache, so it must never be briefly empty
-while a live run holds items. The clear is deferred to the first thing the NEW
-session produces, so an attempt that fails leaves the run alone.
+The invariant: Inventory's item list is written to disk as the offline cache,
+so it must never be briefly empty while a live run holds items. Its clear is
+deferred to the first thing the NEW session produces, so an attempt that
+fails leaves the run alone.
 
 PASS is: no `track: 0/` line anywhere in the attempt window, and the attempt
-visible in the log so this cannot pass by never having tried.
-
-THREE CONTROL RUNS, because the first green result meant nothing:
-
- 1. Immediate clear PLUS a recount, deliberately built. First run PASSED - the
-    test was reading only the log AFTER "connecting to localhost", and the
-    wipe is logged just BEFORE it. The evidence was inside the window the test
-    threw away. Fixed to read both windows; the same control then FAILED, as
-    it must.
- 2. The EXACT original clear, with no recount. PASSED, and that is the honest
-    answer rather than a disappointing one: nothing recounts, so nothing
-    visibly changes. There was no dramatic bug here, and the comment that
-    claimed one has been corrected.
- 3. The deferred clear that ships. PASSES.
-
-So this test detects a wipe, and is known to, because it has been shown
-failing. It is not evidence that the immediate clear broke a player's run.
+visible in the log so this cannot pass by never having tried. The test has
+been seen to fail against an immediate clear plus a recount.
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/offline-reconnect-test.py 2>/dev/null
+
+Uses the seed in testserver/out-hint: one real connection to lay down a
+cache, then an offline launch and the Connect press. Prints a PASS/FAIL line
+per check and a `Done:` summary. Runs inside harness_env, so the player's
+config and save folder are restored afterwards.
 """
 import os
 import subprocess
@@ -172,22 +160,18 @@ def main():
         say(2, before_track.split("] ")[-1])
 
         # ---- 3. open the pane and press Connect ---------------------------
-        # The server is still down. This is the press that used to empty the
-        # inventory for as long as the attempt took to fail.
-        # Both names were found by probing, not guessed, and the first guess
-        # was wrong: "Archipelago" is the LABEL on the menu entry, and press:
-        # matches GameObject names. The button is ApConnectButton, and the
-        # modal's action is the game's own "Confirm Button" in its footer.
+        # The server is still down. press: matches GameObject names, not
+        # labels: the menu entry labelled "Archipelago" is ApConnectButton,
+        # and the modal's action is the game's own "Confirm Button" in its
+        # footer.
         log.new()
         dev("press:ApConnectButton", 3.0)
         dev("press:Confirm Button", 1.0)
         out = log.wait(["connecting to localhost"], 25, 3, "the attempt")
         tried = "connecting to localhost" in out
-        # KEEP this text. Attempt() clears the inventory BEFORE it logs
-        # "connecting to localhost", so the evidence of a wipe is inside this
-        # window, not after it. The first version of this test dropped `out`
-        # on the floor and looked only at what came later - which is why a
-        # negative control with the bug deliberately put back still passed.
+        # KEEP this text. A wipe at the start of the attempt is logged BEFORE
+        # "connecting to localhost", so its evidence is inside this window,
+        # not after it.
         attempt_window = out
         say(3, "attempt started" if tried else
                "NO ATTEMPT - the pane was not reachable")

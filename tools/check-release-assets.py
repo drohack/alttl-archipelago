@@ -1,32 +1,24 @@
 """Check the three SHIPPED files, not the sources they were built from.
 
-WHY THIS EXISTS. Every other checker in this repo reads an input.
-check-version.py binds three files in the repo; package-release.py inspects
-the build directory the zip is made from; the world's tests run against the
-source folder. Nothing opened the artifacts a player downloads - which is how
-the .apworld shipped for three releases with a manifest Archipelago could not
-read, while CI stayed green the whole time.
+Other checkers read the repo or the build directory; this opens the artifacts
+a player downloads (the mod zip, the .apworld and the player yaml) in one
+folder and fails on:
 
-WHAT IT CATCHES, each one a gap the audit found:
-
-  - a release whose four versions disagree. The zip filename, the README.txt
+  - a release whose versions disagree. The zip filename, the README.txt
     inside it, the plugin DLL and the apworld each carry a version
-    independently, and nothing compared them. They agree only because one
-    package-release.py run makes them together - the documented workflow of
-    downloading the apworld from CI and building the zip locally has no such
-    guarantee.
-  - a STALE assets folder. tools/release_e2e.py defaults to release-test/,
-    refuses two zips as ambiguous, and accepts one old zip without a word. It
-    green-lit the previous release twice during 0.3.2.
-  - a .apworld whose manifest is missing its container keys, which is the bug
-    that started all this.
-  - a player yaml that is not valid YAML. Nothing has ever parsed the shipped
-    template: package-release.py copies it and both CI jobs that look like
-    they generate from it actually generate from Archipelago's own template.
-    test_player_yaml.py uses a hand-rolled line reader that never invokes a
-    YAML parser, so a tab, a flow sequence or a duplicate key would ship.
+    independently; they agree only when one package-release.py run makes
+    them together.
+  - a STALE assets folder: --expect <version> fails assets from another
+    release, --fresh fails assets older than the shipped source.
+  - a .apworld whose manifest is missing its container keys (Archipelago
+    cannot read it without "version" and "compatible_version").
+  - a player yaml that is not valid YAML, is not a mapping, names the wrong
+    game, or has a literal slot name with no placeholder.
 
-    py -3.13 tools/check-release-assets.py dist
+    py -3.13 tools/check-release-assets.py dist [--expect X.Y.Z] [--fresh]
+
+Prints the three files and every PROBLEM, then a PASS or FAIL line; exits 1
+on any problem.
 """
 import argparse
 import json
@@ -56,8 +48,8 @@ def dll_carries(blob: bytes, version: str) -> bool:
     Deliberately a CONTAINMENT check rather than a parse. Reading the version
     out of .NET metadata properly means walking the tables, and the failure
     worth catching is coarse: a stale or wrong DLL zipped under a correct
-    filename. If the DLL were 0.3.1 under an 0.3.2 name, "0.3.2" would simply
-    not be in it. The cost of the shortcut is a theoretical false pass if the
+    filename. A DLL built at X.Y.Z simply does not contain the string of a
+    different version. The cost of the shortcut is a theoretical false pass if the
     string appears coincidentally, which is worth it for a check that needs no
     dependencies and cannot itself break on an odd assembly.
     """
@@ -132,8 +124,7 @@ def check_yaml(path: pathlib.Path, problems):
     if doc.get("game") != "A Little to the Left":
         fail(problems, f"{path.name} names game {doc.get('game')!r}")
     # A hardcoded name generates one slot and collides on two. The shipped
-    # template must keep a placeholder - this is the bug droha caught by
-    # reading it, which no test could see.
+    # template must keep a placeholder.
     name = str(doc.get("name", ""))
     if "{" not in name:
         fail(problems,
@@ -153,17 +144,14 @@ SHIPPED_SOURCE = (
 def newer_than(asset: pathlib.Path):
     """Shipped source modified after `asset` was built.
 
-    WHY. --expect catches assets carrying a DIFFERENT version. It cannot
-    catch the case that actually bit on 2026-09-20: the version was still
-    0.4.0, so release-test/ agreed with the checkout perfectly, while
-    AbilityLocks.cs, Checks.cs and Plugin.cs had all moved on. The release
-    gate installed that zip and spent two dozen runs measuring a mod that
-    contained neither the reachability gate nor the ability-lock register
-    hook - the two things the runs were meant to be testing.
+    --expect catches assets carrying a DIFFERENT version; this catches
+    source that changed after the build while the version did not, so the
+    gate would test a zip without the change.
 
     mtime-based, so a fresh clone (every file stamped at checkout time)
     would report everything as newer. That is why this is opt-in behind
-    --fresh and why CI does not pass it.
+    --fresh: release_e2e.py passes it, package-release.py does not, and CI
+    does not run this tool.
     """
     cutoff = asset.stat().st_mtime
     out = []

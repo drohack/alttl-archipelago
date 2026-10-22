@@ -21,16 +21,14 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// What screen every level ends on, for all of them at once.
     ///
-    /// THE QUESTION THIS ANSWERS. droha: some levels finish on the
-    /// three-button panel - restart, pause menu, next arrow - and others drop
-    /// you straight into the next puzzle. Nobody knew whether that was the
-    /// game's own design or something the mod introduced, and guessing was
-    /// how the last three of these went wrong.
+    /// THE QUESTION THIS ANSWERS. Some levels finish on the three-button
+    /// panel - restart, pause menu, next arrow - and others drop you straight
+    /// into the next puzzle. This says which, from the game's own flags, so
+    /// the game's design and the mod's doing can be told apart.
     ///
-    /// NO LEVEL LOADING. LevelManager.AllLevelInterfaces holds every level's
-    /// interface at once, so the whole table can be read from the title
-    /// screen in one frame. Loading 111 levels to ask each one a question it
-    /// can answer while asleep would take an hour and prove the same thing.
+    /// NO LEVEL LOADING. The LevelManager holds every level's interface at
+    /// once, so the whole table can be read from the title screen in one
+    /// frame instead of loading every level.
     ///
     /// The flags, and why each is here:
     ///   PreventRetryMenu    authored per level, in the scene data
@@ -38,10 +36,10 @@ public partial class DevToolsBehaviour
     ///   ShowRetryMenu       what the game will actually do
     ///   CompleteSilently    finishes with no completion beat at all
     ///   TransitionSilently  moves on with no transition
-    ///   IsDailyTidy         the mod forces this false during a run, so a
-    ///                       daily-pool level takes a different path than it
-    ///                       does in vanilla - the one place the mod is
-    ///                       implicated
+    ///   IsDailyTidy,        the mod forces both false during a run
+    ///   IsHolidayDaily      (DailyGuard), so a daily-pool level takes a
+    ///                       different path than it does in vanilla - the
+    ///                       one place the mod is implicated
     ///
     /// Printed as TSV so it can go straight into docs/reference/ and be diffed
     /// against apworld/alttl/data/levels.json.
@@ -55,11 +53,10 @@ public partial class DevToolsBehaviour
             return;
         }
 
-        // The FIELDS, not AllLevelInterfaces - that one is a method taking a
-        // bool whose meaning is not recoverable from a signature-only
-        // interop assembly, and guessing an argument is how the last few of
-        // these went wrong. m_allLevelInterfaces first because the name says
-        // it is the complete set.
+        // The FIELDS, not AllLevelInterfaces(availableOnly): what that filter
+        // drops cannot be read from the interop assembly, which has no method
+        // bodies. m_allLevelInterfaces first because the name says it is the
+        // complete set.
         var all = manager.m_allLevelInterfaces;
         var which = "m_allLevelInterfaces";
         if (all == null || all.Length == 0)
@@ -88,7 +85,7 @@ public partial class DevToolsBehaviour
 
             // Every read is wrapped: these are computed properties on an
             // interop type, and one of them throwing must not cost the other
-            // hundred and ten rows.
+            // rows.
             var row = string.Join("\t",
                 Num(() => li.LevelIndex),
                 Str(() => li.LevelId),

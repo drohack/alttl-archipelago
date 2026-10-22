@@ -2,7 +2,7 @@
 
 Deliberately shallow: one Menu plus one region holding everything. The track is
 not a graph - every slot hangs off the same Progressive Puzzle Pack count - so
-a region per slot would add 79 nodes that all connect identically and explain
+a region per slot would add nodes that all connect identically and explain
 nothing. The pack requirement lives on the locations instead, where it sits
 alongside the ability requirement it is always paired with.
 """

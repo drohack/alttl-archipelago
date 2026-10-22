@@ -4,8 +4,8 @@ namespace ALTTLArchipelago.Core;
 
 /// <summary>
 /// The level select's section star count as the game writes it: "1/15 (7%)"
-/// (LevelsCompletionInfo.CompletionPercentageString, read on the run's track
-/// 2026-09-30). The percentage rounds to the nearest whole number, which
+/// (LevelsCompletionInfo.CompletionPercentageString, read on the run's
+/// track). The percentage rounds to the nearest whole number, which
 /// matches every value seen: 1 of 15 reads 7%, 1 of 17 reads 6%.
 /// </summary>
 public static class CompletionText

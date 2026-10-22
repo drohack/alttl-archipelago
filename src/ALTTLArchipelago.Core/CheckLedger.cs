@@ -31,8 +31,8 @@ public sealed class CheckLedger
     /// login, and they are deliberately never owed - so neither of the two
     /// things that rebuild a ledger knows about them. Tracked apart purely so
     /// they can be written to the save and restored; without that the beaten
-    /// count reset to zero on every login and the credits goal was reachable
-    /// only inside one unbroken session.
+    /// count would reset to zero on every login and the credits goal would be
+    /// reachable only inside one unbroken session.
     /// </summary>
     private readonly HashSet<string> _local = new(StringComparer.Ordinal);
 

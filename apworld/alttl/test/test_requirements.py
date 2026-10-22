@@ -1,15 +1,10 @@
 """Any location may hold progression, so every requirement has to be right.
 
-Understating a requirement softlocks a seed; overstating is safe. On
-2026-09-21 a Progressive Puzzle Pack landed on `Tupperware Nesting - Lids`,
-which declared ['Containers'] and could not be touched without Stacking, and
-the run was over. The requirement came from levels.json dependsOn, and an edge
-the game does not express is simply absent, so nothing downstream could see
-it was wrong.
-
-Nothing keeps progression off a location any more (the guard that did was
-removed on 2026-09-30, when it covered no location at all). The defence is
-the data, and these tests hold it to what play established:
+Understating a requirement softlocks a seed; overstating is safe. Group
+requirements come from levels.json dependsOn, and an edge the game does not
+express is simply absent, so nothing downstream can see a requirement is
+short. Nothing keeps progression off a location; the defence is the data,
+and these tests hold it to what play established:
 
 - a group asking for less than its level - a part check, or an ending
   narrowed to its group - must sit on a level whose entry in
@@ -28,18 +23,16 @@ PROVEN = data._load("proven-requirements.json").get("proven", {})
 
 
 class TestPlayedRequirementsStayPut(bases.ALTTLTestBase):
-    """Requirements droha's play corrected. Loosening one needs new play."""
+    """Requirements play corrected. Loosening one needs new play."""
 
     options = {}
 
     def test_the_location_that_killed_a_run_needs_its_whole_level(self):
         """Lids asks for everything its level does, from play.
 
-        droha played it three ways on 2026-09-23: holding Containers+Stacking
-        the lids stayed game-blocked after every stack, and holding
-        Grids+Stacking "the lids showed up finally" only after the food. So
-        Lids depends on Food and needs Containers + Grids + Stacking - the
-        whole level. If this ever loosens, the check that ended a run is back.
+        The lids only appear after the food is done, so Lids depends on Food
+        and needs Containers + Grids + Stacking - the whole level. A looser
+        Lids lets the fill put progression where the player cannot reach it.
         """
         level = data.BY_ID["TupperwareNesting"]
         self.assertIn("Lids", level.enforced_part_abilities,
@@ -59,12 +52,10 @@ class TestPlayedRequirementsStayPut(bases.ALTTLTestBase):
     def test_fruit_stickers_cannot_be_peeled_without_sticking(self):
         """Every Fruit Stickers part needs Tidying AND Sticking, from play.
 
-        droha, 2026-09-24, holding only Tidying: "stickers are greyed out and
-        i can't peel them". The mod's Sticking lock reaches the peel as well,
-        so Remove Stickers asking for Tidying alone let a seed put Sticking
-        behind a check that needs Sticking. Holding only Sticking the peel
-        works and the stick does not (2026-09-23), so the two parts are one
-        mutual group.
+        Holding only Tidying the stickers are greyed out and cannot be
+        peeled: the mod's Sticking lock reaches the peel as well. Holding only
+        Sticking the peel works and the stick does not. So the two parts are
+        one mutual group needing both.
         """
         level = data.BY_ID["Fruit Stickers"]
         self.assertEqual({"Sticking", "Tidying"}, set(level.enforced_abilities))
@@ -121,39 +112,35 @@ class TestEveryUnderstatementWasPlayed(bases.ALTTLTestBase):
 class TestDlc1EdgesAreTheOnesAddedByHand(bases.ALTTLTestBase):
     """THE CANARY for DLC1's harvest, which recorded no dependency at all.
 
-    Every other source has some edges (archive 7 of 26, base 7 of 69, dlc2 10
-    of 34); DLC1, the source richest in drawers, had none, which is a harvest
-    failure rather than 24 levels that happen to be ungated. Every edge below
-    was added by hand from play or tools/probe-blocked.py. A level appearing
-    here that nobody added is the sweep finally recording what it always
-    should have: re-check those levels' requirements then. A level
-    disappearing is an edge LOST, the direction that ends runs.
+    DLC1, the source richest in drawers, harvested no edges, a harvest
+    failure rather than levels that happen to be ungated. Every DLC1 edge was
+    added by hand from play or tools/probe-blocked.py. A level appearing here
+    that nobody added is the sweep finally recording edges: re-check those
+    levels' requirements then. A level disappearing is an edge LOST, the
+    direction that ends runs.
     """
 
     options = {}
 
     def test_dlc1_edges_are_only_the_ones_we_added_by_hand(self):
-        # DLC1 Lunch Tray LEFT on 2026-09-27, deliberately: droha finished the
-        # whole level locks on with Drawer revoked (the trays are also held by
-        # the baseline TrayOrganizer, so nothing locks), and relaxed its two
-        # edges. Its Trays part still needs Drawer as the opener's own ability.
+        # Not DLC1 Lunch Tray: it finishes locks on with Drawer revoked (the
+        # trays are also held by the baseline TrayOrganizer, so nothing
+        # locks), so it has no edges.
         added = {
             "DLC1 Boss", "DLC1 Craft Supplies", "DLC1 Fossils",
             "DLC1 Game Pieces", "DLC1 Jewelry Box",
             "DLC1 Kitchen Utensils Drawers",
             "DLC1 Sewing Box",
-            # Added 2026-09-22 from droha's own play: "i can move the clocks,
-            # but i can't open the cubbord to put the clocks in". Its opener
-            # is AnimScrubbables, which maps to Gadgets rather than Drawer.
+            # The clocks move freely but go into a cupboard whose opener is
+            # AnimScrubbables, which maps to Gadgets rather than Drawer.
             "DLC1 Clock Cupboard",
-            # Added 2026-09-23 from the locks-off sweep: Tea Cabinet's
-            # contents wait on its cupboard doors, Daggers' on its drawers.
+            # Tea Cabinet's contents wait on its cupboard doors, Daggers' on
+            # its drawers.
             "DLC1 Tea Cabinet", "DLC1 Daggers",
-            # Added 2026-09-26 from droha's locks-on play with Drawer revoked:
-            # "impossible with drawers greyed out, the only thing to do is to
-            # put the peanut in the last drawer". The level has no part
-            # checks and its Solution already needed Drawer, so the edge
-            # changes no requirement; it records what play found.
+            # With Drawer revoked the drawers are greyed out and the level
+            # cannot be finished. It has no part checks and its Solution
+            # already needs Drawer, so the edge changes no requirement; it
+            # records what play found.
             "DLC1 Nested Drawers",
         }
         dlc1 = [raw for raw in data._LEVELS_RAW["levels"]

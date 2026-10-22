@@ -4,9 +4,7 @@ namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
 /// Play, the next arrow and the daily guard pick playable slots only, and -1
-/// sends the player to the level select. droha, 2026-09-26 and the 0.4.2
-/// playtest: after Shells #2 and Trim Plant #2 the daily guard opened puzzles
-/// "waiting on Sticking" and "waiting on Gadgets".
+/// sends the player to the level select (SlotPicker).
 /// </summary>
 public class SlotPickerTests
 {

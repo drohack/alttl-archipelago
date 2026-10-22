@@ -1,18 +1,14 @@
 """Do the ability locks actually lock anything, and what do levels really need?
 
-TWO QUESTIONS, AND THE SECOND IS THE INTERESTING ONE.
+Two questions:
 
 1. When the run does not hold an ability, are that ability's objects actually
    dead to the player - not merely declared locked in a table?
-2. Which controllers does a level ACTUALLY need solved? `TupperwareTower`
-   declares four abilities and hand-testing suggested it needs fewer. Nobody
-   knows, because nothing has ever measured it.
+2. Which controllers does a level ACTUALLY need solved?
 
-WHY THIS EXISTS AT ALL. droha watched the release gate play DLC2 Pizza with its
-48 toppings greyed out and force-solve it anyway. `solve:` sets a controller's
-solved flag and dispatches the event; the dimmer only ever touched the
-LevelObjects. The two never meet, so the gate walked through every ability gate
-in the run and learned nothing from any of them.
+The release gate cannot answer either: `solve:` sets a controller's solved
+flag and dispatches the event, while the dimmer touches the LevelObjects, so a
+force-solve walks through every ability lock and learns nothing from it.
 
 GROUND TRUTH IS THE SCREEN, NOT THE TABLE. Three ways to ask whether a level is
 gated, and only one can catch a wrong table:
@@ -20,7 +16,7 @@ gated, and only one can catch a wrong table:
   - Recompute it from abilities.json. That re-derives the answer from the very
     table being audited, so it agrees with a wrong one every time.
   - Read the mod's "abilities: N locked" line. Emitted only when the summary
-    CHANGES, once a second, and not at all when locks are off or nothing is
+    CHANGES on a lock pass, and not at all when locks are off or nothing is
     connected - so its absence means four different things, and an incremental
     log reader races it.
   - Ask the GAME which objects are non-interactive. That is what the player can
@@ -37,7 +33,11 @@ expectations from that.
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-ability-locks.py 2>/dev/null
 
-Generates its own seed. Frames land in testserver/logs/ability-lock-frames/.
+Generates its own base-game seed, starts its own MultiServer on the AP port
+and launches the game; closes both at the end, and the player's files are
+snapshotted and put back (harness_env). Frames and the report
+(ability-locks.json) land in testserver/logs/ability-lock-frames/. Exits 1 on
+any problem (a table/screen mismatch, a level that did not open).
 """
 import glob
 import json
@@ -124,11 +124,10 @@ def wanted_levels(cls, levels):
     for index, needs in sorted(multi, key=lambda p: -len(p[1]))[:6]:
         picked[index] = ("multi", ",".join(sorted(needs)))
 
-    # NAMED SUSPECTS, always visited however narrow they look. TupperwareTower
-    # is the level droha actually asked about - it declares Grids+Stacking and
-    # hand-testing suggested it needs fewer, which two abilities alone would
-    # never rank it into the "widest" cut above. It is also on the harness's
-    # KNOWN_UNFORCEABLE list, so it is doubly worth a measurement.
+    # Named suspects, always visited however narrow they look: two abilities
+    # alone would never rank them into the "widest" cut above. TupperwareTower
+    # (83) declares Grids+Stacking and is on release_e2e's KNOWN_UNFORCEABLE
+    # list, so the harness cannot measure it.
     for index, needs in multi:
         if index in (83, 82, 20, 54):
             picked[index] = ("suspect", ",".join(sorted(needs)))
@@ -192,11 +191,9 @@ def _ask_locks(log):
 def wait_settled(log, seconds=25):
     """Wait until the level has stopped moving.
 
-    SOME LEVELS OPEN WITH AN ANIMATION - droha: "I'm not sure you're letting
-    TupperwareTower finish its opening animation, there's not many levels like
-    that, but this one has one." While it plays, objects are still arriving and
-    being positioned, so a lock report taken then describes a level that does
-    not exist yet. Worse, it can be STABLE while wrong: two identical readings
+    Some levels open with an animation (TupperwareTower). While it plays,
+    objects are still arriving and being positioned, so a lock report taken
+    then describes a level that does not exist yet. Worse, it can be STABLE while wrong: two identical readings
     a second apart are easy to get in the middle of a slow animation, which is
     exactly what the settle loop below would accept.
 
@@ -218,17 +215,13 @@ def wait_settled(log, seconds=25):
 def read_locks(log):
     """Ask until the answer stops changing, then believe it.
 
-    THE DIMMER IS POLLED, NOT EVENT-DRIVEN. AbilityLocks re-applies once a
-    SECOND, so for up to a second after a level loads its objects are still
-    wearing their own colours and every lock reads as absent. Asking once
-    measures the race, not the locks.
-
-    That is not hypothetical. A first pass of this probe reported
-    TupperwareTower as 9 of 41 dimmed with both StackableGrid controllers at
-    zero - which looked exactly like the spurious requirement it was sent to
-    find - and the next run of the same build, same seed, read 41 of 41.
-    Boxes (Stacked) flipped 0/13 to 13/13 the same way. Two identical readings
-    in a row is the cheapest way to know the pass has settled.
+    THE DIMMER RUNS ON GAME EVENTS. AbilityLocks passes after a level's
+    entrance, a phase, a drawer or a reset, plus per-frame passes while a
+    rebuild settles (AbilityLocks.Tick), so just after a level loads its
+    objects can still wear their own colours and a lock reads as absent.
+    Asking once measures that race, not the locks: a single read can show a
+    level part dimmed that a settled read shows fully dimmed. Identical
+    readings in a row are the cheapest way to know the passes have settled.
     """
     history = []
     for _ in range(10):
@@ -249,7 +242,7 @@ def read_locks(log):
 def held_from(text, all_abilities):
     """What the mod says the run holds. Measured, never assumed.
 
-    TWO SOURCES, because the connect line is only half the answer. It reports
+    Two sources, because the connect line is only half the answer. It reports
     slot_data's StartingAbilities; anything granted through start_inventory
     arrives afterwards as an ordinary item, so the received lines count too.
     """
@@ -277,14 +270,12 @@ def held_from(text, all_abilities):
 def seed_abilities(folder, zipname):
     """The abilities THIS seed knows about, read from its slot_data.
 
-    LOAD-BEARING, and the first run of this probe got it wrong. The mod builds
-    its class-to-ability map from slot_data, and slot_data carries only the
-    abilities the drawn levels need (slots.abilities_in). A class outside that
-    map fails open and is never dimmed - so booting a level whose ability the
-    seed never drew shows nothing locked, correctly, and comparing it against
-    the full table reports a mismatch that is not one. DLC2 Pizza read
-    "0/48 blocked" for exactly this reason: Pizza was not in the plan, so
-    Distributables was not in the map.
+    The mod builds its class-to-ability map from slot_data, and slot_data
+    carries only the abilities the drawn levels need (slots.abilities_in). A
+    class outside that map fails open and is never dimmed - so booting a level
+    whose ability the seed never drew shows nothing locked, correctly, and
+    comparing it against the full table would report a mismatch that is not
+    one (DLC2 Pizza, out of the plan, reads "0/48 blocked").
     """
     code = """
 import zipfile, zlib, json, sys
@@ -321,9 +312,8 @@ def generate(seed_n):
 
 #: BASE GAME ONLY, so this runs without a Steam client. DLC are entitlements
 #: and the game reports none when Steam is closed, at which point the mod
-#: refuses a DLC seed and never connects - which cost a gate run and a probe
-#: run to work out. That loses Distributing, which lives on one DLC2 level;
-#: the other twelve abilities are all here.
+#: refuses a DLC seed and never connects. That loses Distributing, which lives
+#: on one DLC2 level; the other twelve abilities are all here.
 #:
 #: Locks on, and as few abilities granted as the generator will allow. Levels
 #: are opened with `boot:`
@@ -403,14 +393,7 @@ def main():
             print("[3/5] launching the game", flush=True)
             log = e2e.Log()
             log.before_launch()
-            # NO STEAM RELAUNCH. Running the exe directly makes the Steam DRM
-            # stub call SteamAPI_RestartAppIfNecessary, which starts the game
-            # again through Steam and exits the process we launched - so the
-            # harness watches a PID that no longer exists while a different
-            # one writes the log. steam_appid.txt is the documented way to say
-            # "already running as the right app"; the call is idempotent, and
-            # the file is what stops the window opening, closing and opening
-            # again on every launch.
+            # See harness_env.ensure_no_steam_relaunch.
             ensure_no_steam_relaunch()
             e2e.launch_game()
             text = log.wait(["connected. "], 150, 3, "the connection")

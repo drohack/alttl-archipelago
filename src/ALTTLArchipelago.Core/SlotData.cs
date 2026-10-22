@@ -33,17 +33,11 @@ public sealed class SlotData
     /// <summary>
     /// The apworld version that generated this seed, as "major.minor.build".
     ///
-    /// THE ONLY THING THAT CAN CATCH A MISMATCHED PAIR. The mod and the
-    /// apworld ship together and must agree about the item table - location
-    /// ids move between releases, so a 0.3.1 mod playing a 0.3.2 seed sends
-    /// the wrong checks and reads the wrong names, quietly. check-version.py
-    /// enforces the pact INSIDE THE REPO, between three files in one commit;
-    /// nothing enforced it between two installs on a player's disk, and the
-    /// README said as much: "nothing detects that at runtime".
+    /// The only thing that can catch a mismatched mod and apworld on a
+    /// player's disk; see VersionMismatch.
     ///
-    /// Empty for a seed generated before this field existed. That is not a
-    /// mismatch - it is an unknown - so it is reported and allowed. Refusing
-    /// would strand runs that are very probably fine.
+    /// Empty for a seed that carries no version. That is not a mismatch - it
+    /// is an unknown - so ConnectGuard reports it and allows it.
     /// </summary>
     [JsonPropertyName("world_version")]
     public string WorldVersion { get; set; } = "";
@@ -54,9 +48,9 @@ public sealed class SlotData
 
     /// <summary>Puzzles each pack opens. Every pack opens the same number.</summary>
     /// <remarks>
-    /// 5, matching PackSize.default in options.py - and 4 is not merely stale,
-    /// it is unreachable: items.MIN_OPENING floors a real payload at 5. This
-    /// default only applies when the key is MISSING, which is exactly the
+    /// 5, matching PackSize.default in options.py; items.MIN_OPENING floors a
+    /// real payload at 5. This default only applies when the key is MISSING,
+    /// which is exactly the
     /// degraded case the class exists to survive, and it feeds TrackState's
     /// no-boundaries fallback - so it decides how much of the track opens in
     /// the one situation where nothing else can.
@@ -90,9 +84,8 @@ public sealed class SlotData
     /// dump; a name that reads the same on both sides is one fewer mapping
     /// to keep in step.
     ///
-    /// Defaults to beating, which is both the option default and what every
-    /// seed generated before this existed meant - an older server's payload
-    /// carries no "goal" key at all and must degrade to the old behaviour.
+    /// Defaults to beating, the option default, so a payload with no "goal"
+    /// key degrades to it.
     /// </summary>
     [JsonPropertyName("goal")]
     public string Goal { get; set; } = "beat_levels";
@@ -108,8 +101,8 @@ public sealed class SlotData
 
     /// <summary>
     /// Stars to collect before the credits card unlocks: one per solution
-    /// found, the stars the level select counts (droha, 2026-09-28: "it's
-    /// number of solutions"). Only used when Goal is collect_stars.
+    /// found, the stars the level select counts. Only used when Goal is
+    /// collect_stars.
     /// </summary>
     [JsonPropertyName("stars_to_collect")]
     public int StarsToCollect { get; set; } = 65;
@@ -179,8 +172,8 @@ public sealed class SlotData
     /// <summary>
     /// Level id -> its endings in order: the solution id each answers to
     /// (null while unseen) and the location's suffix after the level's name.
-    /// Absent for a generated puzzle, which keeps numbered solutions. From
-    /// the generator, for the same reason as controller_groups.
+    /// Absent for a level with no ending table, which keeps numbered
+    /// solutions. From the generator, for the same reason as controller_groups.
     /// </summary>
     [JsonPropertyName("endings")]
     public Dictionary<string, List<EndingEntry>> Endings { get; set; } = new();
@@ -188,7 +181,7 @@ public sealed class SlotData
     /// <summary>
     /// Controller GameObject names, per level, that the level registers but
     /// that are no location on purpose (notALocation in levels.json). Absent
-    /// from an older payload, which is the same as none.
+    /// is the same as none.
     /// </summary>
     [JsonPropertyName("not_locations")]
     public Dictionary<string, List<string>> NotLocations { get; set; } = new();
@@ -211,8 +204,8 @@ public sealed class SlotData
     /// <summary>
     /// The finale the run ends on, the level id the generator picked among
     /// the base game's credits and those of the DLCs it is built for:
-    /// "Credits", "DLC1 Credits" or "DLC2 Credits". Empty from a seed older
-    /// than the pick, which ends on the base game's.
+    /// "Credits", "DLC1 Credits" or "DLC2 Credits". Empty means the base
+    /// game's.
     /// </summary>
     [JsonPropertyName("credits")]
     public string Credits { get; set; } = "";
@@ -241,28 +234,21 @@ public sealed class SlotData
     /// <summary>
     /// A short, stable identifier for THIS seed, derived from its contents.
     ///
-    /// Exists because the server's own seed string could not be relied on:
-    /// ArchipelagoSession.RoomState.Seed came back empty on every connection
-    /// tested here, which left every multiworld played under one slot name
-    /// sharing a single save file. The draw is unique per seed - which puzzles,
-    /// in which order, with which procedural seeds - so hashing it identifies
-    /// the run just as well and needs nothing from the server.
+    /// The server's own seed string cannot be relied on:
+    /// ArchipelagoSession.RoomState.Seed comes back empty, which would leave
+    /// every multiworld played under one slot name sharing a single save file.
+    /// The draw is unique per seed - which puzzles, in which order, with which
+    /// procedural seeds - so hashing it identifies the run just as well and
+    /// needs nothing from the server.
     ///
     /// Only fields fixed at generation are used, so the value does not change
     /// as the run is played.
     ///
-    /// GOAL AND ITS TARGET ARE DELIBERATELY NOT FED, and an audit flagged
-    /// their absence, so the reasoning is here rather than waiting to be
-    /// rediscovered. Two seeds with an identical draw and different goals do
-    /// collide on one save file. That is close to harmless - the draw is the
-    /// same run, and switching goal mode keeps your progress rather than
-    /// starting you over, which is arguably the better behaviour. Against
-    /// that, feeding them would change the hash for EVERY existing seed and
-    /// orphan the save of every run in progress.
-    ///
-    /// If a future change makes the collision actually harmful, the cost of
-    /// fixing it is that one-time orphaning, and it should be taken at a
-    /// release boundary with a note in the changelog.
+    /// THE GOAL AND stars_to_collect ARE NOT FED (levels_to_beat is). Two
+    /// seeds with an identical draw, the same levels_to_beat and different
+    /// goals do collide on one save file. That is close to harmless - the
+    /// draw is the same run, and switching goal mode keeps your progress
+    /// rather than starting you over.
     /// </summary>
     public string Fingerprint()
     {
@@ -303,12 +289,13 @@ public sealed class SlotData
     /// what was actually built.
     /// </param>
     /// <remarks>
-    /// EXACT MATCH, deliberately. It is tempting to allow a patch-level
-    /// difference, but this project moves location ids in patch releases -
-    /// 0.3.1 to 0.3.2 moved them - so "same major.minor" would wave through
-    /// precisely the pairing that breaks. The release notes already tell
-    /// players a seed does not survive a version change; this makes the game
-    /// say it instead of misbehaving quietly.
+    /// EXACT MATCH, deliberately. The mod and the apworld ship together and
+    /// must agree about the item and location tables, and ids and location
+    /// names may move in any release, patch releases included - so "same
+    /// major.minor" would wave through a pairing that sends the wrong checks
+    /// under the right names. check-version.py binds the pair inside the
+    /// repo; this catches two installs that disagree, and says so instead of
+    /// misbehaving quietly.
     /// </remarks>
     public string? VersionMismatch(string modVersion)
     {
@@ -361,6 +348,9 @@ public sealed class SlotData
                     + $"pack_total is {PackTotal}");
             }
         }
+        // Checked even though only one goal is in use: the generator clamps
+        // both, so a count over the run's total means the payload did not come
+        // from a generator that agrees with this build.
         if (LevelsToBeat > Slots.Count)
         {
             problems.Add($"levels_to_beat {LevelsToBeat} exceeds {Slots.Count} slots");
@@ -369,9 +359,6 @@ public sealed class SlotData
         {
             problems.Add($"stars_to_collect {StarsToCollect} exceeds the run's {StarsTotal} stars");
         }
-        // Checked even though only one goal is in use: the generator clamps
-        // both, so a count over the run's total means the payload did not come
-        // from a generator that agrees with this build.
         if (Goal != "beat_levels" && Goal != "collect_stars")
         {
             problems.Add($"goal '{Goal}' is not one this build knows");

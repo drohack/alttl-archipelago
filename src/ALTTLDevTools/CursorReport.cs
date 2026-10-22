@@ -10,10 +10,8 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// "cursor": GameCursor's state, mode and whether its sprite is drawn.
     ///
-    /// Written for the 0.4.2 playtest's lost cursor (backlog: after Tupperware
-    /// Tower the cursor was gone inside the next level, fine in the pause menu,
-    /// back after Restart). The game draws its cursor itself - an Image that
-    /// follows the mouse - so a screenshot only shows it when a real pointer is
+    /// For a cursor that goes missing inside a level. The game draws its
+    /// cursor itself - an Image that follows the mouse - so a screenshot only shows it when a real pointer is
     /// over the window, which a scripted test never has. This reads the
     /// answer instead of looking for it. Read only.
     /// </summary>

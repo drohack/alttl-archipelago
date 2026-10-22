@@ -14,9 +14,10 @@ namespace ALTTLArchipelago;
 ///   It fires REPEATEDLY - sixteen events across thirteen controllers, measured
 ///   - so it must be deduped or the same location goes to the server over and
 ///   over.
-/// - GameEvent_LevelComplete carries a SolutionId. The ids are internal strings
-///   the generator never sees, so solutions are counted ordinally: the Nth
-///   DISTINCT id found on a slot is that slot's Nth solution location.
+/// - GameEvent_LevelComplete carries a SolutionId. Each DISTINCT id found on
+///   a slot files one Solution location (CheckRouter.ForEnding): the ending
+///   the id names, or, on a level with no ending table, the Nth distinct id
+///   files Solution N. A repeat of an id already found files nothing.
 /// - Which slot the player is in cannot be read off the level, because a level
 ///   can occupy several slots. It is remembered from the card they launched.
 ///
@@ -43,12 +44,10 @@ internal static class Checks
     /// How many times each (slot, controller) has solved with no location
     /// behind it, so the line is said once instead of once per frame.
     ///
-    /// In the 0.3.0 playtest log this accounted for 723 of 736 such lines:
-    /// 'Constellations' on slot 28 raised its solved event 362 times and on
-    /// slot 11 361 times. Some controllers re-raise every frame while they sit
-    /// in their solved state. That is harmless - the location is already
-    /// collected - but it buried the eleven lines that were real, and those
-    /// are the ones that say a controller map is wrong.
+    /// Some controllers (Constellations) re-raise their solved event every
+    /// frame while they sit solved. That is harmless - the location is already
+    /// collected - but logged each time it buries the lines that say a
+    /// controller map is wrong.
     /// </summary>
     private static readonly Dictionary<string, int> _unrouted = new(StringComparer.Ordinal);
 
@@ -76,16 +75,15 @@ internal static class Checks
     /// How many puzzles have been beaten, counted from what we have collected.
     ///
     /// NOT from received items: the Level Beaten token rides on an event
-    /// location, so the server never delivers it and counting arrivals gave
-    /// zero forever - the credits could never unlock.
+    /// location, so the server never delivers it and counting arrivals would
+    /// give zero forever - the credits could never unlock.
     /// </summary>
     private static int LevelsBeaten
         => _router?.BeatenCount(_ledger.IsCollected) ?? 0;
 
     /// <summary>
     /// How many stars the run has lit: solutions found, the stars the level
-    /// select counts (droha, 2026-09-28: "it's number of solutions"). The
-    /// cards' hover stars summed (CheckRouter.RunStars), so the counter and
+    /// select counts. The cards' hover stars summed (CheckRouter.RunStars), so the counter and
     /// the cards cannot disagree. From the ledger, like LevelsBeaten.
     /// </summary>
     private static int StarsCollected
@@ -94,12 +92,9 @@ internal static class Checks
     /// <summary>
     /// Progress toward whichever goal this seed set, as done and needed.
     ///
-    /// ONE PLACE, because there were three. The credits gate, the goal
-    /// counter on the level select and the offline summary each read
-    /// LevelsBeaten against LevelsToBeat directly; adding a second goal to
-    /// three call sites is how two of them end up telling the player a
-    /// different number. (The "Puzzle beaten x/n" toast is gone: droha,
-    /// 2026-09-25, the count is on the level select already.)
+    /// One place for the credits gate, the goal counter on the level select
+    /// and the offline summary, so they cannot tell the player different
+    /// numbers.
     /// </summary>
     internal static (int Done, int Needed, string Unit) GoalProgress(SlotData? slot)
     {
@@ -170,13 +165,10 @@ internal static class Checks
         // belongs to the notepad we just left.
         Hints.LevelStarted();
 
-        // Recolour here rather than in a StartLevel postfix, which is where it
-        // was and did not work. Measured: after that postfix the level's own
-        // setup still runs and writes Camera.main.backgroundColor from the
-        // level's colour, so our value was overwritten a moment later. The
-        // giveaway was that LevelInterface.BackgroundColor read back as the
-        // colour we asked for while the camera - the thing that actually
-        // renders - still held the level's own.
+        // Recolour here rather than in a StartLevel postfix: after that
+        // postfix the level's own setup still runs and writes
+        // Camera.main.backgroundColor from the level's colour, overwriting
+        // ours.
         Backgrounds.ApplyToLevel();
 
         SeedSolutionsFromSave(slotIndex);
@@ -191,9 +183,9 @@ internal static class Checks
 
     /// <summary>
     /// The running level is no open slot of this run, so nothing earned on it
-    /// is filed. Kept, the slot played before it took its checks: finishing
-    /// Wilting Flowers, which the seed does not contain, straight after Fruit
-    /// Stickers filed "Fruit Stickers - Solution 2" (DevTools boot, 2026-09-26).
+    /// is filed. Without this the slot played before it would take its
+    /// checks: finishing a level the seed does not contain straight after
+    /// Fruit Stickers would file a Fruit Stickers solution.
     /// </summary>
     internal static void LeaveSlot(string what)
     {
@@ -239,21 +231,17 @@ internal static class Checks
     /// <summary>
     /// Hand over solution checks the player earned but never received.
     ///
-    /// SEEDING ALONE WOULD HAVE MADE THE BUG PERMANENT. Restoring the ordinals
-    /// stops a relaunch re-filing Solution 1, but on a run that already lost
-    /// checks it also means every arrangement is now "seen", so Record returns
-    /// 0 forever and the missing locations can never be filed. droha's Snow
-    /// Globes had all three arrangements found and one check banked; the fix
-    /// for future sessions would have frozen the other two out for good.
+    /// Each distinct arrangement found earns its own Solution location
+    /// (CheckRouter.ForEnding), whichever session it was found in, so any not
+    /// yet collected is owed. Seeding the
+    /// ordinals alone is not enough: every arrangement is then "seen", so
+    /// Record returns 0 and a location missed earlier could never be filed.
     ///
-    /// Finding N distinct arrangements earns Solutions 1 to N. That is the
-    /// whole rule, and it is true regardless of which session each was found
-    /// in, so anything short is simply owed.
-    ///
-    /// Reachability is still respected, exactly as SweepAlreadySolved does it:
-    /// a solution the run cannot currently reach stays uncollected rather than
-    /// handing out an item the logic says is not earned. It will be filed on a
-    /// later visit once the ability arrives.
+    /// Reachability is still respected - by the parts the ending names when
+    /// there are any (as EarnedSolution judges it), else as SweepAlreadySolved
+    /// does it: a solution the run cannot currently reach stays uncollected
+    /// rather than handing out an item the logic says is not earned. It will
+    /// be filed on a later visit once the ability arrives.
     /// </summary>
     private static void FileSolutionsAlreadyEarned(int slotIndex, string when = "in an earlier session")
     {
@@ -283,12 +271,11 @@ internal static class Checks
     /// <summary>
     /// Tell the ordinal counter which arrangements this slot already found.
     ///
-    /// The counter is what turns a completion into a location: first new
-    /// arrangement files "Solution 1", second files "Solution 2". It lived only
-    /// in memory, so every relaunch restarted it at 1 and re-filed a location
-    /// that was already collected. droha found all three arrangements of Snow
-    /// Globes across two sessions; the game recorded 3 of 3 and the server had
-    /// one check, with the other two quietly dropped.
+    /// The order found is what CheckRouter.ForEnding picks a location from
+    /// (on a level with no ending table the Nth new arrangement files
+    /// "Solution N"). It lives only in memory, so without this a relaunch
+    /// forgets what was found, re-files a location already collected and
+    /// never reaches the later ones.
     ///
     /// Read from the game's save rather than from the ledger on purpose. The
     /// ledger knows HOW MANY solution locations are collected, but not WHICH
@@ -304,11 +291,9 @@ internal static class Checks
     /// id being finished, which is left to OnLevelComplete's own filing. The
     /// Seeing Stars Boss's endings are its phases: DLC2Boss_Lock and
     /// DLC2Boss_Compass reach the save as those phases are solved and only
-    /// DLC2Boss_Knife comes with the completion, so one playthrough found all
-    /// three and filed one until the next visit (droha's hand test,
-    /// 2026-09-28). Read here, they are filed before the retry panel is
-    /// decided. AND AFTER EVERY SAVE WRITE during play (TickSaveWritten), so
-    /// each phase is filed as it is solved.
+    /// DLC2Boss_Knife comes with the completion. Read here, they are filed
+    /// before the retry panel is decided. AND AFTER EVERY SAVE WRITE during
+    /// play (TickSaveWritten), so each phase is filed as it is solved.
     /// </summary>
     private static void SeedSolutionsFromSave(int slotIndex, string? completing = null)
     {
@@ -321,10 +306,8 @@ internal static class Checks
             if (data == null) return;
 
             // BOTH LISTS. The save keeps campaign and archive progress apart,
-            // and 26 of the 111 levels a seed can draw are archive levels - a
-            // quarter of the pool. Reading only levelCompletionData found
-            // nothing for Snow Globes and quietly did nothing, which looked
-            // exactly like the fix working.
+            // and the archive levels (the seasonal event packs) are a large
+            // share of the pool.
             var ids = SolutionIdsFor(data.levelCompletionData, levelId)
                       ?? SolutionIdsFor(data.archiveCompletionData, levelId);
             if (ids == null) return;
@@ -334,8 +317,8 @@ internal static class Checks
             var added = _solutions.Seed(slotIndex, ids);
             if (added > 0)
             {
-                // "will file Solution 4" on a 3-solution level read like an
-                // off-by-one (the second player's log, Figurines); say when none are left.
+                // "will file Solution 4" on a 3-solution level reads like an
+                // off-by-one; say when none are left.
                 var have = _solutions.CountFor(slotIndex);
                 var total = _router == null ? 0 : _router.SolutionStars(slotIndex, _ => false).Item2;
                 var next = total > 0 && have >= total
@@ -358,23 +341,14 @@ internal static class Checks
     }
 
     /// <summary>
-    /// How many controllers the last audit compared against.
+    /// How many controllers the last audit compared against. A count, not a
+    /// flag: the audit re-runs whenever the count GROWS, because a level that
+    /// reveals its controllers phase by phase has revealed almost nothing
+    /// when it opens (TupperwareNesting registers most of its controllers only
+    /// as it is played).
     ///
-    /// NOT a bool any more, and that is the fix. It used to be `_audited`, set
-    /// true after the first successful audit, so the comparison ran ONCE about
-    /// a second and a half after a level opened - and a level that reveals its
-    /// controllers PHASE BY PHASE has revealed almost nothing by then.
-    ///
-    /// TupperwareNesting registers 2 controllers at open and 7 by the time the
-    /// player has worked through it. The one-shot audit saw the 2, agreed with
-    /// the table, and said nothing; the five that appeared later were never
-    /// compared, so five groups the player could solve had no location behind
-    /// them and no warning was raised until the mismatch happened to be caught
-    /// by hand.
-    ///
-    /// Re-auditing whenever the count GROWS turns ordinary play into the
-    /// survey. It also distinguishes a phased controller from a prefab-only
-    /// ghost for free: a ghost never registers, so it never appears here.
+    /// It also distinguishes a phased controller from a prefab-only ghost for
+    /// free: a ghost never registers, so it never appears here.
     /// </summary>
     private static int _auditedCount;
 
@@ -395,15 +369,10 @@ internal static class Checks
     ///
     /// The game raises GameEvent_ObjectControllerSolved when a group BECOMES
     /// solved. A group that is already in its finished arrangement when the
-    /// level loads never raises it, so nothing ever filed its check - and no
-    /// amount of playing could, because there was nothing left to do to it.
-    ///
-    /// That is what "half green and half red when there's nothing to do" looks
-    /// like from the level select. SlotProgress calls a card Mixed when some
-    /// remaining locations are reachable and some are not; an already-solved
-    /// group counts as reachable-and-uncollected forever, so the card kept
-    /// advertising work that did not exist. The badge was telling the truth
-    /// about a ledger that was wrong.
+    /// level loads never raises it, so without this nothing files its check -
+    /// and no amount of playing could, because there is nothing left to do to
+    /// it. It would count as reachable-and-uncollected forever, and its card
+    /// would show Mixed with no work left.
     ///
     /// GUARDED ON REACHABILITY, deliberately. A group can read as solved while
     /// the ability that governs it is still locked - its objects are dimmed,
@@ -500,17 +469,11 @@ internal static class Checks
             var levelId = _slot.Slots[_currentSlot].LevelId;
             if (!_slot.ControllerGroups.TryGetValue(levelId, out var known))
             {
-                // THE WORST CASE, AND IT USED TO BE THE SILENT ONE.
+                // THE WORST CASE. A level with no controller_groups entry
+                // cannot match any group the player tidies, so every part
+                // location on it is unearnable and its star is unreachable.
                 //
-                // A level with no controller_groups entry cannot match any
-                // group the player tidies, so every part location on it is
-                // unearnable and its star is unreachable. This audit exists to
-                // shout about exactly that kind of table gap - and it returned
-                // without a word, so the one case where nothing can ever be
-                // collected was the one case that produced no log line at all.
-                // A level merely MISSING a few groups got the loud warning.
-                //
-                // SlotData.Problems() names it at connect, which is now a
+                // SlotData.Problems() names it at connect, which is a
                 // refusal, so reaching here at all means something got past
                 // that - a level swapped in mid-run, or a payload the refusal
                 // did not see. Said once per level, because the audit re-runs
@@ -543,9 +506,7 @@ internal static class Checks
 
                 // A controller that can never carry a location is not a
                 // mismatch, it is scenery. Pannables is the only one - see
-                // ControllerTypes, where the count behind that is recorded -
-                // and reporting it made the loudest warning in the mod
-                // permanent on every level that has one.
+                // ControllerTypes.
                 var runtimeType = "";
                 try { runtimeType = oc.GetIl2CppType().Name; } catch { }
                 if (!ALTTLArchipelago.Core.ControllerTypes.Scores(runtimeType))
@@ -556,8 +517,8 @@ internal static class Checks
                 unknown.Add(name);
             }
 
-            // The OTHER direction, which nothing checked before: a controller
-            // the table knows about that the running level does not have.
+            // The OTHER direction: a controller the table knows about that the
+            // running level does not have.
             //
             // This one is worse than an unrecognised controller, because it is
             // silent. Every part location is minted from the table, so a group
@@ -565,8 +526,6 @@ internal static class Checks
             // can never be collected - the card sits on Mixed or green for the
             // whole run with nothing the player can do about it, and the star,
             // which needs EVERY location on the slot, can never be reached.
-            // "Some levels show half green and half red when there's nothing to
-            // do" is what that looks like from the level select.
             var missing = new List<string>();
             foreach (var name in known.Keys)
             {
@@ -591,8 +550,7 @@ internal static class Checks
 
             // NEW ones only. Keyed by controller rather than by level, because
             // a phased level reveals unknown controllers a few at a time and a
-            // per-level latch would report the first batch and hide the rest -
-            // which is the same mistake as the one-shot audit, one level up.
+            // per-level latch would report the first batch and hide the rest.
             unknown.RemoveAll(n => !_mismatchesReported.Add($"{levelId}|{n}"));
             if (unknown.Count == 0) return;
 
@@ -635,16 +593,13 @@ internal static class Checks
     ///
     /// A level that loads empty looks identical to a level that is still
     /// loading, except that it never recovers and the game stops accepting
-    /// input - and there is nothing in the log to say so. That happened in play
-    /// and cost a restart to diagnose. This turns a silent hang into one line
-    /// naming the level, so the next report is actionable immediately.
+    /// input - and there is nothing in the log to say so. This turns a silent
+    /// hang into one line naming the level.
     /// </summary>
     internal static void TickEmptyLevelWatch(float dt)
     {
-        // Only while a run is on. This watches for a bug in OUR level loading,
-        // and it was polling the game every second for the whole process
-        // lifetime - through the menus, and through plain vanilla play with the
-        // mod idle - reaching three interop properties deep each time.
+        // Only while a run is on: this watches for a bug in OUR level loading,
+        // so the menus and vanilla play with the mod idle need no poll.
         if (!Active) return;
 
         _sinceLevelWatch += dt;
@@ -665,17 +620,10 @@ internal static class Checks
             }
 
             // THE CREDITS ARE CHECKED BEFORE Level IS, and the order is the
-            // point. This used to read `if (li == null || level == null)
-            // return;` above the IsCredits branch, which made reporting the
-            // goal depend on an animation having a Level at all - and the
-            // comment three lines down already says the credits have no
-            // controllers and no level objects. When Level came back null the
-            // watch returned before noticing the run had been won, leaving
-            // OnLevelComplete as the only path: that fires at the END of
-            // several minutes of animation, so the release gate's 60-second
-            // wait for the goal timed out with "the mod reported the goal"
-            // and "the server agrees the goal is met" both failing while
-            // every other check passed.
+            // point. The credits are an animation and Level can be null there;
+            // returning on that first would leave OnLevelComplete, which fires
+            // at the END of several minutes of animation, as the only path
+            // that notices the credits were played.
             if (li.IsCredits)
             {
                 _watchedLevel = "";
@@ -702,8 +650,8 @@ internal static class Checks
             var controllers = level.objectControllers;
             var objects = level.allLevelObjects;
             // A chapter card is never an empty puzzle: the title can hold one
-            // as the active level after the track was left (base gate,
-            // 2026-09-25). See EmptyLevelWatch.
+            // as the active level after the track was left. See
+            // EmptyLevelWatch.
             var empty = EmptyLevelWatch.LoadedEmpty(
                 li.LevelType == LevelType.Chapter, li.IsCredits,
                 controllers == null ? 0 : controllers.Count,
@@ -717,11 +665,8 @@ internal static class Checks
 
             _emptyFor += WatchInterval;
 
-            // Six seconds. Long enough that a slow load is not accused, short
-            // enough to be on screen while the player is still looking at it.
-            // Once, at the moment it crosses the threshold. The upper bound used
-        // to be 6.5, which was unreachable: _emptyFor moves in whole interval
-        // steps, so the window was only ever hit exactly.
+            // Once, at the moment it crosses EmptyAfter: _emptyFor moves in
+            // whole WatchInterval steps, so exactly one tick lands in the window.
         if (_emptyFor < EmptyAfter) return;
         if (_emptyFor - WatchInterval >= EmptyAfter) return;
 
@@ -876,8 +821,8 @@ internal static class Checks
         }
 
         // A PART IS ITS WHOLE GROUP. Filed on the group's last controller, not
-        // its first: Medicine Cabinet's "Red Items" is seven, and placing the
-        // cup used to file it (droha, 2026-09-28: red waits for the toothbrush).
+        // its first: Medicine Cabinet's "Red Items" is seven, so placing the
+        // cup alone files nothing.
         if (!GroupDone(name!, null, name))
         {
             if (_waitingOnGroup.Add($"{_currentSlot}/{name}"))
@@ -987,7 +932,7 @@ internal static class Checks
         // Endings the save recorded during play without a completion of their
         // own - the Seeing Stars Boss's phases - filed now, before the retry
         // panel counts the slot's stars. This completion is left to
-        // OnLevelComplete, so its filing and withholding are as they were.
+        // OnLevelComplete's own filing and withholding.
         SeedSolutionsFromSave(_currentSlot, data?.SolutionId ?? "");
         _saveWrittenFrame = -1;
     }
@@ -1048,8 +993,6 @@ internal static class Checks
     /// Whether the level-complete screen offers the retry panel: the slot has
     /// more than one Solution location and they will not all be in once this
     /// completion is filed. Null when no run slot is up, so the game decides.
-    /// droha, 2026-09-25: show it while a level with several solutions still
-    /// has some to find, otherwise go on to the next.
     /// </summary>
     internal static bool? OfferRetry(out int lit, out int total)
     {
@@ -1082,8 +1025,8 @@ internal static class Checks
 
         // THE CREDITS, FIRST, because everything below this line is about
         // slots and the credits card is not one - EnsureSlot finds nothing and
-        // the handler returns, which is why noticing them anywhere later would
-        // never have run.
+        // the handler returns, so noticing them anywhere later would never
+        // run.
         //
         // The goal is normally already reported by then: the level watch sees
         // the card load and calls NotePlayed there, so the server hears about
@@ -1107,8 +1050,9 @@ internal static class Checks
         string? solution = null;
         if (nth > 0)
         {
-            // Fixed endings (2026-09-28): the id names the location; a
-            // generated puzzle files by the order found (CheckRouter.ForEnding).
+            // The id names its ending's location; an id the table does not
+            // name, or a level with no table, files by the order found
+            // (CheckRouter.ForEnding).
             solution = _router.ForEnding(_currentSlot, ending, _solutions.IdsFor(_currentSlot));
             if (solution != null)
             {
@@ -1118,10 +1062,8 @@ internal static class Checks
             }
         }
 
-        // Which ending the game named and where it went. Without this a
-        // player's log could not say why a second solution filed nothing:
-        // Books (Randomized), 2026-09-28, both arrangements done and one of
-        // its two Solution checks in (Endings.Canonical).
+        // Which ending the game named and where it went, so a log can say
+        // why a second solution filed nothing (Endings.Canonical).
         var named = reported == ending ? $"'{ending}'" : $"'{reported}' (as '{ending}')";
         Plugin.Logger.LogInfo(nth > 0
             ? $"checks: slot {_currentSlot} ended on {named} -> {solution ?? "no location"}"
@@ -1150,14 +1092,7 @@ internal static class Checks
     /// <summary>
     /// Send every location on the slot not yet collected, Beaten included: a
     /// Skip finishes the puzzle outright - every solution, every controller
-    /// group, and the Beaten token.
-    ///
-    /// This REVERSES the earlier behaviour, deliberately and on droha's call.
-    /// Beaten used to be withheld on a skip, because the credits gate counts
-    /// Beaten tokens and enough Skips could therefore reach the goal with
-    /// nothing solved. The cost was a card that could never be finished: the
-    /// star badge needs every location on the slot. The exploit is bounded by
-    /// supply instead - skip_count caps at 20.
+    /// group, and the Beaten token. Why Beaten is included: see Skips.
     ///
     /// Sent explicitly rather than left to the solved-controller events: a
     /// skip does not necessarily raise one per group, and the part locations
@@ -1182,21 +1117,20 @@ internal static class Checks
     /// Has the run actually earned this location, or is it being handed a
     /// check for work its abilities say it could not have done?
     ///
-    /// MEASURED, NOT SUPPOSED. Books 3 declares a Shuffleables group of 17
-    /// books behind Swapping and a plain Draggables group over the SAME 17
-    /// books. Draggables is baseline, and the dimmer merges per object with
-    /// unlocked winning, so the baseline group frees every object the gated
-    /// one was meant to hold: on 2026-09-19, holding ZERO abilities, nothing
-    /// on that level was dimmed and completing it filed
-    /// `Books 3 - Design (Shuffle)`. A player could do that by hand - nothing
-    /// was locked - so this is a logic leak rather than a harness artifact.
+    /// Books 3 declares a Shuffleables group of 17 books behind Swapping and a
+    /// plain Draggables group over the SAME 17 books. Draggables is baseline,
+    /// and the dimmer merges per object with unlocked winning, so the baseline
+    /// group frees every object the gated one was meant to hold: holding ZERO
+    /// abilities, nothing on that level is dimmed and completing it would file
+    /// `Books 3 - Design (Shuffle)`. A player can do that by hand, so it is a
+    /// logic leak, and this closes it.
     ///
     /// WITHHOLDING IS SAFE FOR THE LOCATIONS THIS GUARDS, and that is the
     /// whole reason it guards only those. A withheld location is kept in the
     /// run file and filed by FileWithheld once its ability arrives; a withheld
     /// solution is also re-found by FileSolutionsAlreadyEarned from the save.
-    /// SweepAlreadySolved alone was never enough for a part: the game rebuilds
-    /// the level unsolved, so a later visit found nothing to sweep. A check nobody
+    /// SweepAlreadySolved alone is not enough for a part: the game rebuilds
+    /// the level unsolved, so a later visit finds nothing to sweep. A check nobody
     /// re-files is worse than a check sent early, so anything without a
     /// recovery path is deliberately NOT gated:
     ///
@@ -1204,7 +1138,7 @@ internal static class Checks
     ///            no recovery path at all, and it is what the credits gate
     ///            counts. Finishing a puzzle is self-evidently earned.
     ///   Skips  - a deliberate bypass that grants the whole card by design,
-    ///            bounded by supply rather than by rule. See OnLevelComplete.
+    ///            bounded by supply rather than by rule. See Skips.
     ///
     /// Fails OPEN on every uncertainty, like the dimmer it backs up: no
     /// progress table, no inventory, a location this seed does not contain,
@@ -1225,11 +1159,10 @@ internal static class Checks
     /// <summary>
     /// Earned, for a SOLUTION: judged by the part locations its ending named
     /// (CheckRouter.PartsForSolution) when there are any, so an ending is
-    /// withheld only for abilities it actually uses. Every solution location
-    /// carries the level's whole ability set, and in the 0.4.2 playtest that
-    /// withheld Spoons' Size (Elastic) ending for Stacking, Figurines' first
-    /// ending for Gadgets and Coins 1 for Stacking - none of which those
-    /// endings touch. With no named part it is Earned as before.
+    /// withheld only for abilities it actually uses. A solution location's
+    /// requirement is often the level's whole ability set, which would
+    /// withhold an ending for an ability it never touches. With no named part
+    /// it is plain Earned.
     /// </summary>
     private static bool EarnedSolution(string solution, IReadOnlyList<string> needs)
     {
@@ -1314,19 +1247,15 @@ internal static class Checks
         // ABILITIES ONLY. IsReachable also gates on PACKS, and this guard
         // must not - twice over.
         //
-        // It is not what this exists for. C backs up the ability locks; packs
-        // gate which CARDS open, and a player standing in a level necessarily
-        // has the pack that opened it. Gating on packs here adds a way to
-        // fail with nothing to gain.
+        // It is not what this exists for. This guard backs up the ability
+        // locks (the dimmer); packs gate which CARDS open, and a player
+        // standing in a level necessarily has the pack that opened it.
+        // Gating on packs here adds a way to fail with nothing to gain.
         //
         // And the reading is not trustworthy. Track.State is null before the
         // track is built, so `PacksHeld ?? 0` fails CLOSED - every pack-gated
         // location is withheld on a zero that means "not known yet" rather
-        // than "none held". A gate run lost `Paper Plane Supplies (Drawer
-        // Chores) - Draggables` that way; it needs packs 1 and Drawer, the
-        // run held Drawer, and the Grids sitting on that location never
-        // shipped. TupperwareTower needed Grids, so the run stalled at 7 of 8
-        // while every other check passed.
+        // than "none held", and an item the run needs can sit unsent on it.
         //
         // int.MaxValue satisfies the pack half unconditionally and leaves the
         // ability half exactly as it was.
@@ -1337,8 +1266,7 @@ internal static class Checks
     {
         // An event location is collected but never sent - the server has no
         // address for it. Owing one would retry a send that can only ever be
-        // rejected, which is exactly what filled the log with "server has no
-        // location named ... - Beaten".
+        // rejected.
         if (_router != null && _router.IsLocalEvent(location))
         {
             if (!_ledger.RecordLocal(location)) return;
@@ -1353,8 +1281,7 @@ internal static class Checks
             // never lists them back at login.
             RunState.SetBeaten(_ledger.LocalForSaving());
 
-            // No toast. droha, 2026-09-25: the beaten count is on the level
-            // select already ("i don't need to see beaten x/n").
+            // No toast: the beaten count is on the level select already.
             return;
         }
 

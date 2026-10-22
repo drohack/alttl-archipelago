@@ -1,8 +1,7 @@
 """Table invariants that need no generated multiworld.
 
-These break seeds if they change, so they are pinned rather than merely
-checked. A failure here means "you are about to invalidate every seed in
-flight", and the fix is almost never to update the expectation.
+Pinned rather than merely checked: a failure means the tables changed, so
+make sure the change was intended before updating an expectation.
 """
 
 import unittest
@@ -44,15 +43,9 @@ class TestTables(unittest.TestCase):
                 self.assertNotEqual(locations.BEATEN, part)
 
     def test_gap_abilities_are_the_measured_four(self):
-        """Without DLC, the scarce mechanics are still exactly these four.
-
-        This is the assertion the per-yaml gap set had to keep passing
-        UNCHANGED. Deriving the set from the whole catalogue instead would
-        have dropped Drawer and Jigsaw from it - DLC1 Trophy Cabinet is a
-        drawer generator and DLC2 Bread Crusts a jigsaw one - and silently
-        taken the guaranteed drawer and jigsaw puzzles away from every player
-        who owns no DLC.
-        """
+        """Without DLC, the scarce mechanics are exactly these four. The set
+        is computed per pool, so DLC content cannot change it for a player
+        who owns no DLC."""
         base = [l for l in data.LEVELS if not l.dlc]
         self.assertEqual({"Stacking", "Containers", "Drawer", "Jigsaw"},
                          set(data.gap_abilities(base)))
@@ -60,10 +53,9 @@ class TestTables(unittest.TestCase):
     def test_a_fixed_layout_dlc_level_does_not_make_its_mechanic(self):
         """A level drawn once cannot stand in for a mechanic's hand-made ones.
 
-        Trophy Cabinet counted as a drawer generator, and a DLC2 one as a
-        jigsaw generator, until droha found their copies identical: the seed
-        does not change them (data.FIXED_LAYOUT), so each is drawn once and
-        the reserve still needs the hand-made levels for Drawer and Jigsaw.
+        The randomizable DLC levels are data.FIXED_LAYOUT (the seed does not
+        change them), so each is drawn once and the reserve still needs the
+        hand-made levels for Drawer and Jigsaw.
         """
         base = [l for l in data.LEVELS if not l.dlc]
         with_dlc1 = base + [l for l in data.LEVELS if l.dlc == "DLC1"]
@@ -85,12 +77,9 @@ class TestTables(unittest.TestCase):
                          sorted(data._NAMES_RAW["fixedLayout"]))
 
     def test_every_ability_has_at_least_one_level(self):
-        """ALL_ABILITIES, not the base twelve.
-
-        Asked of ABILITIES alone this never looked at Distributing, so a
-        DLC ability that lost its only level - it has exactly one - would
-        have been minted as an item nothing could ever use.
-        """
+        """ALL_ABILITIES, not the base twelve, so a DLC ability that lost its
+        only level (Distributing has exactly one) is caught before it is
+        minted as an item nothing can use."""
         for ability in data.ALL_ABILITIES:
             self.assertTrue(bases.levels_with(ability), ability)
 
@@ -116,16 +105,8 @@ class TestTables(unittest.TestCase):
         guarantee about how much the run opens up, and a guarantee that varies
         is not one. The free opening is one of those blocks rather than an
         exception to them, and only the LAST may be short, because a run
-        rarely divides evenly.
-
-        WHY THIS REPLACED A WEAKER TEST. It was called
-        `test_packs_open_puzzles_in_strictly_growing_blocks` and asserted only
-        that the blocks never shrank - which the removed ramp ("every third
-        pack is one puzzle bigger") and the uniform layout that replaced it in
-        0.3.2 BOTH satisfy. So it passed unchanged across the very change it
-        looks like it exists to police, and its name and docstring went on
-        describing the old design. A test that cannot fail on the behaviour it
-        names is not pinning it.
+        rarely divides evenly. Asserts equal blocks, not merely non-shrinking
+        ones, since a growing ramp would pass the weaker check.
         """
         for puzzle_count in (20, 70, 79):
             for pack_size in (1, 3, 4, 5, 10):
@@ -144,8 +125,8 @@ class TestTables(unittest.TestCase):
         """The layout a player actually gets, spelled out, so a change to
         MIN_OPENING or to the pack cap has to come here and say so.
 
-        Five free, then thirteen packs of five. Documented in player.yaml and
-        on the setup guide, both of which said something else until 0.3.4.
+        Five free, then thirteen packs of five, as player.yaml and the setup
+        guide say.
         """
         bounds = items.pack_boundaries(70, 5)
         blocks = [bounds[0]] + [b - a for a, b in zip(bounds, bounds[1:])]
@@ -163,54 +144,31 @@ class TestTables(unittest.TestCase):
         """Pinned because our logic being LOOSER than the game is the one
         failure that generating seeds can never detect.
 
-        These two carry no puzzle controller at all, so every check on them is
-        unconditionally free in logic. That is correct only because the mod
-        dims objects BY controller class - a level with no controllers has
-        nothing to dim, so it stays fully playable and the check really is
-        free.
+        Drink Glasses, MerryMess_Presents and DLC2 Corn register only a
+        Pannables controller (a camera helper, NOT_PUZZLES), so every check on
+        them is free in logic. That is correct only because the mod dims
+        objects BY controller class: with no puzzle controller there is
+        nothing to dim. DLC1 Daggers is here for a different reason (below).
 
-        RADIAL DANCE PARTY USED TO BE IN THIS SET AND IT SHOULD NEVER HAVE
-        BEEN. It reported zero controllers because the sweep boots a level and
-        looks once, and that level reveals its ten rings one at a time as they
-        are solved. The docstring here warned about exactly that - "if the game
-        registers controllers at play time that the sweep did not see" - and
-        then listed the level as a member anyway, twice, across two
-        investigations. It declares its ten phases in
-        RadialDanceParty.dances; reading that declaration settled in one sweep
-        what two rounds of counting could not.
+        Not the same as "needs no ability": many levels need none because
+        their controllers are Draggables, the free baseline verb.
 
-        Note this is NOT the same as "needs no ability" - 35 levels need none,
-        because their controllers are Draggables, the free baseline verb. Those
-        are ordinary. These two are the ones with no puzzle content at all.
-
-        If this set changes, do not update the expectation - find out what the
-        game actually does with the new member, and start with whether it
-        declares phases.
-
-        DLC2 CORN JOINED IT ON 2026-09-17, and was checked against exactly
-        that instruction rather than pasted in:
-
-        - levelClass is plain `Level` and it declares no phases, so it is not
-          a Radial Dance Party hiding behind a single-look sweep.
-        - the PREFAB survey - which walks inactive children too, so it cannot
-          miss a late arrival - lists one controller for it and one only:
-          `Pannables Controller/Pannables`. Nothing is being revealed later,
-          because there is nothing else there.
-
-        That is the same shape as the other two, down to the controller class.
-        Its four solutions are unconditionally free in logic, which is correct
-        for the reason above: with no puzzle controller there is nothing for
-        the mod to dim.
+        If this set changes, do not just update the expectation: find out
+        what the game does with the new member, starting with whether it
+        declares phases. A phased level reveals controllers as it is played,
+        which a sweep that boots and looks once misses (Radial Dance Party
+        declares its phases in RadialDanceParty.dances); the prefab survey,
+        which walks inactive children too, is the cross-check.
         """
         ungrouped = {level.level_id for level in data.LEVELS if not bases.parts_of(level)}
         self.assertEqual(
             {"Drink Glasses", "MerryMess_Presents", "DLC2 Corn", "DLC1 Daggers"},
             ungrouped,
             "the set of levels with no controller groups moved; see the docstring")
-        # DLC1 Daggers is the one member WITH puzzle controllers. droha,
-        # 2026-09-25: every part needs Drawer, like the Solution, so the level
-        # is all or nothing and its part checks are notALocation. Its checks
-        # are NOT free: the level union still asks for Drawer.
+        # DLC1 Daggers is the one member WITH puzzle controllers: every part
+        # needs Drawer, like the Solution, so the level is all or nothing and
+        # its part checks are notALocation. Its checks are NOT free: the level
+        # union still asks for Drawer.
         self.assertEqual({"Drawer"},
                          set(data.BY_ID["DLC1 Daggers"].enforced_abilities))
 
@@ -233,9 +191,9 @@ class TestTables(unittest.TestCase):
         """Understating softlocks a seed. An ending asks only its group's
         abilities where forcing that group alone finished the level
         (levels.json finishesAlone); every other ending asks the whole level.
-        Sharp Pencils, DLC1 Fountain Pens, DLC2 Robots and DLC2 Bells asked
-        only their group's until 2026-09-28: none of those groups finishes
-        its level."""
+        Sharp Pencils, DLC1 Fountain Pens, DLC2 Robots and DLC2 Bells have
+        endings named for a group that does not finish the level, so they
+        must ask the whole level."""
         narrowed = set()
         for level in data.LEVELS:
             out = rules.requirements([slots.Slot(level=level, instance=1, seed=-1)], 2, True)
@@ -262,9 +220,8 @@ class TestTables(unittest.TestCase):
 
     def test_spoons_endings_are_met_by_either_mechanic(self):
         """Every spoon is in both groups, and the lock frees a piece when any
-        group using it is unlocked (levels.json freedBy). the second player's 0.4.5 run held
-        Stacking only, made the Size arrangement, and had it withheld; droha's
-        hand test (2026-09-30) stacked them holding Ordering only."""
+        group using it is unlocked (levels.json freedBy), so either mechanic
+        makes either arrangement (seen in play both ways)."""
         spoons = data.BY_ID["Spoons"]
         out = rules.requirements([slots.Slot(level=spoons, instance=1, seed=-1)], 2, True)
         size = out["Spoons - Solution: Size (Elastic)"]
@@ -307,12 +264,9 @@ class TestTables(unittest.TestCase):
         ControllerGroups.WithDependencies walks the edge list with an exact
         ordinal lookup. A target that matches no controller name is not an
         error there - it contributes nothing, so the closure stops early and
-        the group's requirement comes out SMALLER than the level demands. That
-        is the shape that put a Progressive Puzzle Pack on a location the
-        player could not reach.
-
-        Zero dangling targets today. This exists so the first one fails here,
-        offline and in milliseconds, instead of in a seed.
+        the group's requirement comes out SMALLER than the level demands, and
+        the fill can put progression on a location the player cannot reach.
+        This makes the first dangling target fail here instead of in a seed.
         """
         for raw in data._LEVELS_RAW["levels"]:
             names = {c["name"] for c in raw["controllers"]}
@@ -332,7 +286,8 @@ class TestTables(unittest.TestCase):
             Fridge Inside   "Stackables Tupperware Controller "
             Mirror          "Books + Box StackablesY "
 
-        The first is also a dependsOn target, and it resolves only because the
+        Both are also dependsOn targets (of Fridge Inside's Draggables and
+        Mirror's ContainablesController), and each resolves only because the
         space is present identically on both sides of the comparison. The mod
         matches a solved controller by the same exact string against the live
         GameObject name, so trimming the table without trimming the game would
@@ -361,9 +316,7 @@ class TestItemNamesAgreeAcrossLanguages(unittest.TestCase):
     """The mod matches item names as literal strings.
 
     A mismatch does not raise anything - the item arrives, the log says so,
-    and nothing happens. The mod shipped a build matching "Puzzle Pack"
-    against an item actually called "Progressive Puzzle Pack", and every pack
-    it received unlocked nothing at all.
+    and nothing happens: a pack name that does not match unlocks nothing.
     """
 
     def test_the_exported_item_names_are_the_ones_the_pool_uses(self):

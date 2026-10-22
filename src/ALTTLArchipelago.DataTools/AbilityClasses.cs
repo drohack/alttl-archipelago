@@ -9,18 +9,18 @@ namespace ALTTLArchipelago.DataTools;
 /// apworld from abilities.json, and AbilityCatalogTests pins the two together.
 ///
 /// The grouping is not cosmetic. A raw class-per-ability fails badly in two
-/// directions at once: Draggables touches 48 of the 111 eligible levels, so
-/// gating it would lock almost the whole game, while 23 of the 41 classes
-/// touch exactly one level each and would be dead items. Grouped this way
-/// every ability gates between 4 and 19 levels, which is what makes "all
-/// abilities matter" true.
+/// directions at once: Draggables touches about half the levels, so gating it
+/// would lock much of the game, while many classes touch exactly one level
+/// each and would be dead items. Grouping them is what makes "all abilities
+/// matter" true (LevelTableTests.EveryAbilityGatesAtLeastOneLevel).
 /// </summary>
 public static class AbilityClasses
 {
     /// <summary>Controller classes that need no ability. Never items.</summary>
     public static readonly IReadOnlySet<string> Baseline = new HashSet<string>
     {
-        // Pick up and put down, taught in level 1.
+        // Pick up and put down; Cat Toys, the second campaign puzzle, is the
+        // first to use it.
         "Draggables",
         // A catch-all bucket for objects with no mechanic of their own - it
         // appears once, on Record Player, alongside that level's real
@@ -114,7 +114,10 @@ public static class AbilityClasses
     public static string? ForClass(string controllerClass)
         => ClassToAbility.TryGetValue(controllerClass, out var a) ? a : null;
 
-    /// <summary>Controller classes an ability unlocks, for slot_data and docs.</summary>
+    /// <summary>
+    /// Controller classes an ability unlocks; AbilityCatalogTests compares them
+    /// with abilities.json.
+    /// </summary>
     public static IReadOnlyList<string> ClassesFor(string ability)
         => ClassToAbility.Where(kv => kv.Value == ability)
                          .Select(kv => kv.Key)

@@ -10,12 +10,11 @@ game cannot disagree about what exists:
 data/proven-requirements.json sits beside them but is not loaded here and not
 packaged into the .apworld: it is hand-test evidence the tests and tools read.
 
-Nothing here reimplements naming or grouping logic. That was deliberate: the
-display-name rules are fiddly (camel splitting, pack prefixes moving to
-suffixes, a per-level collision fallback) and a second implementation in
-another language would drift. These strings ARE Archipelago location names, so
-drift would mean the generator and the mod disagreeing about what a check is
-called.
+Nothing here reimplements naming or grouping logic: the display-name rules are
+fiddly (camel splitting, pack prefixes moving to suffixes, a per-level
+collision fallback) and a second implementation would drift. These strings are
+Archipelago location names, so drift would mean the generator and the mod
+disagreeing about what a check is called.
 """
 
 import json
@@ -26,11 +25,9 @@ from typing import Dict, FrozenSet, Iterable, List, Optional, Tuple
 def _load(name: str) -> dict:
     """Read one of the shared data files.
 
-    Via pkgutil, NOT open(). A shipped world is a zip-imported .apworld, where
-    these files have no path on disk - open() raises FileNotFoundError and the
-    whole world fails to load. It works in a development checkout either way,
-    so the bug is invisible until someone installs the packaged build, which is
-    exactly how it was found.
+    Via pkgutil, not open(): a shipped world is a zip-imported .apworld, where
+    these files have no path on disk and open() fails. A development checkout
+    works either way, so only the packaged build shows the difference.
     """
     raw = pkgutil.get_data(__package__, f"data/{name}")
     if raw is None:      # pragma: no cover - a packaging error, not a run-time one
@@ -73,14 +70,10 @@ _NAMES_RAW = _load("names.json")
 #: bound rather than a preference.
 MAX_GENERATOR_INSTANCES: int = _NAMES_RAW["maxGeneratorInstances"]
 
-#: The game marks these randomizable, and they are the only generator-source
-#: levels with no randomizer hints, but the seed does not change their layout:
-#: droha, 2026-09-25, "dup levels that are exactly the same", though the second player's log
-#: shows each copy launched with its own seed. Still seeded, drawn once.
-#: Measured 2026-09-26 over all 20 randomizable levels, booted with seeds
-#: 111111 and 222222: these three kept every object in place and Figurines
-#: all but two figures (a small shift); the other 16 all change (Clock's hands
-#: and Microscope's snowflake by screenshot, the rest by object position).
+#: Levels the game marks randomizable whose layout the seed does not change
+#: (booted with two different seeds, every object stayed put; Figurines moves
+#: two figures slightly). They are still launched seeded, but drawn at most
+#: once, since a second copy would be the same puzzle.
 FIXED_LAYOUT: FrozenSet[str] = frozenset({
     "DLC1 Trophy Cabinet",
     "DLC2 Water Glasses",
@@ -92,8 +85,8 @@ CREDITS: str = _NAMES_RAW["credits"]
 
 #: levelId -> [(achievement id, display name)], the game achievements that
 #: are checks when the yaml turns `achievements` on. From Core's
-#: AchievementChecks by way of names.json, which says why each is in and what
-#: was left out.
+#: AchievementChecks (whose summary says why each is in and what was left
+#: out), by way of names.json.
 ACHIEVEMENTS: Dict[str, List[Tuple[str, str]]] = {
     level_id: [(entry["id"], entry["display"]) for entry in entries]
     for level_id, entries in _NAMES_RAW.get("achievements", {}).items()
@@ -103,8 +96,7 @@ ACHIEVEMENTS: Dict[str, List[Tuple[str, str]]] = {
 #: twelve only; DLC mechanics are below.
 ABILITY_CLASSES: Dict[str, List[str]] = _ABILITIES_RAW["abilities"]
 
-#: Ability names in a stable order. Item ids hang off this, so it must not be
-#: reordered once shipped.
+#: Ability names in a stable order; items.py assigns item ids in this order.
 ABILITIES: List[str] = list(ABILITY_CLASSES)
 
 #: DLC key -> the abilities that DLC introduces -> their controller classes.
@@ -112,9 +104,8 @@ ABILITIES: List[str] = list(ABILITY_CLASSES)
 #: absent, so "this DLC adds nothing" is recorded rather than missing.
 DLC_ABILITY_CLASSES: Dict[str, Dict[str, List[str]]] =     _ABILITIES_RAW.get("dlcAbilities", {})
 
-#: Every DLC ability, base-twelve order first then DLC by key. This ORDER is
-#: what items.py appends after every base item name, so it carries the same
-#: no-reordering rule for the same reason.
+#: Every DLC ability, ordered by DLC key. items.py assigns their item ids after
+#: the base abilities'.
 DLC_ABILITIES: List[str] = [
     a for key in sorted(DLC_ABILITY_CLASSES)
     for a in DLC_ABILITY_CLASSES[key]
@@ -131,12 +122,7 @@ for _key in sorted(DLC_ABILITY_CLASSES):
 #: Controller class -> the ability that gates it. A class ABSENT from this map
 #: needs no ability: abilities.json's "baseline" list (Draggables,
 #: GenericLevelObjects) is the pick-up-and-put-down verb every player always
-#: has, so it is never an item and deliberately has no entry here.
-#:
-#: There used to be a BASELINE constant naming them. It was removed when
-#: nothing read it and its docstring was left stranded below this line,
-#: describing a binding that no longer existed - which reads as documentation
-#: for whatever happens to follow it.
+#: has, so it is never an item and has no entry here.
 _CLASS_TO_ABILITY = {c: a for a, cs in _ALL_ABILITY_CLASSES.items() for c in cs}
 
 #: Classes that are not puzzles at all, such as camera-pan helpers.
@@ -177,9 +163,9 @@ class Level:
 
         # The groups that are checks of their own: on a level with more than
         # one group, every group that is not itself an ending. A group that IS
-        # an ending (Spoons' Stacked) is that ending's check (droha,
-        # 2026-09-28: "No reason to give an ending 2 locations"), and one done
-        # only as part of the Solution (Mirror's "Little Things") has none.
+        # an ending (Spoons' Stacked) is checked by that ending's location
+        # alone, and one done only as part of the Solution (Mirror's "Little
+        # Things") has no check of its own.
         self.part_locations: List[str] = [
             p["display"] for p in parts_raw.values()
             if not p.get("ending") and not p.get("solutionOnly")
@@ -187,8 +173,8 @@ class Level:
 
         # (solution id or None, location suffix, group display or None), one
         # per ending, from the ending table DataTools exports into names.json.
-        # A generated puzzle has none in the export and keeps numbered
-        # solutions.
+        # A level with none in the export keeps numbered solutions; generated
+        # puzzles have one too (DataTools EndingTable).
         endings_raw = names.get("endings")
         if endings_raw:
             self.endings: List[Tuple[Optional[str], str, Optional[str]]] = [
@@ -210,21 +196,12 @@ class Level:
             p["display"] for p in parts_raw.values()
             if alone & set(p.get("members") or ()))
 
-        # What each group needs ON ITS OWN, which is far less than the level as
-        # a whole. Re-measured 2026-09-09 across all 200 groups: 57 need
-        # nothing, 135 need exactly one ability and 8 need two.
-        #
-        # The old figures here - "106 groups, 32 nothing, 74 one, none needs
-        # two" - were true when written and had drifted badly by the time
-        # anyone looked. Both halves moved for real reasons: the drawer,
-        # assembly and phase dependencies each push a group's requirement up
-        # through the transitive closure, and the phase audit restored eleven
-        # groups the sweep had never seen.
-        #
-        # DataTools computes these, including the closure over one-way
-        # dependencies, so the requirement is not re-derived here. Keyed by display name
-        # because that is what the location name is built from; verified unique
-        # within a level.
+        # What each group needs ON ITS OWN, which is usually far less than the
+        # level as a whole (test_fill_stress.test_the_measured_split_holds pins
+        # the split). DataTools computes these, including the closure over
+        # one-way dependencies, so the requirement is not re-derived here.
+        # Keyed by display name because that is what the location name is
+        # built from; unique within a level.
         self.part_abilities: Dict[str, FrozenSet[str]] = {
             p["display"]: frozenset(p["abilities"]) for p in parts_raw.values()
         }
@@ -258,93 +235,36 @@ class Level:
         self.not_locations: FrozenSet[str] = frozenset(
             c["name"] for c in raw["controllers"] if c.get("notALocation"))
 
-        # How many hint pages this level's notepad holds. Not one per level:
-        # most have one, 31 have between two and five.
+        # How many hint pages this level's notepad holds: most have one, some
+        # up to five.
         #
-        # The MAXIMUM of two sources, and it has to be. LevelInterface
-        # .HintImages misses the six generator puzzles entirely - they report
-        # zero there and still hand the player a real notepad, because a
-        # LevelRandomizer keeps its own supply and answers GetRandomizerHints()
-        # instead. Reading only the first source minted no Hint Page for those
-        # six while the player could spend up to two on each, and had the mod
-        # telling them the puzzle had no hint at all. Found in play, not by
-        # reasoning: droha opened Pencils and got a hint.
-        #
-        # randomizerHints is what the generated layout actually uses;
-        # randomizerHintPool is the larger authored list it draws from. The
-        # used count is the honest one - Books holds seven and shows two - and
-        # since pages are fungible across the whole run, being a page light
-        # occasionally costs far less than inflating every seed.
+        # The maximum of two sources. LevelInterface.HintImages reports zero
+        # for the generator puzzles, whose LevelRandomizer keeps its own pages
+        # and answers GetRandomizerHints() instead (levels.json
+        # randomizerHints). randomizerHints is what the generated layout
+        # shows; randomizerHintPool is the larger authored list it draws from
+        # (Books holds seven and shows two). The shown count is used: pages are
+        # fungible across the run, so being a page light occasionally costs
+        # less than inflating every seed.
         self.hint_images: int = max(raw.get("hintImages", 0),
                                     raw.get("randomizerHints", 0))
 
-        # WHAT THE GAME ACTUALLY ENFORCES, which is not always what the
-        # table measures - and it is kept SEPARATE from `abilities` on
-        # purpose.
-        #
-        # `abilities` feeds the DRAW: coverage, gap-filling, which level
-        # teaches what (slots.py). test_regression pins that draw as a
-        # frozen record of the 0.3.4 world, because location and item ids
-        # are positional and a seed in flight is a contract between a
-        # generator and a mod that are no longer running. Changing what a
-        # level is worth to the draw breaks that contract, and the goldens
-        # are explicitly never to be regenerated.
-        #
-        # The REQUIREMENT is a different question, and only rules.py asks
-        # it. A gated group whose every object is also held by a baseline
-        # group is freed by the dimmer's unlocked-wins merge, so demanding
-        # its ability is simply false - and now that the mod withholds
-        # checks the logic calls unreachable, a false requirement means a
-        # player who earned something fairly is told to wait for an ability
-        # the puzzle never needed.
-        #
-        # ONLY WHERE A PERSON HAS CONFIRMED IT. Removing a requirement is
-        # the DANGEROUS direction: overstating gates harder than necessary,
-        # understating lets the fill put an item somewhere unreachable. The
-        # sharing dump proves the DIMMER does not gate; it cannot see a shut
-        # drawer. So bypassedAbilities carries only what someone has played
-        # - Books 3, where droha held zero abilities, moved all 17 books and
-        # completed the Swapping arrangement.
-        #
-        # EIGHT LEVELS NOW CARRY IT, all played and applied: Books 3,
-        # Workbench, TrickOrTidy_ChocolateBars, NeatStreak_Bathroom Drawer,
-        # both DLC1 Kitchen Hanging Tools, DLC2 Junk Drawer Transforming and
-        # DLC2 Combs. This comment said "the rest are candidates awaiting
-        # exactly that" long after they had stopped being candidates. One
-        # candidate is left and it is untestable: DLC2 Math Set, whose
-        # Indexables group reports solved at load, so there is no arrangement
-        # left to perform.
+        # Abilities the level table lists that the game does not actually
+        # enforce here: every piece of the gated group is also held by a group
+        # the player can always move, and the lock frees a piece when any
+        # group holding it is unlocked. Only hand-tested entries go in (the
+        # evidence is in proven-requirements.json or, for the earliest ones,
+        # docs/history/gate-sharing.md): understating a requirement lets the
+        # fill put an item somewhere unreachable, and
+        # tools/probe-object-sharing.py cannot see a shut drawer.
         bypassed = frozenset(raw.get("bypassedAbilities", []))
 
-        # Every ability the level needs to be FINISHED - the union over its
-        # registered controllers, PLUS anything the sweep could not see.
-        #
-        # A phased level registers only its first phase when the sweep boots
-        # it, so the union from `controllers` alone is short by whatever the
-        # later phases need. rules.py makes a solution location require this
-        # set, so a short union tells the generator a level is finishable
-        # without an ability it actually needs. See LevelInfo.ExtraAbilities
-        # in src/ALTTLArchipelago.DataTools for why this is recorded as
-        # abilities rather than as extra controllers.
-        # BYPASSED ABILITIES ARE SUBTRACTED LAST, after extras are added.
-        #
-        # extraAbilities exists because the sweep sees too LITTLE - a phased
-        # level hides its later controllers. bypassedAbilities is the mirror:
-        # the sweep sees a gated controller that gates nothing, because the
-        # dimmer merges per object and lets UNLOCKED WIN, so a group whose
-        # every object is also held by a baseline group is freed no matter
-        # what the table says.
-        #
-        # Measured, not reasoned: tools/probe-object-sharing.py dumps which
-        # controllers hold which objects and works out what frees what, and
-        # docs/history/gate-sharing.md lists the results. Confirmed by hand on
-        # Books 3 - droha held ZERO abilities, moved all 17 books and
-        # completed the Swapping-gated arrangement.
-        #
-        # Correcting the table matters beyond tidiness now that the mod
-        # withholds checks the logic calls unreachable: leave it wrong and a
-        # player who legitimately earns one of these is told to wait for an
-        # ability the puzzle never needed.
+        # Every ability the level needs to be finished: the union over its
+        # registered controllers, plus extraAbilities for what the sweep cannot
+        # see (a phased level registers only its first phase; see
+        # LevelInfo.ExtraAbilities in DataTools). This is the DRAW view that
+        # slots.py uses for coverage and gap-filling; bypasses are not
+        # subtracted here.
         self.abilities: FrozenSet[str] = frozenset(
             [
                 _CLASS_TO_ABILITY[c["type"]]
@@ -354,7 +274,11 @@ class Level:
             + list(raw.get("extraAbilities", []))
         )
 
-        #: The requirement view. See the note above bypassed.
+        # The REQUIREMENT view that rules.py reads: the draw view minus
+        # bypassed. Kept apart from `abilities` so a bypass changes the logic
+        # without changing the draw. The mod withholds a check the logic calls
+        # unreachable, so an overstated requirement here makes a player wait
+        # for an ability the puzzle never needed.
         self.enforced_abilities: FrozenSet[str] = self.abilities - bypassed
         self.enforced_part_abilities: Dict[str, FrozenSet[str]] = {
             part: a - bypassed for part, a in self.part_abilities.items()
@@ -363,7 +287,7 @@ class Level:
     @property
     def seeded(self) -> bool:
         """Launched with a baked seed and a forced reload, as the game's
-        randomizable levels need - including the fixed-layout four below."""
+        randomizable levels need - including the four in FIXED_LAYOUT."""
         return self.source == "generator"
 
     @property
@@ -376,10 +300,9 @@ class Level:
     def draw_source(self) -> str:
         """Which source weight rolls this level in the draw's second pass.
 
-        A DLC level is drawn under its DLC's weight whatever its `source`.
-        The four FIXED_LAYOUT levels have source "generator" - they are
-        seeded - and used to be rolled by generator_weight, so a DLC weight
-        of 0 did not keep them out (droha, 0.4.2 handoff).
+        A DLC level is drawn under its DLC's weight whatever its `source`, so
+        a DLC weight of 0 also keeps out the FIXED_LAYOUT levels, whose source
+        is "generator".
         """
         return self.dlc.lower() if self.dlc else self.source
 
@@ -425,21 +348,16 @@ def gap_abilities(pool: Iterable[Level]) -> List[str]:
     reserves slots for these, because a mechanic only hand-made levels have
     turns up by luck or not at all.
 
-    A FUNCTION OF THE POOL, not a constant over the whole catalogue, and the
-    DLCs are why. Distributing exists only with Seeing Stars on; and a
-    generator a DLC brings would take its mechanic off this list for everyone
-    if it were computed over the whole table. (DLC1 Trophy Cabinet was counted
-    as a drawer generator until its layout proved fixed - FIXED_LAYOUT.)
-    Computed over what a yaml actually enabled, it shrinks only for the
-    players who really did gain
-    a generator for it.
+    A function of the pool, not a constant over the whole catalogue:
+    Distributing exists only with Seeing Stars on, and a generator a DLC
+    brings must take its mechanic off this list only for players who enabled
+    that DLC.
     """
     present = frozenset(a for l in pool for a in l.abilities)
     made = frozenset(a for l in pool if l.repeatable for a in l.abilities)
     # PRESENT AND NOT MADE. An ability no level in the pool has at all is not
-    # scarce, it is absent, and reserving for it is a request the draw can
-    # never satisfy - the reserve loop would then run to its cap chasing it.
-    # Distributing is exactly that case for any run without Seeing Stars.
+    # scarce, it is absent: there is nothing to reserve, so it stays off the
+    # list. Distributing is exactly that case for any run without Seeing Stars.
     return [a for a in ALL_ABILITIES if a in present and a not in made]
 
 

@@ -73,10 +73,9 @@ public partial class DevToolsBehaviour
         //
         // After a level completes, the level select takes a moment to come up:
         // the game state already says Levels_GameState while every LevelsTrack
-        // is still inactive. Clicking then resolved the level name correctly
-        // and did absolutely nothing, so a scripted run looked like the game
-        // was ignoring it. Saying "not up yet" turns a silent no-op into
-        // something a caller can wait on and retry.
+        // is still inactive. Clicking then resolves the level name correctly
+        // and does nothing at all. Saying "not up yet" turns a silent no-op
+        // into something a caller can wait on and retry.
         if (track == null || !bestLive)
         {
             DevToolsPlugin.Log.LogWarning(
@@ -102,8 +101,8 @@ public partial class DevToolsBehaviour
 
         // OnPointerClick, not DoStartLevel. A real click enters here and does
         // selection and transition work on the way; going straight to
-        // DoStartLevel skips all of it, which made a card that breaks the menu
-        // on a real click look perfectly fine under test.
+        // DoStartLevel skips all of it, so a card that breaks the menu on a
+        // real click would look fine under test.
         icon.OnPointerClick(null);
     }
 
@@ -150,8 +149,8 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// "scrolltrack:N" scrolls the level select to the Nth card and reports
     /// how the icon is drawn (the game's unlocked flag and which art is on).
-    /// Written to look at cards in packs not yet opened (CHANGELOG 0.4.3,
-    /// "Cards in packs not opened draw locked") without a mouse to scroll with.
+    /// For looking at cards in packs not yet opened, which draw locked,
+    /// without a mouse to scroll with.
     /// </summary>
     private static void ScrollTrack(string arg)
     {
@@ -221,10 +220,9 @@ public partial class DevToolsBehaviour
                 // the only way to check that without eyeballing a screenshot.
                 //
                 // Formatted BY HAND. ColorUtility.ToHtmlStringRGB throws
-                // IndexOutOfRangeException through interop - the same trap
-                // already written up in Backgrounds.Palette, walked into again
-                // here, and it reads as the SECTION lookup failing rather than
-                // as the formatter failing.
+                // IndexOutOfRangeException through interop (see Rgb), which
+                // would read as the SECTION lookup failing rather than as the
+                // formatter failing.
                 + $" bg={Str(() => Hex(s.BackgroundColor))}");
         }
 
@@ -253,8 +251,8 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// "iconinfo:N" dumps one icon's child tree with the components and sizes
     /// on each node. Guessing at a hierarchy wastes a build-and-launch cycle;
-    /// reading it costs one command. This is what showed that LevelIcon has two
-    /// whole presentations and swaps which is active.
+    /// reading it costs one command. LevelIcon, for one, has two whole
+    /// presentations and swaps which is active.
     /// </summary>
     private static void IconInfo(string arg)
     {
@@ -265,17 +263,12 @@ public partial class DevToolsBehaviour
             return;
         }
 
-        // SAY SO BEFORE TOUCHING ANYTHING. This call hung the game once, with
-        // "command: iconinfo:84" in the log and then nothing at all - not the
-        // out-of-range warning it should have printed instantly, not an
-        // exception, no further frames. With no output between the dispatch
-        // and the first Unity call there was no way to tell which of them had
-        // stopped, and the only diagnosis available was a guess.
+        // SAY SO BEFORE TOUCHING ANYTHING: if this call hangs the game, the
+        // log shows whether it got past the dispatch to the first Unity call.
         //
-        // The index is also checked against nothing-in-particular first, so a
-        // plainly silly number is rejected without a scene search. 84 was a
-        // LEVEL index handed to a function that wants a TRACK position; the
-        // track had ten items.
+        // A plainly silly number - typically a LEVEL index handed to a
+        // command that wants a TRACK position - is rejected without a scene
+        // search.
         DevToolsPlugin.Log.LogInfo($"iconinfo: looking up track position {index}");
 
         if (index < 0 || index > 512)
@@ -359,7 +352,8 @@ public partial class DevToolsBehaviour
             DevToolsPlugin.Log.LogWarning($"clickcard: not a level index: {arg}");
             return;
         }
-        // The live track; "open menu:levels first" is what release_e2e retries on.
+        // The live track; "open menu:levels first" is what
+        // tools/probe-trap-window.py retries on.
         var track = FindLiveTrack(out _, out var live);
         if (track == null || !live) { DevToolsPlugin.Log.LogWarning("clickcard: open menu:levels first"); return; }
 
@@ -387,11 +381,11 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Force the level-select skip prompt on screen, and say what it reads.
     ///
-    /// Written to settle a question that a hierarchy scan could not: a label
-    /// at Menus/Level Select/Levels Track/Skip Tooltip reads "Skipppable" in
-    /// the object tree, but it has a localiser and had never been activated,
-    /// so that string may be nothing more than the placeholder baked into the
-    /// prefab. What a player actually sees is only knowable by showing it.
+    /// A hierarchy scan cannot say what it reads: the label at Menus/Level
+    /// Select/Levels Track/Skip Tooltip holds "Skipppable" in the object tree,
+    /// but it has a localiser, so that string may be nothing more than the
+    /// placeholder baked into the prefab. What a player actually sees is only
+    /// knowable by showing it.
     /// </summary>
     private static void ShowSkipTooltip()
     {
@@ -436,21 +430,15 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// What state the credits card is actually in on the level select.
     ///
-    /// droha: "when i went back to the level select i see a level with a hand
-    /// print as the icon. it's greyed out like I can't play it. I think it's
-    /// the credits but I can't tell."
-    ///
-    /// The suspicion to test is that Track.ApplyUnlocks creates completion
-    /// data for the chapter dividers and for the run's open slots, and the
-    /// credits card is neither - it is appended to the track separately, after
-    /// the loop, so nothing ever sets unlockedOnLevelSelect on it. A card with
-    /// no completion row draws locked. This reads the three things that would
-    /// settle it rather than inferring from a screenshot.
+    /// For a credits card that draws greyed out. A card with no completion
+    /// row draws locked, and Track.ApplyUnlocks gives the credits card one
+    /// only once the credits are playable (Track.CreditsPlayable). This reads
+    /// the three things that settle it rather than inferring from a
+    /// screenshot.
     ///
     /// THE CARD ON THE TRACK first: a run may end on a DLC's credits (slot_data
     /// `credits`), and the first credits level in the game's list is always the
-    /// base game's, which this used to report on every seed. Then that first
-    /// one, for a menu with no credits card on it.
+    /// base game's. Then that first one, for a menu with no credits card on it.
     /// </summary>
     private static void ReportCreditsCard()
     {
@@ -510,8 +498,8 @@ public partial class DevToolsBehaviour
         // The card's OWN art, by name. The mod picks no icon for this card -
         // it puts the game's credits level on the track and the LevelIcon
         // draws whatever that level carries - so naming the sprite settles
-        // whether the hand print is authored for the credits or something we
-        // caused. droha: "is that for the credits, or you just picked it?"
+        // whether its art is authored for the credits or something we
+        // caused.
         var locked = Str(() => credits.LockedIcon == null
             ? "none" : credits.LockedIcon.name);
         var unlocked = Str(() => credits.UnlockedIcon == null

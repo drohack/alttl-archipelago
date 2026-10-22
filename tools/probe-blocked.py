@@ -2,28 +2,25 @@
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-blocked.py [levelIndex ...]
 
-THE DETECTOR THIS PROJECT NEEDED AND KEPT NOT USING. Three instruments in a row
-gave confident wrong answers about reachability on 2026-09-22 - a collider
-census, a DevTools freeze that walked the wrong object list, and the sweep's
-drawer containment - because all three measured the ABILITY LOCK while the
-thing actually stopping the player was the game.
+Generates and serves a seed with ability_locks OFF on port 38281, launches
+the game, checks the detector against
+SELFTEST, then boots each level (the given indexes, or worth_probing()) and
+reads DevTools `reachable`. Writes testserver/logs/blocked-report.json.
+--skip-selftest skips the self-test, for debugging the self-test only.
 
-`locks` already reports two different numbers and the distinction is the whole
-point. `dimmed` is what the mod tinted. `blocked` is `!Interactable ||
-PreventSelection`, which SceneCommands records the game causing on its own:
-"plain Draggables objects inside a closed drawer read non-interactive with no
-ability lock anywhere near them".
+With locks off the mod dims nothing, so every object `reachable` counts as
+`stuck` (untouchable and not yet placed) is the GAME refusing - a shut
+drawer, an unrevealed phase, one group's objects buried under another's.
+That is the class of gate `dependsOn` does not record.
 
-So run with ability_locks OFF. The mod then dims nothing, and every blocked
-object left is the GAME refusing - a shut drawer, an unrevealed phase, one
-group's objects buried under another's. That is exactly the class of gate that
-`dependsOn` does not record and that ended a run on 2026-09-21.
+stuck > 0 at boot means something in the level gates that group: a missing
+requirement, or a phase reached by playing. It is a lead for
+tools/analyse-stuck.py and a hand test, not a finding. stuck == 0 does NOT
+clear a group: occlusion is not non-interactivity (see probe-occlusion.py).
+This narrows the queue for a human; it does not empty it.
 
-WHAT IT PROVES AND WHAT IT DOES NOT. blocked > 0 at boot means something in the
-level gates that group and the ability table probably does not say so - a
-finding. blocked == 0 does NOT clear a group: the chalk jigsaws read
-blocked=0 dimmed=0 while being physically behind a drawer, because occlusion is
-not non-interactivity. This narrows the queue for a human; it does not empty it.
+DELETES every mod save file (harness_env.mod_files), a live seed's too, and
+stops whatever listens on the port: take a snapshot first.
 """
 import json
 import os
@@ -76,28 +73,19 @@ SETTLE_STEP = 3.0
 SETTLE_TRIES = 6
 
 
-#: FOUR LEVELS WHOSE ANSWER IS ALREADY KNOWN, because droha played them.
-#: This is the fixture a full sweep has to pass first.
-#:
-#: WHY IT EXISTS. On 2026-09-22 three instruments in a row reported confident
-#: wrong answers across dozens of levels before anyone checked them against a
-#: case with a known answer: a collider census, a freeze walking the wrong
-#: object list, and a `blocked` count that fused "gated" with "already placed".
-#: Each was caught only after its numbers had been reported. droha: "only do
-#: full runs once you prove your tools work. that's just basic coding/testing."
-#:
+#: Four levels whose answer is known from hand tests: the fixture a sweep has
+#: to pass first. (index, levelId, least stuck groups, most or None.)
 #: Expectations are the PLAY RESULTS, not previous probe output - a fixture
 #: built from an instrument's own history only proves it is consistently wrong.
 SELFTEST = [
-    # droha finished it holding NOTHING: "there's no container/drawer in that
-    # level". Any detector that flags this is over-reporting. The `blocked`
-    # version did, which is how it was caught.
+    # Finishable holding nothing: no container or drawer in the level. A
+    # detector that flags it is over-reporting.
     (50, "Workbench", 0, 0),
-    # droha could not finish it with Drawer withheld, 2026-09-18.
+    # Cannot be finished with Drawer withheld.
     (1021, "NeatStreak_Tool Drawer", 1, None),
-    # The 2026-09-21 softlock. Lids and Stack 1 both unreachable at boot.
+    # Lids and Stack 1 both unreachable at boot.
     (82, "TupperwareNesting", 1, None),
-    # droha, 2026-09-22: the chalk pieces are behind the drawer.
+    # The chalk pieces are behind the drawer.
     (1020, "NeatStreak_Paper Plane Supplies", 1, None),
 ]
 
@@ -133,24 +121,12 @@ def selftest(log):
 def worth_probing():
     """Levels where an understatement is even possible.
 
-    DO NOT SWEEP ALL 173. droha, 2026-09-22: "do we need to run all 173 every
-    time? are there ones that we've proven and can make this re-running a huge
-    test go faster?" - and the answer is that two thirds of them cannot carry
-    this bug at all.
-
     The bug is a group asking for LESS than its level needs. A group that
     already asks for everything its level asks for cannot be asking for too
     little, whatever the game does to its objects at boot. Neither can a level
     that needs no abilities, nor a single-group level, which is its own level's
-    whole requirement by definition.
-
-    That filter was being applied AFTER the sweep, which is how a 173-level run
-    spent twenty minutes measuring Bowls, Cat Frame, Calendar and Candles -
-    every one of them genuinely stuck and every one already correct.
-
-    51 of 173 survive. Re-running becomes cheap enough to do routinely, which
-    matters more than the single run: an instrument nobody re-runs is one
-    nobody checks.
+    whole requirement by definition. Filtering before the sweep keeps it
+    cheap enough to re-run routinely; it prints how many levels survive.
     """
     sys.path.insert(0, os.path.join(e2e.REPO, "Archipelago"))
     from worlds.alttl import data
@@ -170,11 +146,10 @@ def worth_probing():
 
 
 def read_locks(log, want_text=False):
-    """The blocked count per controller, once.
+    """Each controller's (objects, stuck) from `reachable`, once.
 
     Returns a comparable snapshot so the caller can ask whether the scene has
-    stopped changing. See the note at the call site: a fixed wait produced a
-    dozen fabricated gates.
+    stopped changing (see the note at the call site).
     """
     e2e.dev("reachable", settle=2.0)
     text = log.new()
@@ -258,11 +233,9 @@ def main():
         return 1
     time.sleep(10)
 
-    # THE GATE. A sweep is only worth running on an instrument that reproduces
-    # answers a human already established; otherwise it produces findings at
-    # scale and they all have to be thrown away afterwards, which is what
-    # happened twice on 2026-09-22. --skip-selftest exists for debugging the
-    # selftest itself and should not be used to get a sweep out the door.
+    # A sweep is only worth running on an instrument that reproduces answers a
+    # human already established. --skip-selftest is for debugging the
+    # selftest itself, not for getting a sweep out the door.
     if "--skip-selftest" not in sys.argv:
         if not selftest(log):
             close_game()
@@ -273,30 +246,19 @@ def main():
     total = len(wanted)
     for n, index in enumerate(wanted, start=1):
         log.new()
-        # Each level gets a FRESH BOOT from a clean state. boot: has been seen
-        # to report "tore down 0 live level(s)" after a level-select round
-        # trip, stacking two copies of a level - which is how droha ended up
-        # playing a scene with two sets of drop targets fighting. Nothing here
-        # touches the level select, so the teardown has a live level to find.
+        # Each level gets a fresh boot from a clean state. After a
+        # level-select round trip boot: can report "tore down 0 live
+        # level(s)" and stack two copies of a level; nothing here touches the
+        # level select, so the teardown has a live level to find.
         e2e.dev(f"boot:{index}", settle=BOOT_SETTLE)
 
-        # MEASURE TWICE AND ONLY BELIEVE A STABLE ANSWER.
-        #
-        # A fixed settle was wrong and the 173-level sweep of 2026-09-22 proved
-        # it in the worst way: the first eighty-five levels agreed exactly with
-        # an earlier thirty-one-level run, and from index 86 onward EVERY level
-        # came back 100 per cent blocked. DLC1 Bathroom Cupboard went from 0 of
-        # 3 to 3 of 3; Pantry 0 of 6 to 6 of 6; Paper Plane Supplies 6 of 11 to
-        # 11 of 11. Nothing about those levels changed. The session had booted
-        # a hundred levels and initialisation had simply grown slower than the
-        # seven seconds it was given, so `locks` was reading half-built scenes
-        # where every object is still inactive - which counts as blocked.
-        #
-        # That would have written a dozen fabricated gates into levels.json.
-        # So: read, wait, read again, and accept only when two consecutive
-        # reads agree. A level that never settles is reported rather than
-        # guessed at, because "still loading" and "genuinely blocked" produce
-        # identical numbers and only time separates them.
+        # Measure twice and only believe a stable answer. Initialisation slows
+        # as a session boots more levels, and a half-built scene has every
+        # object inactive, which counts as stuck - so a fixed settle invents
+        # gates late in a long sweep. Read, wait, read again, and accept only
+        # when two consecutive reads agree. A level that never settles is
+        # reported rather than guessed at: "still loading" and "genuinely
+        # blocked" produce identical numbers and only time separates them.
         first = read_locks(log)
         text = ""
         for _ in range(SETTLE_TRIES):
@@ -325,9 +287,8 @@ def main():
                     # it is not finished either. This is the gate.
                     "stuck": int(m.group(8)),
                     # Untouchable because it is already where it belongs. NOT a
-                    # gate, and counting it as one is what made Workbench - a
-                    # level droha finished holding nothing - report as fully
-                    # blocked.
+                    # gate (counting it as one reports Workbench, finishable
+                    # holding nothing, as fully blocked).
                     "done": int(m.group(9)),
                 })
         gated = [g for g in groups if g["stuck"]]

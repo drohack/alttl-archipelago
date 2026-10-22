@@ -1,13 +1,12 @@
 """Which of a level's controllers actually report solved, and which are dead?
 
-The question the level table keeps getting wrong. `levels.json` is a runtime
-sweep of what REGISTERS, and a registered controller is assumed to be a
-location the player can earn. SomethingEggstra Fridge disproved that: it
-registers three, all three are in the table, the level completes - and only
-one ever fires. The other two are locations no seed can ever award.
+`levels.json` is a runtime sweep of what REGISTERS, and a registered
+controller is assumed to be a location the player can earn. That does not
+always hold: a level can register controllers that never report solved
+while the level still completes, and each of those, left in the table, is
+a location no seed can ever award.
 
-Found from a real multiworld's room log, by the rule "a Solution fired but a
-part did not". This probe is the same question asked directly, so it can be
+This probe asks "a Solution fired but a part did not" directly, so it can be
 answered for any level in a couple of minutes instead of waiting for someone
 to finish that puzzle in a run.
 
@@ -27,9 +26,9 @@ abilities on the solution would gate a check that does not need them.
 
 Defaults to the fridge (109). Generates its own seed, because the level MUST
 be in it: the mod files a check only against a slot the run contains, so
-booting a level the seed does not hold reports every controller dead. The
-first version of this probe did exactly that and called EggsContainable dead,
-which the room log disproves.
+booting a level the seed does not hold reports every controller dead.
+
+Serves the seed on 38281, launches the game, and kills both at the end.
 """
 import glob
 import os
@@ -291,9 +290,7 @@ def main():
     return 0
 
 
-# A GUARD, because these are importable now. Without it, `import
-# probe_dead_controllers` launches the game, starts a MultiServer and plays a
-# level - which is exactly what happened to a smoke test that only meant to
-# check the module parsed.
+# A guard, so loading the module (a smoke test checking it parses) does not
+# launch the game, start a MultiServer and play a level.
 if __name__ == "__main__":
     sys.exit(main())

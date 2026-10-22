@@ -1,38 +1,30 @@
-"""Reproduce the freeze droha hit on 0.3.1, then show the guard stops it.
-
-THE REPORT. "When finishing a level I got a background change trap. The
-background started kind of strobing/shifting between multiple colors. It reset
-(maybe a cat trap as well?) and when I clicked anywhere the game fully froze.
-Had to alt+F4." The log ends mid-navigation with no exception in 1,549 lines.
-
-WHY THE EARLIER PROBE WAS NOT ENOUGH. tools/probe-trap-window.py fired a trap
-into a `loadlevel:` reload and the trap survived it - but that window reports
-`level=null`, which even 0.3.1 treated as a miss. It never entered the state
-the game died in. The difference is that droha finished a PUZZLE: a real
-completion, a real navigation to the next slot, and a trap arriving inside it.
-DevTools `complete` does not produce that (docs/dev/release-testing.md, "A short reproducer must do REAL solves"), so
-this drives the puzzle the way playthrough.py does - `solve:` per controller
-group, which raises a genuine LevelComplete.
-
-THE TIMING, which is the whole experiment. The trap is sent the instant the
-game reports the level beaten, NOT before the final solve. droha's trap was
-the completion's own reward: the log reads "beaten:", then "checks: sent 1",
-then "received item: Cat Trap", and only then the navigation and the reset.
-Pre-loading it instead - the first version of this script - left it already
-owed when the puzzle finished, so it resolved before the navigation started
-and eight attempts in a row sailed through with the guard AND the completion
-grace both disabled. The window only takes an item that is delivered into it.
-
-HOW A FREEZE IS DETECTED. Not by watching the log, which simply stops and
-looks the same as a quiet game. DevTools consumes the command file inside
-Update, so a command that is never taken back means Update is not running:
-the game is hung. That is a direct read of the thing that actually broke.
+"""Finish puzzles with a cat trap arriving mid-navigation and report whether
+the game freezes or ends up with two levels loaded.
 
     py -3.13 tools/repro-trap-freeze.py [--attempts N] [seed.zip]
 
-Run it against a build WITH the guard and again against one without, and the
-verdicts should differ. It closes the game either way, including when the game
-is hung and has to be killed.
+Serves the seed (newest zip in Archipelago/output by default) on port 38281,
+launches the game, sends a Background Change Trap, then for each attempt
+solves every controller group but the last with `solve:` (a real
+LevelComplete; DevTools `complete` does not produce one, see
+docs/dev/release-testing.md, "A short reproducer must do REAL solves"),
+solves the last, sends a Cat Trap the moment the level reports beaten,
+settles pieces with `jiggle` and clicks across the window. `--no-trap` runs
+the same steps with no cat trap, as a control for what the harness breaks on
+its own.
+
+The trap is sent after the completion, not before: an item already owed when
+the puzzle finishes resolves before the navigation starts, so it never lands
+in the window.
+
+A freeze is detected by DevTools not consuming its command file (it does so
+inside Update), not by the log going quiet. Two levels alive at once
+(`livelevels`) is counted with a puzzle up, where exactly one is correct.
+
+Writes docs/reference/trap-freeze-repro.md and prints a `Done:` line. Run it
+against a build with the guard and one without; the verdicts should differ.
+Parks the seed's .apsave and restores it, and closes the game either way,
+killing it if hung.
 """
 import os
 import shutil
@@ -60,19 +52,14 @@ BACKGROUND = "Background Change Trap"
 JIGGLES = 6
 
 #: Where to click after the reset, in screen pixels on a 1920x1080 window.
-#: Spread out because the report is "anywhere" - the middle of the puzzle, a
-#: corner of it, and two points well off it.
+#: Spread out because the freeze follows a click anywhere - the middle of the
+#: puzzle, a corner of it, and two points well off it.
 CLICK_POINTS = [(960, 540), (700, 400), (1300, 700), (200, 900)]
 
 #: Send no traps at all, to find out what the HARNESS breaks on its own.
-#:
-#: Run B showed the guarded build reaching two live levels at attempt 6 -
-#: directly after attempt 5, where this script gave up on MedicineCabinet's
-#: 13 controller groups and navigated away from a half-solved puzzle. Leaving
-#: a level mid-flight through menu:title and play is something no player does
-#: and something this script does constantly, so it is a candidate cause in
-#: its own right. With no trap sent, any doubling that remains is ours, and
-#: any conclusion drawn from a run without this control is worth very little.
+#: Leaving a half-solved level through menu:title and play is something no
+#: player does and this script does constantly; with no trap sent, any
+#: doubling that remains is the harness's.
 NO_TRAP = "--no-trap" in sys.argv
 
 
@@ -177,16 +164,12 @@ def trap_note(lines):
 def count_levels(log):
     """How many levels are loaded right now. Exactly one is correct.
 
-    THE SIGNAL, and it is a count rather than a hope. Waiting for a hard
-    freeze made this untestable: the hang is a race, it needs a click, and it
-    turned up in maybe a third of runs. Two levels alive at once is the STATE
-    that leads there - a direct consequence of a reset landing inside a
-    navigation, and what droha actually saw: "oh god 2 levels loaded at once".
-    A state can be counted on every attempt and compared between builds.
+    The freeze itself is a race that needs a click; two levels alive at once
+    is the state that leads to it (a reset landing inside a navigation), and
+    it can be counted on every attempt and compared between builds.
 
     Returns -1 rather than raising, so a caller on an error path can still
-    report a number. The first version only counted on the happy path, which
-    meant the attempts that had gone WRONG were the ones with no measurement.
+    report a number.
     """
     log.new()
     if not dev("livelevels", 1.0, 25.0):
@@ -207,14 +190,9 @@ def attempt(log, server, n):
     if name is None:
         return f"attempt {n}: no playable level, skipped"
 
-    # COUNTED HERE, with a puzzle actually up, because this is the only moment
-    # where exactly one loaded level is unambiguously correct.
-    #
-    # The first version counted straight after the trap instead and read 0
-    # every single time - which is simply what "between levels" looks like,
-    # not a defect. A metric that fires on every run measures nothing. With a
-    # playable puzzle on screen, anything but 1 is the stacked-levels state
-    # droha photographed.
+    # Counted here, with a puzzle actually up, because this is the only moment
+    # where exactly one loaded level is unambiguously correct (between levels
+    # the count is 0). Anything but 1 is the stacked-levels state.
     standing = count_levels(log)
     say(f"attempt {n}: {name}, {groups} group(s), {standing} level(s) loaded")
     if standing != 1:
@@ -228,17 +206,11 @@ def attempt(log, server, n):
             say(f"attempt {n}: finished early at group {i}, no window to aim at")
             return f"attempt {n}: {name} - completed early, no trap window"
 
-    # THE MOMENT, and the timing is the whole experiment.
-    #
-    # The trap is sent AFTER the completion, not before it. droha's trap was
-    # the completion's own reward - the log reads "beaten:", then
-    # "checks: sent 1", then "received item: Cat Trap", and only then the
-    # navigation and the reset. Pre-loading the trap (the first version of
-    # this script) meant it was already owed when the puzzle finished, so it
-    # resolved before the navigation ever started, and eight attempts sailed
-    # through with the guard AND the grace both disabled. The window is the
-    # one between the completion landing and the next level finishing its
-    # load, and an item only enters it by being delivered into it.
+    # The trap is sent AFTER the completion, as the completion's own reward
+    # would arrive ("beaten:", "checks: sent 1", "received item: Cat Trap",
+    # then the navigation). The window is the one between the completion
+    # landing and the next level finishing its load, and an item only enters
+    # it by being delivered into it.
     log.new()
     send(f"solve:{groups - 1}")
     if not taken(60.0):
@@ -248,9 +220,7 @@ def attempt(log, server, n):
     beaten = log.wait(["beaten:", "LevelComplete "], 20)
     if "beaten:" not in beaten and "LevelComplete " not in beaten:
         # Count anyway. A puzzle that will not report its own completion is
-        # exactly the shape of two levels stacked on one another, and the
-        # first version of this script skipped the measurement on precisely
-        # the attempts that had gone wrong.
+        # exactly the shape of two levels stacked on one another.
         stuck = count_levels(log)
         if stuck != 1:
             return f"attempt {n}: {name} - no completion AND {stuck} LEVELS ALIVE"
@@ -259,21 +229,14 @@ def attempt(log, server, n):
         server.stdin.write(f"/send {SLOT} {TRAP}\n")
         server.stdin.flush()
 
-    # LIVE SETTLE TWEENS, the ingredient every earlier run was missing and the
-    # reason 29 attempts came back clean.
+    # Live settle tweens. Dropping a piece starts a LeanTween settle whose
+    # callback closes over the piece, and a closure over a DESTROYED piece is
+    # the cat-trap failure mode. `solve:` starts no such tween, so without
+    # this a reset lands on a puzzle with nothing dangerous in flight.
     #
-    # droha was PLAYING - dropping pieces. Dropping one starts a LeanTween
-    # settle whose callback closes over the piece, and a closure over a
-    # DESTROYED piece is the whole cat-trap failure mode. `solve:` force-solves
-    # a controller and starts no such tween, so every reset here landed on a
-    # puzzle with nothing dangerous in flight. droha put it straight: "do you
-    # need me to drop something off center again or something you can't do
-    # easily?"
-    #
-    # `jiggle` calls DragObject.Snap() by reflection, which IS the settle.
-    # DevTools already records that a synthetic pointer drag starts no tween at
-    # all - 24 drags, zero detached - because DragObject has no OnDrag handler,
-    # so dispatching pointer events would not have helped either.
+    # `jiggle` calls DragObject.Snap() by reflection, which IS the settle. A
+    # synthetic pointer drag starts no tween, because DragObject has no OnDrag
+    # handler.
     #
     # Repeated, because the trap springs on the mod's own timer: the window has
     # to be held open rather than hit on the first try.
@@ -291,17 +254,13 @@ def attempt(log, server, n):
     if not alive(25.0):
         return f"attempt {n}: {name} - FROZE shortly after the completion"
 
-    # AND THEN CLICK, which is where droha's game actually died: "it reset ...
-    # and when I clicked anywhere the game fully froze."
-    #
-    # By now the trap has reset a level inside a navigation and the scene can
-    # be holding TWO live levels - droha, watching a run of this script: "oh
-    # god 2 levels loaded at once". A click into that is the one action the
-    # harness never took, and the levels that should have been torn down still
-    # have their listeners on the global event bus.
+    # Then click: the freeze follows a click after the reset. By now the trap
+    # has reset a level inside a navigation and the scene can be holding TWO
+    # live levels, and the levels that should have been torn down still have
+    # their listeners on the global event bus.
     #
     # Several clicks across the window rather than one in the middle, because
-    # "anywhere" is the claim and one point can easily find nothing.
+    # the freeze is on a click anywhere and one point can easily find nothing.
     for x, y in CLICK_POINTS:
         if not dev(f"clickat:{x},{y}", 0.3, 25.0):
             return (f"attempt {n}: {name} - FROZE on a click at ({x},{y}) "
@@ -353,8 +312,7 @@ def main():
             time.sleep(6.0)
             say("connected")
 
-            # A background trap up front, because droha had one: it is the
-            # other half of the report and it recolours the very transition
+            # A background trap up front: it recolours the very transition
             # the cat trap lands in.
             server.stdin.write(f"/send {SLOT} {BACKGROUND}\n")
             server.stdin.flush()

@@ -1,20 +1,13 @@
 """The version is written in three files. Fail if they disagree.
 
-WHY THIS EXISTS. The mod DLL and the apworld ship together and a player
-installs both, so a version number is only useful if it identifies one code
-state on both sides. Twice it has not:
+The mod DLL and the apworld ship together and a player installs both, so a
+version number is only useful if it identifies one code state on both sides:
+the csproj <Version>, Plugin.cs [BepInPlugin] and archipelago.json
+world_version must match. It also fails if the manifest carries a key the
+apworld specification forbids.
 
-- In this project, world_version was bumped to 0.2.0 and then 0.3.0 for two
-  item-id changes while the csproj and BepInPlugin sat at 0.1.0. A player could
-  have held a mod and an apworld that both said a version and disagreed about
-  what the items were called, and nothing in the build objected.
-- The same thing happened twice in cw4-archipelago, once across twelve commits
-  that included an item rename. Their tools/bump-version.ps1 records it.
-
-The comment beside the csproj version used to say the three were "in sync only
-by care". Care is not a mechanism.
-
-Run standalone, or with --set X.Y.Z to write all three at once.
+    py -3.13 tools/check-version.py
+    py -3.13 tools/check-version.py --set X.Y.Z    write all three at once
 """
 from __future__ import annotations
 
@@ -44,8 +37,7 @@ SITES = (
 
 #: Keys the apworld specification forbids in a world manifest - they describe
 #: the .apworld CONTAINER and belong to whatever builds it. Archipelago's own
-#: test/general/test_world_manifest.py::test_no_container_version enforces this,
-#: and we shipped both of them until it was finally run.
+#: test/general/test_world_manifest.py::test_no_container_version enforces this.
 FORBIDDEN_MANIFEST_KEYS = ("version", "compatible_version")
 
 

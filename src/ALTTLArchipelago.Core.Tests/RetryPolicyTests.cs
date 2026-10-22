@@ -53,8 +53,8 @@ public class RetryPolicyTests
     [Fact]
     public void NonsenseSettingsDegradeRatherThanThrow()
     {
-        // These come from a config file a player can edit. Zero attempts is no
-        // longer nonsense - it is how "keep trying" is spelled - so the nonsense
+        // These come from a config file a player can edit. Zero attempts is
+        // not nonsense - it is how "keep trying" is spelled - so the nonsense
         // here is the negative, and the delays.
         var junk = new RetryPolicy(maxAttempts: -4, firstDelaySeconds: 0,
                                    maxDelaySeconds: -5);
@@ -66,9 +66,7 @@ public class RetryPolicyTests
     [Fact]
     public void TheDefaultPolicyRetriesForever()
     {
-        // Archipelago's own client is unbounded, and a bounded policy is worse
-        // than it sounds: it gives up quietly, and the button to start again
-        // was itself broken while an attempt was in flight.
+        // Why unbounded: RetryPolicy.
         var policy = new RetryPolicy();
 
         Assert.True(policy.IsUnlimited);
@@ -82,9 +80,7 @@ public class RetryPolicyTests
     [Fact]
     public void TheDefaultScheduleIsFiveTenTwentyFortySixty()
     {
-        // Doubling to a one-minute ceiling. Without the cap, pure doubling
-        // reaches an hour by the twelfth attempt, which a player cannot tell
-        // apart from the mod having given up.
+        // Doubling to a one-minute ceiling (RetryPolicy's constructor).
         var policy = new RetryPolicy();
 
         Assert.Equal(5, policy.DelayForAttempt(1));
@@ -130,11 +126,8 @@ public class RetryPolicyTests
     [Fact]
     public void AnUnlimitedPolicyPrintsNoDenominator()
     {
-        // THE DEFAULT POLICY, which is why this matters. Describe used to
-        // print MaxAttempts unconditionally, so a stock install - where
-        // DefaultMaxAttempts IS Unlimited - showed "attempt 2 of 0" in the
-        // connection pane. Every existing test here passed a real limit, so
-        // the one configuration every player has was the one never covered.
+        // THE DEFAULT POLICY, the one configuration every player has: printing
+        // MaxAttempts regardless would show "attempt 2 of 0".
         var policy = new RetryPolicy();
         Assert.True(policy.IsUnlimited);
 

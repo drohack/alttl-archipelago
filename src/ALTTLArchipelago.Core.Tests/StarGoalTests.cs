@@ -6,10 +6,8 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// The Collect Stars goal. A star is a solution found, as the level select
-/// counts them (droha, 2026-09-28: "it's number of solutions"), and the
-/// goal's count is the cards' hover stars summed: one count, in one place,
-/// so a card can never light a star the goal does not count or the reverse.
+/// The Collect Stars goal: the goal's count is the cards' hover stars summed
+/// (CheckRouter.RunStars).
 /// </summary>
 public class StarGoalTests
 {
@@ -59,8 +57,8 @@ public class StarGoalTests
     [Fact]
     public void ASectionCountsItsSlotsStarsAsTheCardsDo()
     {
-        // The pack header's count, which the game took from the save: a
-        // section of finished generators read "0/15 (0%)" (2026-09-29).
+        // The pack header's count, which the game would take from the save,
+        // where a section of finished generators reads "0/15 (0%)".
         var data = Seed();
         var router = new CheckRouter(data);
         var slots = Enumerable.Range(0, Math.Min(5, data.Slots.Count)).ToList();
@@ -98,8 +96,7 @@ public class StarGoalTests
     [Fact]
     public void TheRealSeedDefaultsToBeating()
     {
-        // An older server sends no "goal" key at all, and that payload has to
-        // keep meaning what it meant before the option existed.
+        // The example seed's goal is beating, the option default.
         var data = Seed();
         Assert.False(data.GoalIsStars);
         Assert.Equal(data.LevelsToBeat, data.GoalTarget);

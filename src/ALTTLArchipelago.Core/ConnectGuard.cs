@@ -30,19 +30,10 @@ public sealed class ConnectVerdict
 /// <summary>
 /// The checks a login still has to pass after the server says yes.
 ///
-/// WHY THIS IS IN CORE, AND WHY IT IS A SEPARATE THING AT ALL. The sequence
-/// below used to live inline in <c>Connection.Connect</c>, between a socket
-/// handshake and an event wiring - untestable in practice, because reaching it
-/// needs a live <c>ArchipelagoSession</c>, which is a concrete class whose
-/// helper properties would all have to be stubbed to be non-null before a
-/// single assertion could run. So the most consequential decision the mod
-/// makes had no test, and its two halves were added in different releases for
-/// the same reason each time: the guard existed, and was skipped exactly where
-/// it was authoritative.
-///
-/// Moving the socket itself here would buy compilation, not coverage. This
-/// buys coverage: everything below is a pure function of the payload and the
-/// mod's own version.
+/// IN CORE SO IT IS TESTED. Inside <c>Connection.Connect</c> it would sit
+/// between a socket handshake and an event wiring, reachable only with a live
+/// <c>ArchipelagoSession</c>. Here everything is a pure function of the
+/// payload, the mod's own version and the installed DLC.
 ///
 /// ORDER IS PART OF THE CONTRACT. The version pair is checked FIRST, because a
 /// mismatched apworld can make every other field look wrong in ways that would
@@ -83,14 +74,8 @@ public static class ConnectGuard
     public static ConnectVerdict Evaluate(SlotData slot, string modVersion,
                                           IReadOnlyCollection<string>? installedDlc)
     {
-        // THE PAIR CHECK, BEFORE ANYTHING ELSE.
-        //
-        // The mod and the apworld ship together and must agree about the item
-        // table. check-version.py binds them at BUILD time, across three files
-        // in one commit - and nothing checked the two things a player actually
-        // installed. A 0.3.1 mod would connect to a 0.3.2 seed without
-        // complaint and play a subtly wrong game: location ids move between
-        // releases, so it sends the wrong checks under the right names.
+        // THE PAIR CHECK, BEFORE ANYTHING ELSE (why an exact match:
+        // SlotData.VersionMismatch).
         //
         // Refused rather than warned. Everything downstream builds a run on
         // this payload, and a run built on the wrong table cannot be walked
@@ -98,21 +83,15 @@ public static class ConnectGuard
         var mismatch = slot.VersionMismatch(modVersion);
         if (mismatch != null) return ConnectVerdict.Refuse(mismatch);
 
-        // AND THE REST OF THE PAYLOAD, on the same terms.
+        // AND THE REST OF THE PAYLOAD, refused on the same terms as the
+        // offline start and the cache write.
         //
-        // Problems() is documented as "whether the payload is coherent enough
-        // to start a run on", and two of its three callers treated it that way
-        // - the offline start and the cache write both REFUSE. The live
-        // connect path logged a warning and started the run anyway, so the
-        // guard was enforced where a bad payload is merely inconvenient and
-        // skipped where it is authoritative.
-        //
-        // What got through is not cosmetic. pack_size 0 with no boundaries
+        // What gets through is not cosmetic. pack_size 0 with no boundaries
         // leaves OpenSlots at 0 forever, which is a track that never opens a
         // single card; boundaries that stop short strand the tail of the run
         // behind an item that does not exist; a level with no controller_groups
         // entry can never send a group check. Each is a run the player cannot
-        // finish, behind one warning line in a log nobody reads during a game.
+        // finish.
         var problems = slot.Problems();
         if (problems.Count > 0)
         {
@@ -123,9 +102,9 @@ public static class ConnectGuard
         // DLC THE PLAYER DOES NOT OWN, refused rather than warned.
         //
         // This one has no soft failure available. A level belonging to an
-        // uninstalled DLC does not throw when the mod launches it - measured
-        // 2026-09-17, LevelManager.SetActiveLevel quietly redirects to the DLC
-        // level select instead - so a run containing one would look like the
+        // uninstalled DLC does not throw when the mod launches it -
+        // LevelManager.SetActiveLevel quietly redirects to the DLC level
+        // select instead - so a run containing one would look like the
         // mod failing to open a puzzle, repeatedly, with nothing in the log
         // saying why. Better to say so at connect, once, in words.
         if (installedDlc != null)

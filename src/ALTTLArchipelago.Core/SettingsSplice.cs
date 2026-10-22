@@ -18,8 +18,8 @@ namespace ALTTLArchipelago.Core;
 /// span is copied through unexamined and comes out identical.
 ///
 /// IT REFUSES RATHER THAN GUESSES. A document it cannot read confidently
-/// returns null, and the caller falls back to the parse-and-rewrite it was
-/// doing before. Being unable to make the careful edit is not a reason to
+/// returns null, and the caller falls back to a parse-and-rewrite. Being
+/// unable to make the careful edit is not a reason to
 /// make no edit; it is a reason to say so.
 /// </summary>
 public static class SettingsSplice

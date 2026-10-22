@@ -39,7 +39,7 @@ internal static class ConnectionPane
     /// What the last open left in the scene: the UIModalContent holder, the
     /// fields we built (ShowModal instantiates them rather than taking them),
     /// and the modal's copy of those fields. Nothing else destroys any of the
-    /// three, so each open used to add another set. They are destroyed when
+    /// three, so without this each open would add another set. They are destroyed when
     /// the pane opens again rather than on close, because the modal may still
     /// read its content while it animates out.
     /// </summary>
@@ -50,22 +50,14 @@ internal static class ConnectionPane
     /// <summary>
     /// How to put the game's own modal back the way we found it.
     ///
-    /// This exists because the pane does NOT build its own dialog - it borrows
+    /// The pane does NOT build its own dialog - it borrows
     /// `gm.menuManager.modalWindow`, which is a SINGLETON shared with every
-    /// other modal in the game. ShowAndWire then replaced that shared confirm
-    /// button's whole ButtonClickedEvent, destroyed its LocalizeStringEvent and
-    /// overwrote its caption, and Closed() restored none of it.
-    ///
-    /// The consequence was reported as "the Exit button on the pause menu does
-    /// nothing": once the Archipelago pane had been opened even once, any later
-    /// modal's Confirm ran OnConfirm - an Archipelago connect - instead of
-    /// UIModal.Confirm, for the rest of the session. It looked intermittent
-    /// only because it depended on having visited the pane.
-    ///
-    /// Note the comment in AddMenuButton below already comes close to this:
-    /// "REPLACING the event object, not calling RemoveAllListeners()" is what makes our wiring
-    /// stick past the game's persistent listeners. That property is exactly
-    /// what makes not restoring it a bug.
+    /// other modal in the game. ShowAndWire replaces that shared confirm
+    /// button's whole ButtonClickedEvent, disables its LocalizeStringEvent and
+    /// overwrites its caption, recording here how to undo each; Closed() runs
+    /// them. Without that, every later modal's Confirm (the pause menu's Exit
+    /// among them) would run OnConfirm - an Archipelago connect - instead of
+    /// UIModal.Confirm, for the rest of the session.
     /// </summary>
     private static readonly List<Action> _undo = new();
     private static GameObject? _pillOff;
@@ -76,13 +68,9 @@ internal static class ConnectionPane
     private static TextMeshProUGUI? _menuIndicator;
 
     /// <summary>
-    /// Three states, because there are three situations.
-    ///
-    /// This was `IsConnected ? "Disconnect" : "Connect"`, which named only two
-    /// of them: while an attempt was in flight or a retry was counting down it
-    /// read "Connect", and pressing it did nothing. There was no way to stop a
-    /// pending retry from the pane at all - the only escape was quitting the
-    /// game.
+    /// Three states, because there are three situations: connected, idle, and
+    /// an attempt in flight or a retry counting down. "Cancel" in the last is
+    /// the pane's only way to stop a pending retry.
     /// </summary>
     private static string ConfirmLabel()
     {
@@ -117,8 +105,7 @@ internal static class ConnectionPane
             var clone = UnityEngine.Object.Instantiate(template.gameObject, container);
             clone.name = ButtonName;
             // Directly after Settings, so it sits with the other options and
-            // above Quit. The first attempt cloned "the last button", which is
-            // Quit, and landed the new entry on top of it.
+            // above Quit.
             clone.transform.SetSiblingIndex(template.GetSiblingIndex() + 1);
 
             SetLabel(clone, "Archipelago");
@@ -129,9 +116,8 @@ internal static class ConnectionPane
             {
                 // REPLACING the event object, not calling RemoveAllListeners().
                 // RemoveAllListeners only drops listeners added at runtime; the
-                // PERSISTENT ones serialised in the scene survive it. The first
-                // attempt did exactly that and the Archipelago button opened
-                // Settings as well as the pane.
+                // PERSISTENT ones serialised in the scene survive it, and the
+                // clone would open Settings as well as the pane.
                 button.onClick = new Button.ButtonClickedEvent();
                 button.onClick.AddListener(new Action(Open));
             }
@@ -179,11 +165,10 @@ internal static class ConnectionPane
     /// it, making the connection visible from the title screen without opening
     /// the dialog.
     ///
-    /// A SEPARATE text object beside the button was tried twice and fought the
-    /// menu's layout both times - the entries are right-aligned inside a rect
-    /// wider than the word, so anchoring either overlapped "Archipelago" or
-    /// flew off to the far left. Writing a rich-text prefix into the existing
-    /// label puts the tag exactly where it belongs with no layout maths at
+    /// Not a SEPARATE text object beside the button: the entries are
+    /// right-aligned inside a rect wider than the word, so anchoring one either
+    /// overlaps "Archipelago" or flies off to the far left. Writing a
+    /// rich-text prefix into the existing label puts the tag exactly where it belongs with no layout maths at
     /// all, because the game is already positioning that label correctly.
     /// </summary>
     private static void AddMenuIndicator(GameObject button)
@@ -207,8 +192,8 @@ internal static class ConnectionPane
             var localiser = label.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>();
             if (localiser != null) UnityEngine.Object.Destroy(localiser);
             label.text = text;
-            // "Archipelago" is longer than any stock entry and wrapped into a
-            // narrow column of letters on the first attempt.
+            // "Archipelago" is longer than any stock entry and would wrap into
+            // a narrow column of letters.
             label.enableWordWrapping = false;
             label.overflowMode = TextOverflowModes.Overflow;
         }
@@ -249,9 +234,9 @@ internal static class ConnectionPane
             // the other two expect the modal's own image and text slots.
             content.layout = UIModal.Layout.GameObject;
 
-            // The modal's own style. Leaving it null threw a
-            // NullReferenceException inside ShowModal, because the game reads
-            // colours and fonts off it while building.
+            // The modal's own style. Left null, ShowModal throws a
+            // NullReferenceException, because the game reads colours and fonts
+            // off it while building.
             content.style = modal.defaultStyle;
             content.modalPreferredWidth = 620;
 
@@ -275,10 +260,10 @@ internal static class ConnectionPane
             // anything not serialised in the scene. So they are switched on and
             // wired by hand here, after the build, rather than reproducing the
             // game's buttons ourselves.
-            // Only the confirm button. A separate Close never worked - the
+            // Only the confirm button. A separate Close does not work - the
             // modal's decline path is wired for its own content - and the X in
             // the corner already closes this the same way it closes every other
-            // dialog in the game, so a second control was redundant anyway.
+            // dialog in the game.
             _confirm = modal.confirmButton?.gameObject;
             ShowAndWire(_confirm, OnConfirm, ConfirmLabel());
 
@@ -286,12 +271,11 @@ internal static class ConnectionPane
             // REBIND to the modal's own copies.
             //
             // ShowModal INSTANTIATES contentGameobject rather than reparenting
-            // it, so the fields the player types into are clones and the
-            // originals we built are discarded. Measured: the live fields had
-            // different instance ids from ours. Holding the originals meant
-            // isFocused was never true - so the typing guard never engaged and
-            // the mouse drifted - and every status update was written to a
-            // label nobody could see.
+            // it, so the fields the player types into are clones (different
+            // instance ids) and the originals we built are discarded. Holding
+            // the originals, isFocused would never be true - so the typing
+            // guard would never engage - and every status update would go to a
+            // label nobody can see.
             RebindToLiveCopies(modal);
 
             // Resolve Rewired now the game is fully up. It reports whether the
@@ -307,7 +291,7 @@ internal static class ConnectionPane
 
     /// <summary>
     /// Force one of the modal's own buttons visible and point it at our code.
-    /// Its parents are activated too - the footer that holds them is hidden as
+    /// Its parent is activated too - the footer that holds it is hidden as
     /// well, so activating the button alone leaves it invisible.
     /// </summary>
     private static void ShowAndWire(GameObject? go, Action action, string label)
@@ -315,10 +299,9 @@ internal static class ConnectionPane
         if (go == null) return;
 
         // ONLY this object and its immediate parent (the footer that holds
-        // it). An earlier version walked the whole ancestor chain activating
-        // anything inactive, and the modal's ancestors include other menus the
-        // game had deliberately switched off - clicking Archipelago switched
-        // the Daily Tidy screen on underneath it.
+        // it). The modal's further ancestors include other menus the game has
+        // deliberately switched off; activating them would bring the Daily
+        // Tidy screen up underneath the pane.
         var parent = go.transform.parent;
         if (parent != null && parent.gameObject != null)
         {
@@ -330,9 +313,9 @@ internal static class ConnectionPane
         {
             if (text == null) continue;
 
-            // DISABLED, not destroyed. Destroying it took the caption's
-            // localisation off the shared modal permanently, so every later
-            // dialog in the session lost its translated confirm label.
+            // DISABLED, not destroyed. Destroying it would take the caption's
+            // localisation off the shared modal for good, and every later
+            // dialog in the session would lose its translated confirm label.
             var localiser = text.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>();
             var hadLocaliser = localiser != null && localiser.enabled;
             if (localiser != null) localiser.enabled = false;
@@ -352,14 +335,10 @@ internal static class ConnectionPane
             text.enableWordWrapping = false;
         }
 
-        // EXACTLY ONE hook, whichever the control actually uses.
-        //
-        // A previous version wired both the inner Button and the
-        // UILongPressButton's own UnityEvent "to be safe". Both fired on a
-        // single press, so Disconnect ran twice: the first call dropped the
-        // session and the second, now seeing no session, reconnected it. On
-        // screen that looked like the button flashing and staying on
-        // Disconnect. Belt and braces is a bug when the action is a toggle.
+        // EXACTLY ONE hook, whichever the control actually uses. The inner
+        // Button and the UILongPressButton's own UnityEvent both fire on a
+        // single press, so wiring both runs a toggle twice: Disconnect drops
+        // the session and the second call, seeing none, reconnects it.
         var button = go.GetComponent<Button>()
                      ?? go.GetComponent<UILongPressButton>()?.Button;
 
@@ -414,13 +393,13 @@ internal static class ConnectionPane
     {
         // Include inactive children, because the content is built inactive -
         // but then PREFER the live ones. ShowModal instantiates the content
-        // rather than reparenting it, and nothing destroys the previous open's
-        // clone, so a second visit can find six fields under the modal. Taking
+        // rather than reparenting it, and the previous open's clone
+        // (DestroyLastOpen) is only destroyed at the end of this frame, so a
+        // second visit can find six fields under the modal. Taking
         // the first three off that list is a coin flip between this dialog's
         // boxes and the last one's: bind the stale set and the boxes draw but
         // refuse focus, isFocused never goes true, the typing guard never
         // engages, and interactable is applied to objects nobody can see.
-        // That is the reported "sometimes can't click the text box".
         var all = modal.GetComponentsInChildren<TMP_InputField>(true);
 
         var live = new List<TMP_InputField>();
@@ -463,7 +442,7 @@ internal static class ConnectionPane
         // The pills, rewired onto the copy. Unity does not carry runtime
         // AddListener calls across Instantiate, so the handlers built a moment
         // ago belong to the discarded original - the row would look right and
-        // do nothing, which is exactly how the first version behaved.
+        // do nothing.
         //
         // The live pill wins over a stale one, as with the fields above.
         _pillOff = null;
@@ -551,7 +530,7 @@ internal static class ConnectionPane
         layout.childForceExpandWidth = true;
 
         // The modal sizes itself from the content, and without a preferred
-        // size it collapsed the rows to a narrow, unreadable column.
+        // size it collapses the rows to a narrow, unreadable column.
         var fitter = root.AddComponent<LayoutElement>();
         fitter.preferredWidth = 560f;
         fitter.preferredHeight = 280f;
@@ -593,8 +572,8 @@ internal static class ConnectionPane
         captionText.text = label;
         captionText.fontSize = 22f;
         captionText.alignment = TextAlignmentOptions.MidlineLeft;
-        // Dark on the modal's cream panel. The default white was legible on
-        // the level select and nearly invisible here.
+        // Dark on the modal's cream panel, where the default white is nearly
+        // invisible.
         captionText.color = Ink;
         captionText.fontStyle = FontStyles.Normal;
 
@@ -645,10 +624,9 @@ internal static class ConnectionPane
     /// <summary>
     /// An OFF / ON pair for auto-connect, in the game's own settings idiom.
     ///
-    /// A single line reading "Auto-connect: on" was accurate and read as a
-    /// statement rather than a control - nothing about it suggested it could
-    /// be clicked. The Settings screen already solves this with two pills
-    /// where the active one is highlighted, so this copies that.
+    /// A single line reading "Auto-connect: on" reads as a statement rather
+    /// than a control. The Settings screen uses two pills where the active one
+    /// is highlighted, so this copies that.
     /// </summary>
     private static void AddAutoToggle(GameObject parent, TMP_FontAsset? font)
     {
@@ -774,10 +752,8 @@ internal static class ConnectionPane
 
     private static void OnConfirm()
     {
-        // Logged so a single press is provably a single action. The previous
-        // build wired two hooks to this and both fired, which disconnected and
-        // then immediately reconnected - two of these lines per press would
-        // mean that has come back.
+        // Logged so a single press is provably a single action: two of these
+        // lines per press would mean two hooks are wired (see ShowAndWire).
         Plugin.Logger.LogInfo(
             $"pane: action pressed (connected={Plugin.IsConnected}, "
             + $"busy={Plugin.IsBusy})");
@@ -796,8 +772,9 @@ internal static class ConnectionPane
             return;
         }
 
-        // Address is one field split on the last colon, so IPv6 and a bare
-        // hostname both behave.
+        // Address is one field split on the last colon when what follows is a
+        // number, so a bare hostname keeps the saved port. An IPv6 address
+        // must be followed by its port.
         var address = _address?.text?.Trim() ?? "";
         var host = address;
         var port = Plugin.PortSetting;
@@ -819,8 +796,8 @@ internal static class ConnectionPane
     internal static TMP_InputField? FocusedField()
     {
         // Written out rather than looped over a temporary array: this is called
-        // every frame by the typing guard, so the array was sixty allocations a
-        // second for the whole session, pane open or not.
+        // every frame by the typing guard, so an array would be an allocation
+        // per frame for the whole session, pane open or not.
         if (_address != null && _address.isFocused) return _address;
         if (_slot != null && _slot.isFocused) return _slot;
         if (_password != null && _password.isFocused) return _password;
@@ -887,7 +864,7 @@ internal static class ConnectionPane
     /// Bring every piece of the UI in line with the connection state.
     ///
     /// One place rather than several, because these all have to agree: a
-    /// "Connect" button next to "Connected as droha" would be nonsense.
+    /// "Connect" button next to "Connected as &lt;slot&gt;" would be nonsense.
     /// </summary>
     internal static void RefreshStatus()
     {
@@ -929,9 +906,9 @@ internal static class ConnectionPane
             string tag;
             if (Plugin.IsConnected) tag = "<color=#6BC77A>connected</color>";
             else if (Plugin.IsConnecting) tag = "<color=#E6C759>connecting</color>";
-            // A run from the cache is not the same as no run, and the entry
-            // used to read the same for both. "offline" alone next to a full
-            // track invites the player to think their checks are being lost.
+            // A run from the cache is not the same as no run: "offline" alone
+            // next to a full track invites the player to think their checks
+            // are being lost.
             else if (Plugin.IsOffline) tag = "<color=#E6C759>offline run</color>";
             else tag = "<color=#FFFFFF80>offline</color>";
 

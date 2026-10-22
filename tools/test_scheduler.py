@@ -1,22 +1,16 @@
-"""The harness's scheduler, tested without a game.
+"""The release harness (release_e2e.py), tested without a game.
 
-WHY THIS FILE EXISTS. Every scheduling bug this harness has had was found by
-running a fifteen-minute release gate and reading the wreckage afterwards -
-about two hours of them in one afternoon, on 2026-09-20, for defects that are
-pure arithmetic over sets.
-
-A CORRECTION WORTH KEEPING: that afternoon I claimed repeatedly that the gate
-generates a new seed each run and so runs were incomparable. It does not -
-Generate.py is called with --seed 20260906 every time and slot 0 is the same
-level in every transcript. The real variance was cat traps, which fire at 25%
-and reset a puzzle mid-solve; `--steady` turns them off for exactly this
-reason. Blaming the seed excused a lot of noise that was actually my own
-changes.
-
-Each test below is a failure that actually happened, reduced to the smallest
-world that shows it. They run in milliseconds and they are deterministic.
+Covers the scheduler (choose_slot, arrow_slot), the log and transcript
+readers, and the parts of play() that can only be checked by reading its
+source. Each test is a scheduling failure reduced to the smallest world that
+shows it; scheduling bugs are arithmetic over sets, so they belong here
+rather than in a full release gate. The suite is deterministic and
+runs in milliseconds.
 
     py -3.13 tools/test_scheduler.py
+
+Prints one line per test (unittest, verbosity 2) and a summary; exits
+non-zero on any failure.
 """
 import json
 import os
@@ -49,13 +43,8 @@ def world(levels, requirements, order=None):
 def code_only(text):
     """The source with comment lines removed.
 
-    USE THIS FOR EVERY "the source must not contain X" ASSERTION. Three
-    times in one session a test matched its own explanation: a ban on
-    "three puzzles" tripped on the note recording the correction, a
-    check for no `continue` matched the comment saying why there is no
-    `continue`, and a ban on `restored = set(range(n))` matched the
-    comment naming the bug it replaced. A test you cannot document
-    without breaking is measuring the prose.
+    Use this for every "the source must not contain X" assertion, so a
+    comment that names the banned text does not trip the test.
     """
     return "\n".join(line for line in text.splitlines()
                      if not line.strip().startswith("#"))
@@ -106,10 +95,8 @@ class TestItPlaysWhatItCan(unittest.TestCase):
     def test_partial_play_counts(self):
         """Holding one ability is enough to visit, even short of the union.
 
-        Demanding the level's whole union before touching it is the stricter
-        rule and it is wrong: a player walks in, tidies the group they can
-        reach, and comes back. A gate run enforcing the union beat ONE puzzle
-        of eight.
+        A player walks in, tidies the group they can reach, and comes back;
+        demanding the whole union first stalls the run.
         """
         slots, plan, where = world(
             ["A"], {"A - Part": [], "A - Beaten": ["Swapping"]})
@@ -122,9 +109,8 @@ class TestItDoesNotSpin(unittest.TestCase):
     def test_attempts_rotate_before_the_planned_order(self):
         """The plan is a tiebreak, never an override.
 
-        Sorting by planned rank first locked a run onto the lowest-ranked
-        level and retried it every round: Desktop Computer from round 2 to
-        the end, one puzzle beaten.
+        Sorting by planned rank first locks the run onto one level and
+        retries it every round.
         """
         slots, plan, where = world(
             ["A", "B"],
@@ -140,8 +126,7 @@ class TestItDoesNotSpin(unittest.TestCase):
 
         slot_has_work reads what a PLAYER could earn; the harness is weaker
         and cannot perform interactions. Where they disagree the slot looks
-        permanently worth visiting - a run revisited Stamps from round 9 to
-        round 52 collecting nothing each time.
+        permanently worth visiting, so the run revisits it forever.
         """
         slots, plan, where = world(["A"], {"A - S": [], "A - Beaten": []})
         slot, _, _ = pick(slots, plan, where, barren={0: frozenset()})
@@ -160,9 +145,8 @@ class TestItRecovers(unittest.TestCase):
     def test_a_stranded_item_buys_a_skip_even_with_every_slot_open(self):
         """Stuck is "not every puzzle beaten", not "slots still closed".
 
-        A DLC gate ended at seven of eight with a Skip still unspent: all
-        slots were open, so the old condition never fired, and Containers sat
-        on a Filing Cabinet location the harness cannot force.
+        With every slot open a "slots still closed" trigger never fires, and
+        an item on a location the harness cannot force stays stranded.
         """
         slots, plan, where = world(
             ["A", "B"],
@@ -177,9 +161,9 @@ class TestItRecovers(unittest.TestCase):
     def test_the_skip_path_is_not_swallowed_by_the_revisit_shortcut(self):
         """buy_skip must be reported, or the caller short-circuits the visit.
 
-        The revisit branch returns early for any beaten slot. That swallowed
-        the stuck path: the Skip was announced, solve_level never ran, and
-        nothing was spent. Nineteen rounds at three of eight.
+        The revisit branch returns early for any beaten slot; without the
+        flag the Skip is announced, solve_level never runs, and nothing is
+        spent.
         """
         slots, plan, where = world(
             ["A", "B"],
@@ -222,10 +206,9 @@ class TestTheAbilityTable(unittest.TestCase):
     def test_dlc_abilities_are_known(self):
         """dlcAbilities is keyed by DLC first, then by ability.
 
-        Reading it flat walked the DLC KEYS as if they were abilities, so
-        Distributing never entered the table. abilities_held could not see it
-        arrive and every DLC-gated level was held back forever: two of eight
-        beaten in 76 rounds, 17 Skips spent, on a seed that clears 42/42.
+        Reading it flat walks the DLC keys as if they were abilities, so
+        Distributing never enters the table and every DLC-gated level is held
+        back forever.
         """
         e2e._load_ability_tables()
         self.assertIn("Distributing", e2e._ABILITY_NAMES)
@@ -249,14 +232,12 @@ class TestTheAbilityTable(unittest.TestCase):
 
 
 class TestAStubbornLevelDoesNotStarveTheRun(unittest.TestCase):
-    """The Clock Cupboard block, and why the trigger is progress.
+    """The Skip trigger is lack of progress, not "no candidates left".
 
     A level can have work the seed's table says is earnable and the harness
-    can never collect - it forces controller flags and cannot pull a drawer.
-    That level stays a candidate every round, so a Skip path gated on "no
-    candidates left" never fires. DLC1 Clock Cupboard did exactly this:
-    three of eight beaten, four levels waiting on an item one Skip would
-    have freed.
+    can never collect - it forces controller flags and cannot pull a drawer
+    (DLC1 Clock Cupboard). That level stays a candidate every round, so a
+    Skip path gated on "no candidates left" never fires.
     """
 
     def stubborn(self):
@@ -294,10 +275,9 @@ class TestTheSchedulerIsActuallyWiredIn(unittest.TestCase):
     """A tested function nobody calls is worth nothing.
 
     choose_slot is pure and covered, but play() has to PASS it the run's
-    state or the coverage is theatre. This has gone wrong three times in one
-    session in different forms - an inline copy that drifted, a parameter
-    left at its default, a helper the self-test could not see - so the
-    wiring gets its own assertion rather than being assumed.
+    state or the coverage is theatre: an inline copy that drifts, a
+    parameter left at its default or a helper the self-test cannot see all
+    break it silently.
 
     Reading the source is crude. It is also the only way to check a call
     that needs a game, a server and a seed to execute.
@@ -314,16 +294,15 @@ class TestTheSchedulerIsActuallyWiredIn(unittest.TestCase):
     def test_play_parks_a_slot_that_achieved_nothing(self):
         """The simulation models parking; only this checks play() does it.
 
-        TestAWholeRun shows what the guard is worth - 2 attempts against
-        200 when Skips run out - but it does that with its own `park` flag,
-        not by running the harness. If play() stops parking, every one of
-        those tests still passes and the real run grinds.
+        TestAWholeRun shows what the guard is worth - a few attempts against
+        one a round when Skips run out - but it does that with its own
+        `park` flag, not by running the harness. If play() stops parking,
+        every one of those tests still passes and the real run grinds.
         """
         text = self.source()
         # THE CONDITION, not just the assignment. Disabling the guard
         # leaves `barren[current] = ...` sitting there unreachable, so an
-        # assertion on the assignment alone passes while parking is dead -
-        # which is exactly what the mutation run showed.
+        # assertion on the assignment alone passes while parking is dead.
         self.assertIn("if not done and len(collected_locations(transcript))",
                       text,
                       "play() no longer parks a slot that achieved nothing")
@@ -335,8 +314,7 @@ class TestTheSchedulerIsActuallyWiredIn(unittest.TestCase):
         TestTransientFailuresDoNotEndTheRun proves what the threshold is
         worth, but it does so with the simulation's own park_after. If
         play() drops to one miss, a cat-trapped level gets abandoned and
-        every one of those tests still passes - which is how a DLC gate
-        ended at 2 of 8.
+        every one of those tests still passes.
         """
         text = self.source()
         self.assertIn("if fruitless[current] >= 2:", text,
@@ -351,7 +329,7 @@ class TestTheSchedulerIsActuallyWiredIn(unittest.TestCase):
         choose_slot honours skips_out, and the tests above prove that. None
         of them can prove play() ever sets it - and if it does not, the
         recovery believes the supply is endless and loops on a Skip it
-        cannot buy. That is the loop that ended the last DLC run.
+        cannot buy.
         """
         text = self.source()
         self.assertIn("skips_out = True", text,
@@ -380,11 +358,11 @@ class TestTheSchedulerIsActuallyWiredIn(unittest.TestCase):
 
 
 class TestTheArrowCheckPicksASolvableSlot(unittest.TestCase):
-    """Two navigation assertions failed for want of this.
+    """The arrow session must start on a slot it can finish.
 
     The arrow session holds nothing and must finish a puzzle before it can
-    press Next. Starting on slot 0 regardless meant a gated level there
-    broke the check - a DLC seed put DLC2 Pizza first, behind Distributing.
+    press Next, so a gated level in slot 0 (e.g. DLC2 Pizza, behind
+    Distributing) breaks the check.
     """
 
     def test_it_skips_a_gated_first_slot(self):
@@ -402,9 +380,9 @@ class TestTheArrowCheckPicksASolvableSlot(unittest.TestCase):
         self.assertEqual(0, e2e.arrow_slot(slots, plan, where))
 
     def test_it_never_starts_on_a_level_forcing_cannot_finish(self):
-        """Seed 20260907 put Desktop Computer first: one part needs nothing,
-        so it "had work", but forcing never completes it and the arrow check
-        must complete its level before it can press the arrow."""
+        """Desktop Computer in slot 0 is skipped: one part needs nothing, so
+        it has work, but forcing never completes it and the arrow check must
+        complete its level before it can press the arrow."""
         slots, plan, where = world(
             ["Desktop Computer", "TupperwareTower", "Open"],
             {"Desktop Computer - Computer Desktop": [],
@@ -414,9 +392,9 @@ class TestTheArrowCheckPicksASolvableSlot(unittest.TestCase):
         self.assertEqual(2, e2e.arrow_slot(slots, plan, where))
 
     def test_the_arrow_session_can_be_run_on_its_own(self):
-        """droha: "test each part of the e2e by itself". --only-arrow runs
-        steps 1-5 - the real install, seed and arrow session - and stops with
-        the arrow's two verdicts."""
+        """--only-arrow runs steps 1-5 - the real install, seed and arrow
+        session - and stops with the arrow's two verdicts, so each part of
+        the gate can be tested by itself."""
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                "release_e2e.py"), encoding="utf-8") as fh:
             text = code_only(fh.read())
@@ -462,11 +440,8 @@ class TestTheArrowCheckPicksASolvableSlot(unittest.TestCase):
         self.assertEqual(1, e2e.arrow_slot(slots, plan, where))
 
     def test_a_generator_can_be_the_arrow_slot(self):
-        """Generators were passed over: with nothing left they went straight
-        on, by the Daily page, and showed no arrow, and the forced finish
-        relaunched them (the full gate of 2026-09-28, Stamps (Randomized) in
-        slot 0). Since 2026-10-01 every run level ends the same way (Core
-        AfterPuzzleRoute, DailyDecision) and the relaunch is gone (Core
+        """Every run level ends the same way (Core AfterPuzzleRoute, the
+        mod's DailyDecision) and a forced finish does not relaunch (Core
         LaunchRequest), so a generator is as good an arrow slot as any."""
         slots, plan, where = world(
             ["Stamps (Randomized)", "Open"],
@@ -509,14 +484,11 @@ class TestTheArrowCheckPicksASolvableSlot(unittest.TestCase):
 
 
 class TestAProgressLineSaysHowFarAlong(unittest.TestCase):
-    """droha, 2026-09-24: "why are there so many rounds, and slots and a
-    beginning number, it's really hard to tell how far along the test is".
+    """Every counter on a progress line carries its total.
 
-    `[6/7] round 4: slot 3 TupperwareTower beaten (4/15, 5 open)` had four
-    numbers and only the last was progress. Then: "shouldn't we know
-    exactly how many of each test/level/round/slots we are doing? This is a
-    set seed". So every counter now carries its total - visits against the
-    seed's paper plan, puzzles, steps by name, checks.
+    Visits against the seed's paper plan, puzzles, steps by name, checks:
+    the seed is fixed, so each total is known, and one line says how far
+    along the run is.
     """
 
     def said(self, phase, msg):
@@ -531,8 +503,7 @@ class TestAProgressLineSaysHowFarAlong(unittest.TestCase):
         e2e.set_progress(None)
 
     def test_a_setup_step_says_setup_and_names_itself(self):
-        """droha, 2026-09-30: say when it is setting up and when it is
-        actually testing."""
+        """The line says whether it is setting up or actually testing."""
         self.assertEqual("[setup 2/4 assets] installing",
                          self.said(2, "installing"))
 
@@ -576,11 +547,11 @@ class TestAProgressLineSaysHowFarAlong(unittest.TestCase):
 
 
 class TestTheRunStopsWhenTheCreditsOpen(unittest.TestCase):
-    """The 2026-09-24 full gate beat 15 of 15 at visit 25, then began a 26th
-    - a pointless revisit - because the round loop tested a `credits` flag
-    refreshed only inside an attempt, and `credits: unlocked` landed nine log
-    lines after the last token. The paper plan ends where the credits open;
-    so must the run."""
+    """The paper plan ends where the credits open; so must the run.
+
+    `credits: unlocked` lands a few log lines after the last token, so the
+    round loop must read the log before deciding to stop, or it starts a
+    pointless revisit."""
 
     def loop_top(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -599,14 +570,13 @@ class TestTheRunStopsWhenTheCreditsOpen(unittest.TestCase):
 
 
 class TestALevelThatCompletesFirstLeavesAPartBehind(unittest.TestCase):
-    """The 2026-09-24 full gate, visit 21: Workbench's ToolsController and
-    DraggablesForTargets share the same 21 objects, forcing the first
-    completes the level, and the second's check never fires - so the real
-    harness came back to Workbench where the paper plan did not.
+    """KNOWN_EARLY_COMPLETE: a part whose check never fires because forcing
+    another group completes the level first.
 
-    The list is empty since droha's play made that part notALocation, so
-    these tests patch the old entry back in and the mechanism stays tested
-    for the next part like it."""
+    Workbench's ToolsController and DraggablesForTargets share the same
+    objects, so forcing the first completes the level. That part is now
+    notALocation and the list is empty, so these tests patch the entry back
+    in to keep the mechanism tested for the next part like it."""
 
     PART = "Workbench - Draggables For Targets"
 
@@ -647,9 +617,8 @@ class TestALevelThatCompletesFirstLeavesAPartBehind(unittest.TestCase):
 
 
 class TestTheTableAuditReadsTheModsCurrentWording(unittest.TestCase):
-    """The 2026-09-24 full gate failed `the controller table matches every
-    level played` on TupperwareNesting, which IS on KNOWN_TABLE_GAPS: the
-    mod now writes `(at N controller(s) so far)` after the level's name."""
+    """The mod writes `(at N controller(s) so far)` after the level's name;
+    table_audit must still recognise a level on KNOWN_TABLE_GAPS."""
 
     PHASED = ("[Warning:A Little To The Left Archipelago] UNEARNABLE LOCATIONS on "
               "TupperwareNesting (at 6 controller(s) so far): the table expects "
@@ -666,10 +635,9 @@ class TestTheTableAuditReadsTheModsCurrentWording(unittest.TestCase):
 
 
 class TestAPhaseThatAppearsIsNotAWastedPass(unittest.TestCase):
-    """The 2026-09-24 full gate, visit 19: TupperwareNesting registers one
-    controller per phase (2, 3, 4, 5, 6 ... 8), so every pass revealed the
-    next one - and the 5-pass budget ran out on Large Square. Forced with no
-    budget the level completes (Layout (Grid), Food, Nested Tupperware)."""
+    """TupperwareNesting registers one controller per phase (2, 3, 4, 5, 6
+    ... 8), so every pass reveals the next one; a pass that does so is
+    progress and does not spend the pass budget."""
 
     FIVE = ("[Info   :ALTTL Dev Tools] controllers: 5 registered on "
             "TupperwareNesting levelInstance=-125134 solvedNow=1\n"
@@ -710,10 +678,10 @@ class TestAPhaseThatAppearsIsNotAWastedPass(unittest.TestCase):
 
 
 class TestAPhaseIsLeftToArrive(unittest.TestCase):
-    """Forcing TupperwareNesting's next controller the moment it registered
-    made the game throw a duplicate key from its phase callback; waiting for
-    the phase first did not (2026-10-20). So a listing with a new controller
-    holds the solve back."""
+    """Forcing TupperwareNesting's next controller the moment it registers
+    makes the game throw a duplicate key from its phase callback; waiting
+    for the phase first does not. So a listing with a new controller holds
+    the solve back."""
 
     FIVE = TestAPhaseThatAppearsIsNotAWastedPass.FIVE
     SIX = TestAPhaseThatAppearsIsNotAWastedPass.SIX
@@ -766,8 +734,7 @@ class TestWithLocksOffEveryAbilityCounts(unittest.TestCase):
 
 
 class TestTheRunFollowsItsPaperPlan(unittest.TestCase):
-    """droha: "if it does run and finds something it doesn't expect it
-    should fail loudly". A visit that is not the planned one stops the run."""
+    """A visit that is not the planned one stops the run, loudly."""
 
     PLAN = [{"level": "Stamps"}, {"level": "Batteries"}]
 
@@ -794,9 +761,8 @@ class TestTheRunFollowsItsPaperPlan(unittest.TestCase):
 
 
 class TestTheGateOnlyPlaysASeedItCanClear(unittest.TestCase):
-    """droha: "We do occasionally change the ids and levels so seeds might
-    be changed? The e2e should double check that before it runs". The seed
-    number is fixed; what it generates is not."""
+    """The seed number is fixed; what it generates is not, since ids and
+    levels may change. So the gate checks a seed clears before playing it."""
 
     def test_it_takes_the_first_seed_that_clears(self):
         seen = []
@@ -811,7 +777,7 @@ class TestTheGateOnlyPlaysASeedItCanClear(unittest.TestCase):
             range(3), lambda n: (False, [f"seed {n}"]), lambda line: None))
 
     def pencils_seed(self, starting):
-        """The 2026-09-24 seed: Symmetry on Pencils Solution 2."""
+        """A seed with Symmetry on Pencils Solution 2."""
         reqs = {"Pencils (Randomized) - Solution 1": [],
                 "Pencils (Randomized) - Solution 2": [],
                 "Pencils (Randomized) - Beaten": [],
@@ -833,8 +799,8 @@ class TestTheGateOnlyPlaysASeedItCanClear(unittest.TestCase):
         self.assertIn("only a Skip releases", why[0])
 
     def test_a_skip_clears_that_seed_now(self):
-        """With the Skip it held: since 2026-09-25 the mod releases Pencils
-        itself, where the game's own skip does nothing."""
+        """With a Skip held it clears: the mod releases Pencils itself,
+        where the game's own skip does nothing."""
         self.assertEqual([], self.pencils_seed(["Skip"]))
 
 
@@ -842,13 +808,12 @@ class TestTheHarnessForcesOnlyWhatTheLogicHasReached(unittest.TestCase):
     """solve_level refuses a group the seed's logic has not reached yet,
     as well as one the mod greys.
 
-    The third base gate of 2026-09-24 stopped at visit 20 of 24: Paper Plane
-    Supplies' Chalk DraggablesOrdered (Drawer + Jigsaw + Ordering) was forced
-    at visit 15 without Ordering, because its seven objects have no renderer
-    of their own and are shared with the open drawer (dimmed=0), so the level
-    was beaten five visits before the paper plan, which follows the table.
+    Paper Plane Supplies' Chalk DraggablesOrdered (Drawer + Jigsaw +
+    Ordering) is not greyed without Ordering: its objects have no renderer
+    of their own and are shared with the open drawer (dimmed=0). Forcing it
+    anyway beats the level ahead of the paper plan, which follows the table.
     An understated group (greyed although the table says free) still stops
-    the gate; an overstated one no longer runs ahead of the plan.
+    the gate; an overstated one does not run ahead of the plan.
     """
 
     PLAN = {"requirements": {
@@ -877,7 +842,7 @@ class TestTheHarnessForcesOnlyWhatTheLogicHasReached(unittest.TestCase):
 
     def test_a_solution_only_group_goes_by_the_solution(self):
         """Mirror's little things are part of its Solution, no check of their
-        own (droha, 2026-09-28): held back until the Solution is reachable,
+        own: held back until the Solution is reachable,
         while the Still Life needs only Stacking."""
         plan = {"requirements": {
             "Mirror - Solution": ["Containers", "Gadgets", "Stacking"],
@@ -889,7 +854,7 @@ class TestTheHarnessForcesOnlyWhatTheLogicHasReached(unittest.TestCase):
             "Mirror", plan, {"Containers", "Gadgets", "Stacking"}))
 
     def test_a_group_that_is_an_ending_goes_by_that_ending(self):
-        """Spoons' groups have no part checks (fixed endings, 2026-09-28):
+        """Spoons' groups have no part checks (fixed endings):
         each is judged by its ending, which asks only for its own ability."""
         self.assertEqual({"Size (Elastic)"},
                          e2e.table_gated("Spoons", self.PLAN, {"Stacking"}))
@@ -918,11 +883,9 @@ class TestTheHarnessForcesOnlyWhatTheLogicHasReached(unittest.TestCase):
 class TestThePlanAgreesWithEveryMeasuredLevel(unittest.TestCase):
     """The harness's per-level lists against fixtures/forceability.jsonl.
 
-    droha, 2026-09-24: "shouldn't we just run every single level now and
-    build a plan around them? that way we don't have to 'figure them out'
-    on a gate run?" So every level was probed alone (tools/probe-forceable.py
-    --all) and the results are a fixture. A list that disagrees with a
-    measurement fails here, in milliseconds, instead of stopping a gate.
+    Every level is probed alone (tools/probe-forceable.py --all) and the
+    results are a fixture. A list that disagrees with a measurement fails
+    here, in milliseconds, instead of stopping a gate.
     """
 
     FIXTURE = os.path.join(e2e.REPO, "fixtures", "forceability.jsonl")
@@ -968,11 +931,9 @@ class TestThePlanAgreesWithEveryMeasuredLevel(unittest.TestCase):
 class TestALevelThatFinishesOnOneGroup(unittest.TestCase):
     """DLC2 Cupcakes completes on its Colors group alone.
 
-    The DLC gate of 2026-09-24, visit 14: Colors was forced, LevelComplete
-    arrived (solutionId Draggables-Colors_0), the mod withheld Solution 1
-    (it needs Swapping) and banked the Beaten token - while the paper plan,
-    whose Beaten asks for Swapping, kept Cupcakes unbeaten until visit 27.
-    droha's play said the same on 2026-09-23: "completed on the colours".
+    Forcing Colors raises LevelComplete (solutionId Draggables-Colors_0);
+    the mod withholds Solution 1 (it needs Swapping) and banks the Beaten
+    token, so the paper plan must count it beaten too. Hand play agrees.
     """
 
     REQS = {"DLC2 Cupcakes - Colors": [],
@@ -1025,9 +986,8 @@ class TestALevelThatFinishesOnOneGroup(unittest.TestCase):
 
     def test_a_stage_that_never_registers_is_not_forced(self):
         """DLC1 Boss completes on its two load-time controllers before
-        Dining Room, Parking Lot and Landscape register (DLC gate, 2026-09-24:
-        the live run came back to it at visit 15 for exactly those three).
-        Forcing can never collect them; only a Skip can."""
+        Dining Room, Parking Lot and Landscape register. Forcing can never
+        collect them; only a Skip can."""
         reqs = {"DLC1 Boss - Keys": ["Drawer"], "DLC1 Boss - Drawer": [],
                 "DLC1 Boss - Dining Room": ["Drawer"],
                 "DLC1 Boss - Solution 1": ["Drawer"],
@@ -1069,18 +1029,17 @@ class TestALevelThatFinishesOnOneGroup(unittest.TestCase):
 class TestASlowCompletionIsWaitedFor(unittest.TestCase):
     """A solved level may take a while to say so.
 
-    Measured 2026-09-24 with DevTools alone: DLC2 Broken Vases raised
-    LevelComplete 13 s after its Draggables were solved - its Pannables
-    (Action Only) plays first. The 6 s wait called it exhausted, so the DLC
-    arrow check failed on it and the run began off its plan.
+    DLC2 Broken Vases raises LevelComplete 13 s after its Draggables are
+    solved - its Pannables (Action Only) plays first. A shorter wait calls
+    the level exhausted and the run leaves its plan.
     """
 
     def test_the_wait_covers_the_slowest_measured_completion(self):
         self.assertGreaterEqual(e2e.COMPLETION_WAIT, 13 + 5)
 
     def test_a_slow_level_gets_its_own_wait(self):
-        """DLC2 Curtains completed 49 s after it was forced (recheck,
-        2026-09-24), past the 30 s every other level fits in."""
+        """DLC2 Curtains completes 49 s after it is forced (forceability
+        fixture), past the 30 s every other level fits in."""
         saved = dict(e2e.FORCEABILITY)
         try:
             e2e.FORCEABILITY["DLC2 Curtains"] = {"all": 49, "passes": 2}
@@ -1107,10 +1066,9 @@ class TestASlowCompletionIsWaitedFor(unittest.TestCase):
 class TestTheSeedMustHandOverTheCredits(unittest.TestCase):
     """Beating every slot is not the goal: the Credits item must be held.
 
-    The DLC gate of 2026-09-24 beat 15/15 with the Credits item still on
-    Books Stacked (Seeing Stars) - Solution 2, an alternate solution forcing
-    never makes. The paper plan had stopped at all-beaten, so the run went
-    one visit past it and stopped, and the credits never opened.
+    A seed can leave the Credits item on an alternate solution forcing never
+    makes (e.g. Books Stacked (Seeing Stars) - Solution 2): every slot is
+    beaten and the credits never open.
     """
 
     PLACED = [("Books Stacked (Seeing Stars) - Solution 2", "Credits"),
@@ -1137,11 +1095,9 @@ class TestTheSeedMustHandOverTheCredits(unittest.TestCase):
 class TestAScenicLevelIsFinishedByASkip(unittest.TestCase):
     """A level whose every controller is scenery can only be skipped.
 
-    The DLC gate of 2026-09-24: DLC2 Corn registers one Pannables
-    Controller and nothing else, solve cannot force Pannables, so the live
-    run spent a Skip on it at visit 1 - while its paper plan had forced
-    Solution 1 and the Beaten token, kept the Skip, and came back to Corn at
-    visit 15, where the run had nothing left to do there and stopped.
+    DLC2 Corn registers one Pannables Controller and nothing else, and solve
+    cannot force Pannables, so the live run spends a Skip on it at the first
+    visit; the paper plan must do the same.
     """
 
     REQS = {"DLC2 Corn - Solution 1": [], "DLC2 Corn - Solution 2": [],
@@ -1172,11 +1128,9 @@ class TestAScenicLevelIsFinishedByASkip(unittest.TestCase):
 class TestALevelThatRegistersNothingIsNotForced(unittest.TestCase):
     """Radial Dance Party registers no controller until a dance is started.
 
-    The 2026-09-24 base gate: visit 10 read "controllers: 0 registered on
-    Radial Dance Party" five times and collected nothing, while the paper
-    plan had forced its dances there (a cat trap and all), so visit 11
-    differed and the run stopped. The paper must collect nothing there too,
-    and so a seed holding it is not one the gate can clear.
+    A visit reads "controllers: 0 registered on Radial Dance Party" and
+    collects nothing. The paper must collect nothing there too, and so a
+    seed holding it is not one the gate can clear.
     """
 
     REQS = {"Radial Dance Party - Radial Pencils 0": ["Rotating"],
@@ -1208,12 +1162,9 @@ class TestALevelThatRegistersNothingIsNotForced(unittest.TestCase):
 class TestTheCompletionPlanReadsTheSeed(unittest.TestCase):
     """completion_plan judges reachability on the SEED's requirements.
 
-    It modelled them from names.json, which does not subtract
-    bypassedAbilities, so Workbench's Solution asked for Drawer while the
-    seed asks for nothing. With Drawer placed there, the 2026-09-24 base
-    walk reported seeds 20260908 and 20260911 as "61 (53) location(s)
-    unreachable in any order - a generation bug" although both clear on
-    their own requirements.
+    names.json does not subtract bypassedAbilities, so modelled from it
+    Workbench's Solution asks for Drawer while the seed asks for nothing;
+    with Drawer placed there, a clearable seed reads as a generation bug.
     """
 
     def test_a_bypassed_ability_does_not_make_a_seed_unreachable(self):
@@ -1233,9 +1184,9 @@ class TestTheCompletionPlanReadsTheSeed(unittest.TestCase):
         self.assertEqual(["Workbench"], order)
 
     def test_an_ending_name_with_a_colon_keeps_its_item(self):
-        """Base seed 20260909 (2026-09-28): split at the first ": ",
-        Swapping on an ending read as an item named "Pencil Order 1:
-        Swapping", and 17 locations looked unreachable."""
+        """Split at the first ": ", Swapping on an ending reads as an item
+        named "Pencil Order 1: Swapping" and the locations behind it look
+        unreachable."""
         self.assertEqual(("Sharp Pencils - Solution: Pencil Order 1", "Swapping"),
                          e2e.parse_placement(
                              "Sharp Pencils - Solution: Pencil Order 1: Swapping"))
@@ -1246,9 +1197,9 @@ class TestTheCompletionPlanReadsTheSeed(unittest.TestCase):
 class TestTheSeedHasTheSkipsItNeeds(unittest.TestCase):
     """Skip demand against supply, from the seed alone.
 
-    The 2026-09-23 full gate: TupperwareTower and Desktop Computer need a
-    Skip each, Symmetry sat on Pencils Solution 2, and two Skips were in the
-    pool. 12 of 15, and nothing in the pre-flight said so.
+    TupperwareTower and Desktop Computer need a Skip each and Symmetry on
+    Pencils Solution 2 needs a third; a pool of two falls short, and the
+    pre-flight must say so before a gate is played.
     """
 
     RUN = {"Tupperware Tower": "TupperwareTower",
@@ -1277,8 +1228,8 @@ class TestTheSeedHasTheSkipsItNeeds(unittest.TestCase):
         self.assertEqual(0, need)
 
     def test_a_skip_on_an_alternate_solution_is_no_need(self):
-        """Releasing a Skip with a Skip gains nothing (base seed 20260911:
-        Spice Jars Solution 2 held one and was counted as a third need)."""
+        """Releasing a Skip with a Skip gains nothing, so it is neither a
+        need nor supply."""
         need, have = e2e.skip_shortfall(
             {"Spice Jars": "Spice Jars"}, [],
             [("Spice Jars - Solution 2", "Skip")], {"Symmetry"})
@@ -1286,8 +1237,7 @@ class TestTheSeedHasTheSkipsItNeeds(unittest.TestCase):
 
     def test_a_skip_on_an_unforceable_levels_part_is_supply(self):
         """Its parts are forced like any other (the gate logs `check:
-        Desktop Computer - Notes`); only its completion needs a Skip.
-        Seed 20260911 held a Skip on Desktop Computer - Clock hands."""
+        Desktop Computer - Notes`); only its completion needs a Skip."""
         need, have = e2e.skip_shortfall(
             {"Desktop Computer": "Desktop Computer"}, [],
             [("Desktop Computer - Clock hands", "Skip")], {"Symmetry"})
@@ -1305,8 +1255,7 @@ class TestItDoesNotChaseASkipItCannotBuy(unittest.TestCase):
     It picks a beaten slot so solve_level will buy one. With the supply
     exhausted the mod answers "there is no Skip to spend yet", nothing
     happens, and the slot is never marked skipped - so it is chosen again
-    next round. A DLC gate cycled that way from round 20, stuck at five of
-    eight, until it was killed.
+    every round.
     """
 
     def stalled(self):
@@ -1343,9 +1292,8 @@ def simulate(levels, requirements, placements, unreachable=(), skips=2,
     `flaky` names slots that fail their FIRST attempt and work afterwards,
     which the real harness does to itself: a cat trap resets a puzzle
     mid-solve, and a phased level reveals its controllers only on a later
-    visit. Without this the model has no transient failures at all, and it
-    approved parking-on-first-miss - which then ended a DLC gate at 2 of 8
-    where the same seed had reached 6 of 8 without it.
+    visit. Without this the model has no transient failures at all and
+    approves parking on the first miss, which abandons such levels.
 
     Models the harness's ONE weakness: `unreachable` names locations it can
     never collect by forcing a controller, however reachable the seed's
@@ -1356,8 +1304,8 @@ def simulate(levels, requirements, placements, unreachable=(), skips=2,
     """
     slots, plan, where = world(levels, requirements)
     # THE TOOL'S OWN paper_run, so every whole-run test below guards what
-    # the gate plans with. The old semantics are kept: no stop at all
-    # beaten until a visit comes back empty.
+    # the gate plans with. No stop at all beaten: the run goes on until a
+    # visit comes back empty.
     beaten, attempts, spent, _visits = e2e.paper_run(
         slots, plan, where, placements, unreachable=unreachable,
         skips=skips, park=park, rounds=rounds, flaky=flaky,
@@ -1366,10 +1314,11 @@ def simulate(levels, requirements, placements, unreachable=(), skips=2,
 
 
 class TestASkipLandsOnTheLevelItWasBoughtFor(unittest.TestCase):
-    """The 2026-09-24 full gate, from its own log. The harness booted beaten
-    Pencils to spend a Skip on its Solution 2 (Symmetry), forced it first,
-    Pencils completed again, the mod moved on to Fruit Stickers, and the
-    Skip landed there - reported as spent on Pencils. 13 of 15.
+    """A Skip bought for a beaten level must be spent on that level.
+
+    Booting beaten Pencils and forcing it first completes it again, the mod
+    moves on to Fruit Stickers, and the Skip lands there while it is
+    reported as spent on Pencils. The log lines below are the real ones.
     """
 
     BOOTED = ("[Info   :ALTTL Dev Tools] state: gameState=Gameplay_GameState "
@@ -1411,9 +1360,9 @@ class TestASkipLandsOnTheLevelItWasBoughtFor(unittest.TestCase):
         "solutionId=Ordered_0\n")
 
     def test_a_completion_this_visit_means_the_skip_would_land_elsewhere(self):
-        """Measured by probe-skip-beaten --target pencils, 2026-09-24:
-        `state` still reads Pencils, loaded, after it has completed - the mod
-        opens the next slot only after the completion screen."""
+        """`state` still reads Pencils, loaded, after it has completed - the
+        mod opens the next slot only after the completion screen
+        (probe-skip-beaten --target pencils)."""
         self.assertFalse(e2e.skip_target_ok(self.COMPLETED + self.BOOTED, 999))
 
     def test_a_level_that_completed_is_not_skipped_as_well(self):
@@ -1434,10 +1383,10 @@ class TestASkipLandsOnTheLevelItWasBoughtFor(unittest.TestCase):
 
 
 class TestTheHarnessReadsWhatASkipDid(unittest.TestCase):
-    """The mod charges a Skip only once the game has skipped: the completion
-    and payout happen inside SkipLevel (measured 2026-09-24), so its verdict
-    comes after them. droha: "should a skip be used, then refunded?
-    shouldn't it just not spend it?" - it used to charge first and refund."""
+    """The mod charges a Skip once the game has skipped (the completion and
+    payout happen inside SkipLevel, so its verdict comes after them) or,
+    where the game will not skip, once it has released the slot itself
+    (Skips.cs). A Skip that did neither is never spent."""
 
     SPENT = ("[Info   :A Little To The Left Archipelago] checks: skipped slot 13, "
              "sent 1 remaining location(s)\n"
@@ -1477,10 +1426,10 @@ class TestTheHarnessReadsWhatASkipDid(unittest.TestCase):
         self.assertIn('outcome = skip_outcome(more)', text)
         self.assertNotIn('if "skip: spent one" in more:', text)
 
-    # Since 2026-09-25 the mod never answers "not used": where the game will
-    # not skip it releases the slot itself, and where the game may skip late
-    # it says it is waiting (Skips.cs). A skip that then never lands is the
-    # failure left to catch.
+    # The mod never answers "not used": where the game will not skip it
+    # releases the slot itself, and where the game may skip late it says it
+    # is waiting (Skips.cs). A skip that then never lands is the failure
+    # left to catch.
 
     WAITING = ("[Info   :A Little To The Left Archipelago] skip: waiting for the "
                "game to finish the skip\n")
@@ -1492,11 +1441,10 @@ class TestTheHarnessReadsWhatASkipDid(unittest.TestCase):
         self.assertEqual("spent", e2e.skip_outcome(self.WAITING + self.SPENT))
 
     def test_a_spent_skip_unwinds_before_the_next_boot(self):
-        """DLC gate, 2026-09-25, visit 19: a Skip on DLC1 Boss, already
-        beaten, completed it but banked no new token, so `done` stayed False
-        and the next boot went straight over the finished level. StartLevel
-        did not take, the game kept Boss, and the pre-Skip check stopped the
-        run. A spent Skip always leaves a finished level (or the track)."""
+        """A Skip on an already-beaten level (e.g. DLC1 Boss) completes it
+        but banks no new token, so `done` alone stays False and the next
+        boot lands on the finished level, where StartLevel does not take. A
+        spent Skip always leaves a finished level (or the track)."""
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                "release_e2e.py"), encoding="utf-8") as fh:
             text = code_only(fh.read())
@@ -1515,11 +1463,11 @@ class TestTheHarnessReadsWhatASkipDid(unittest.TestCase):
 
 
 class TestTheArrowSessionsChecksCarryOver(unittest.TestCase):
-    """The 2026-09-24 gate collected Stamps in the arrow session, and the
-    play session never learned it: the mod logs `no location for it` when a
-    location is already filed, so Stamps looked unfinished and was revisited
-    for nothing at visits 12 and 21 (Fruit Stickers, Pencils and Spice Jars
-    likewise)."""
+    """Checks collected in the arrow session carry into the play session.
+
+    The mod logs `no location for it` when a location is already filed, so
+    without them a level the arrow session finished looks unfinished and is
+    revisited for nothing."""
 
     ARROW = (
         "[Info   :A Little To The Left Archipelago] received item: Stacking\n"
@@ -1551,10 +1499,10 @@ class TestTheArrowSessionsChecksCarryOver(unittest.TestCase):
 
 
 class TestNoSkipIsBoughtWhereTheGameCannotSkip(unittest.TestCase):
-    """probe-skip-beaten --target pencils [--unbeaten], 2026-09-24: on a
-    generator level in a run the game's own SkipLevel does nothing, beaten or
-    not. Since 2026-09-25 the mod releases such a slot itself, so the set is
-    empty; the mechanism stays pinned for a level that ever comes back."""
+    """On a generator level in a run the game's own SkipLevel does nothing,
+    beaten or not (probe-skip-beaten --target pencils [--unbeaten]). The mod
+    releases such a slot itself, so the set is empty; the mechanism stays
+    pinned for a level that ever comes back."""
 
     def world(self):
         return world(["Gen", "B"],
@@ -1581,10 +1529,9 @@ class TestNoSkipIsBoughtWhereTheGameCannotSkip(unittest.TestCase):
         self.assertEqual((0, True), (slot, buy), why)
 
     def test_no_level_is_skipless_now_the_mod_falls_back(self):
-        """Since 2026-09-25 a Skip works on every level: where the game will
-        not skip (Pencils, every generator level), the mod releases the slot
-        itself (Skips.cs). The mechanism above stays for a level that ever
-        comes back."""
+        """A Skip works on every level: where the game will not skip
+        (Pencils, every generator level), the mod releases the slot itself
+        (Skips.cs)."""
         self.assertEqual(frozenset(), e2e.skipless_levels())
 
 
@@ -1626,8 +1573,8 @@ class TestThePaperRunIsTheGatesPlan(unittest.TestCase):
         self.assertTrue(visits[0]["skip"])
 
     def test_production_holds_the_skip_while_a_part_is_locked(self):
-        """Desktop Computer at visit 9: `everything still unsolved here is
-        locked`, and no Skip that visit."""
+        """Desktop Computer with Keys locked: `everything still unsolved here
+        is locked`, and no Skip that visit."""
         reqs = {"Desktop Computer - Computer Desktop": [],
                 "Desktop Computer - Keys": ["Containers"],
                 "Desktop Computer - Solution 1": ["Containers"],
@@ -1666,10 +1613,9 @@ class TestThePaperRunIsTheGatesPlan(unittest.TestCase):
         self.assertEqual(1, final["idle"])
 
     def test_the_arrow_sessions_slot_with_work_left_is_replayed_first(self):
-        """The 2026-09-24 full gate: `slot 0 Spice Jars was beaten in an
-        earlier session - not demanding a second token`, then visit 1 was
-        Spice Jars forced again and counted beaten. Restored is not beaten
-        until a visit or the end-of-round reconcile says so."""
+        """A slot the arrow session beat with work left is forced again at
+        visit 1 and counted beaten there. Restored is not beaten until a
+        visit or the end-of-round reconcile says so."""
         reqs = {"A - Solution 1": [], "A - Solution 2": [], "A - Beaten": [],
                 "B - S": [], "B - Beaten": []}
         slots, plan, where = world(["A", "B"], reqs)
@@ -1735,9 +1681,8 @@ class TestThePaperRunIsTheGatesPlan(unittest.TestCase):
         self.assertTrue(visits[0]["reset"])
 
     def test_production_marks_the_visit_a_part_trap_resets(self):
-        """The gate reports passes from this: 2026-09-23's log shows every
-        part trap resetting its level mid-solve (Candy Canes, Medicine
-        Cabinet, Paper Plane Supplies, Desktop Computer)."""
+        """The gate reports passes from this: a part trap resets its level
+        mid-solve (Core TrapTiming)."""
         reqs = {"A - Part": [], "A - Solution 1": [], "A - Beaten": []}
         slots, plan, where = world(["A"], reqs)
         _b, _a, _s, visits = e2e.paper_run(
@@ -1769,9 +1714,8 @@ class TestThePaperRunIsTheGatesPlan(unittest.TestCase):
 class TestAWholeRun(unittest.TestCase):
     """What the rules do to a RUN, not to one decision.
 
-    The scenario is the one the DLC gate keeps producing: a level whose
-    remaining location the harness can never collect, holding an ability a
-    later level needs. Only a Skip frees it.
+    The scenario: a level whose remaining location the harness can never
+    collect, holding an ability a later level needs. Only a Skip frees it.
     """
 
     LEVELS = ["Start", "Stubborn", "Locked"]
@@ -1791,12 +1735,8 @@ class TestAWholeRun(unittest.TestCase):
         self.assertGreaterEqual(spent, 1, "it never spent a Skip")
 
     def test_it_does_not_grind(self):
-        """A bounded number of attempts per level, not dozens.
-
-        Measured on a real DLC gate before this was tested: slot 2 took 8
-        attempts and slot 4 took 7, out of 23 for eight levels. Two levels
-        absorbed two thirds of the run.
-        """
+        """A bounded number of attempts per level, not dozens, so no level
+        absorbs most of the run."""
         _beaten, attempts, _spent = simulate(
             self.LEVELS, self.REQS, self.PLACED, unreachable=self.BLOCKED)
         worst = max(attempts.values())
@@ -1818,9 +1758,8 @@ class TestAWholeRun(unittest.TestCase):
     def test_parking_is_what_stops_the_grind(self):
         """The measurement that justifies the guard.
 
-        Re-added after being reverted once: with Skips available it changes
-        nothing, and with them exhausted it is the difference between two
-        attempts and two hundred.
+        With Skips available it changes nothing, and with them exhausted it
+        is the difference between a few attempts and one every round.
         """
         with_park = simulate(self.LEVELS, self.REQS, self.PLACED,
                              unreachable=self.BLOCKED, skips=0, park=True)
@@ -1846,8 +1785,7 @@ class TestTransientFailuresDoNotEndTheRun(unittest.TestCase):
 
     A level can achieve nothing on one visit and everything on the next
     with no item in between. Parking on a single empty attempt treats that
-    as permanent and abandons the level - a DLC gate ended at 2 of 8 that
-    way, against 6 of 8 with no parking at all.
+    as permanent and abandons the level.
     """
 
     LEVELS = ["Start", "Flaky", "Later"]
@@ -1882,10 +1820,9 @@ class TestTransientFailuresDoNotEndTheRun(unittest.TestCase):
 class TestTheFlagsDoWhatTheyPrint(unittest.TestCase):
     """The yaml the gate generates from, read as text.
 
-    All three of these were found by reading the harness rather than by
-    running it, which is the entire point of this file. --steady printed
-    "cat traps off" and set a global nothing consulted; every comparison
-    of two "repeatable" runs was made at a 25% trap rate.
+    A flag that prints its effect without reaching the yaml (--steady
+    printing "cat traps off" while traps still fire at 25%) makes every
+    comparison of two "repeatable" runs meaningless.
     """
 
     def test_steady_turns_cat_traps_off(self):
@@ -1903,7 +1840,7 @@ class TestTheFlagsDoWhatTheyPrint(unittest.TestCase):
         A steady run faces every gate, it just faces them identically
         twice. If steady also switched locks off it would be --quick with
         a different name, and gating bugs would stop being reachable in
-        the one mode used to compare harness changes.
+        the one mode for comparing harness changes.
         """
         text = e2e.yaml_text(False, True, False)
         self.assertIn("ability_locks: true", text)
@@ -1919,7 +1856,8 @@ class TestTheFlagsDoWhatTheyPrint(unittest.TestCase):
         self.assertNotIn("seeing_stars", e2e.yaml_text(False, False, False))
 
     def test_no_yaml_excludes_locations(self):
-        """The 14 container excludes became notALocation, so none is left.
+        """No yaml excludes a location: the drawer and cupboard locations
+        the harness cannot earn are notALocation in levels.json.
 
         A stale name makes Generate.py reject the whole yaml; see
         test_every_excluded_container_is_still_a_location.
@@ -1932,10 +1870,9 @@ class TestTheFlagsDoWhatTheyPrint(unittest.TestCase):
 class TestPlayCanReportItsOwnFailures(unittest.TestCase):
     """Every return from play() must carry the same number of values.
 
-    The never-connected path returned five where the caller unpacks six,
-    so the single path written to print "connected to the server: FAIL"
-    raised ValueError instead. It became unreachable the moment `spent`
-    was added to the successful return and nothing compared the two.
+    A failure path that returns fewer values than the caller unpacks
+    raises ValueError instead of printing its FAIL line (e.g. "connected
+    to the server: FAIL"), and nothing else compares the widths.
 
     Checked structurally rather than by calling play(), which needs a
     game, a server and a seed.
@@ -1962,10 +1899,9 @@ class TestPlayCanReportItsOwnFailures(unittest.TestCase):
     def test_play_returns_what_main_unpacks(self):
         """Read the caller's unpack width rather than hard-coding it.
 
-        Pinning the number meant this failed the moment play() grew a
-        seventh value legitimately, which teaches people to edit the
-        expectation - and an expectation that gets edited on every change
-        stops guarding anything. What matters is that the two AGREE.
+        A pinned number fails whenever play() legitimately grows a value,
+        and an expectation edited on every change stops guarding anything.
+        What matters is that the two AGREE.
         """
         import ast
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -1994,13 +1930,10 @@ class TestPlayCanReportItsOwnFailures(unittest.TestCase):
 class TestASurpriseSkipIsRefused(unittest.TestCase):
     """An unexpected Skip is a failure, and must not pay for itself.
 
-    THE RUN THIS COMES FROM. 2026-09-21, the DLC gate: four Skips went to
-    levels that are not on KNOWN_UNFORCEABLE, the supply of five ran out
-    in round 15, and the run starved at 5 of 8. The report then listed
-    SIX failures - every puzzle beaten, the mod agreeing, the credits,
-    the goal, the server's goal, and the Skip surprise - of which five
-    were consequences of the first. One defect, six red lines, and the
-    only informative one was fifteen minutes up the log.
+    Skips spent where none was expected drain the supply and starve the
+    run, and every later check (puzzles beaten, credits, goal) then fails
+    as a consequence. Refusing the surprise keeps the one informative
+    failure from being buried under the rest.
 
     Checked against play()'s source, because the alternative needs a
     game, a server and a seed.
@@ -2012,8 +1945,9 @@ class TestASurpriseSkipIsRefused(unittest.TestCase):
             return fh.read()
 
     def test_the_skip_is_refused_before_it_is_bought(self):
-        """The refusal must come BEFORE dev("skip"), or it is not a
-        refusal - it is a complaint about money already spent."""
+        """The refusal must come BEFORE the pause menu's Skip Button is
+        pressed, or it is not a refusal - it is a complaint about money
+        already spent."""
         text = self.source()
         refuse = text.index("surprise = (not forced")
         buy = text.index('press(log, "Skip Button"')
@@ -2021,10 +1955,9 @@ class TestASurpriseSkipIsRefused(unittest.TestCase):
                         "the Skip is spent before the surprise is noticed")
 
     def test_the_refusal_does_not_key_on_gated(self):
-        """MEASURED, AND REVERTED. Refusing on `gated` took the base
-        gate from 23/25 to 18/25, stalled at 1 of 8.
+        """Refusing on `gated` stalls the run.
 
-        `gated` is any("waiting on ") over the chunk, so it is true for
+        `gated` reads the solved level's LOCKED_MARK line, so it is true for
         a level that is only PARTLY gated - some controllers locked,
         others solvable, the level unable to complete either way.
         Refusing there makes the level unfinishable for the rest of the
@@ -2059,14 +1992,12 @@ class TestASurpriseSkipIsRefused(unittest.TestCase):
 
     def test_the_refusal_does_not_continue_the_round(self):
         """`continue` here skips the end-of-round `current = None` and
-        spins the same slot forever - it cost 43 rounds once already."""
+        spins the same slot forever."""
         text = self.source()
         block = text[text.index("surprise = (not forced"):]
         block = block[:block.index('outcome = skip_outcome(more)')]
-        # COMMENTS STRIPPED FIRST. The comment right there explains why
-        # there is no `continue`, and a raw substring search matched its
-        # own explanation - a test that fails when you document it is
-        # measuring the prose, not the code.
+        # COMMENTS STRIPPED FIRST: the comment there explains why there is
+        # no `continue`, and a raw substring search would match it.
         code = "\n".join(line for line in block.splitlines()
                          if not line.strip().startswith("#"))
         self.assertNotIn("continue", code)
@@ -2092,22 +2023,14 @@ class TestASurpriseSkipIsRefused(unittest.TestCase):
 
 
 class TestGatedIsScopedToTheLevelBeingSolved(unittest.TestCase):
-    """The false positive that cost the base gate its 25th assertion.
+    """`gated` reads the solved level's own locked indexes.
 
-    `gated` decided "was the mod still gating this level" by scanning
-    the chunk for any line containing "waiting on ". That phrase comes
-    from AbilityLocks' once-a-second summary of whatever level is
-    ACTIVE, so a level loading behind the one being solved writes its
-    own into the same window.
-
-    Base gate, 2026-09-21. Stamps reported `locks: Stamps (Randomized)
-    1 controller(s), 0 of 9 object(s) dimmed` and `abilities: 0 locked,
-    1 open, 9 objects` - nothing gated. It was still recorded as
-    "spent a Skip WHILE STILL ABILITY-GATED", because summaries reading
-    18 and 24 objects landed in the same chunk. Stamps has nine. The
-    Skip was right; the verdict was wrong.
-
-    solve_level now publishes the loaded level's own locked indexes.
+    "waiting on " comes from AbilityLocks' lock-pass summary of
+    whatever level is ACTIVE, so a level loading behind the one being
+    solved writes its own into the same chunk; scanning for it reports an
+    ungated level (e.g. Stamps, 0 of 9 dimmed) as "spent a Skip WHILE
+    STILL ABILITY-GATED". solve_level publishes the loaded level's own
+    locked indexes (LOCKED_MARK) instead.
     """
 
     def source(self):
@@ -2117,9 +2040,8 @@ class TestGatedIsScopedToTheLevelBeingSolved(unittest.TestCase):
 
     def test_gated_no_longer_scans_for_waiting_on(self):
         text = code_only(self.source())
-        # Match the SHAPE, not one spelling of the loop variable - a
-        # mutation using `l` instead of `line` slipped past the
-        # narrower assertion.
+        # Match the SHAPE, not one spelling of the loop variable, so a
+        # renamed variable (`l` for `line`) cannot slip past.
         self.assertNotIn('any("waiting on "', text)
 
     def test_gated_reads_the_per_level_marker(self):
@@ -2134,7 +2056,8 @@ class TestGatedIsScopedToTheLevelBeingSolved(unittest.TestCase):
         self.assertIn('text += (f"\\n{LOCKED_MARK}"', text)
 
     def test_another_levels_summary_cannot_set_gated(self):
-        """The exact shape of the 2026-09-21 chunk."""
+        """The solved level's marker says none; a loading level's summary
+        in the same chunk says waiting."""
         chunk = (
             "locks: Stamps (Randomized) 1 controller(s), 0 of 9 dimmed\n"
             + e2e.LOCKED_MARK + "none\n"
@@ -2155,19 +2078,15 @@ class TestGatedIsScopedToTheLevelBeingSolved(unittest.TestCase):
 
 
 class TestASkipGoesWhereSomethingIsOutstanding(unittest.TestCase):
-    """The bug that ended the DLC gate at 7 of 8 with Skips in hand.
+    """A Skip candidate must still hold an uncollected location.
 
-    2026-09-21. `Containers` sat on `Filing Cabinet - Solution 2`, a
-    location the harness can never earn - it force-solves a controller,
+    An item on an alternate solution (e.g. `Filing Cabinet - Solution 2`)
+    is one the harness can never earn - it force-solves a controller,
     which makes ONE arrangement, and a second solution is a different
-    arrangement. Only a Skip grants it.
-
-    At round 21 the run went looking for a slot to Skip and chose DLC1
-    Daggers, which had nothing left to find; the mod answered "skip:
-    refused, slot 7 has nothing left to find". The slot it needed was
-    Filing Cabinet. The run ended 7 of 8 WITH THREE SKIPS UNSPENT,
-    because the candidate list was "beaten and not yet skipped" and
-    never asked whether a Skip there would grant anything.
+    arrangement. Only a Skip grants it. A candidate list of "beaten and
+    not yet skipped" offers slots with nothing left to find, the mod
+    answers "skip: refused, slot N has nothing left to find", and the run
+    ends with Skips unspent.
     """
 
     def test_a_card_with_nothing_left_is_not_a_candidate(self):
@@ -2220,12 +2139,9 @@ class TestASkipGoesWhereSomethingIsOutstanding(unittest.TestCase):
 class TestASkipIsExpectedWhereOnlyASkipWorks(unittest.TestCase):
     """The refusal's expectation, derived from the seed not a list.
 
-    The surprise-Skip refusal asked `level_id not in KNOWN_UNFORCEABLE`.
-    That list holds two BASE-GAME levels, so in a DLC run every
-    legitimate Skip looked like a surprise. The gate of 2026-09-21
-    refused one on DLC1 Filing Cabinet - the card holding `Containers`,
-    the exact card the run needed - and finished 2 of 8, taking the DLC
-    gate from 21/25 down to 18/25.
+    KNOWN_UNFORCEABLE holds only BASE-GAME levels, so judged by that list
+    alone every legitimate Skip in a DLC run looks like a surprise and is
+    refused (e.g. on DLC1 Filing Cabinet holding the item the run needs).
 
     Two kinds of location the harness can never force, both readable
     from the seed: an alternate solution (forcing makes ONE arrangement)
@@ -2270,11 +2186,8 @@ class TestASkipIsExpectedWhereOnlyASkipWorks(unittest.TestCase):
         self.assertFalse(e2e.is_part_location("X - Achievement: Show Off"))
 
     def test_every_excluded_container_is_still_a_location(self):
-        """Generate.py rejects the whole yaml over one unknown name.
-
-        2026-09-23: all 14 had become notALocation in levels.json and every
-        DLC seed failed to generate, which only the full gate would have hit.
-        """
+        """Generate.py rejects the whole yaml over one unknown name, so a
+        container that became notALocation must leave the list."""
         stale = sorted(e2e.CONTAINER_EXCLUDES - part_locations())
         self.assertFalse(stale, f"not locations any more: {stale}")
 
@@ -2292,10 +2205,10 @@ class TestASkipIsExpectedWhereOnlyASkipWorks(unittest.TestCase):
 class TestTheLastResortSkip(unittest.TestCase):
     """The one gated Skip the harness is allowed to spend.
 
-    Base gate, 2026-09-21, round 5: one slot beaten, every other slot
-    ability-gated, and the missing ability sitting on the beaten slot's
-    own uncollected locations. A closed loop that only a Skip opens.
-    Failing the run for that asks the harness to deadlock instead.
+    One slot beaten, every other slot ability-gated, and the missing
+    ability sitting on the beaten slot's own uncollected locations: a
+    closed loop that only a Skip opens. Failing the run for that asks the
+    harness to deadlock instead.
 
     So choose_slot names that case distinctly and the verdict reports
     it rather than failing - while a gated Skip the harness COULD have
@@ -2346,18 +2259,13 @@ class TestTheLastResortSkip(unittest.TestCase):
 
 
 class TestTwoSkipRefusalsThatWereTriedAndReverted(unittest.TestCase):
-    """Both looked right, both were measured, both made the run worse.
+    """Two refusals that look right and make the run worse.
 
-    Written as guards because the reasoning that produced them is
-    persuasive and will be produced again. The base gate went
-
-        23/25  surprise Skips refused (kept)
-        18/25  ... and refused on `gated` too        -> reverted
-        20/25  ... and the stall path filtered       -> reverted
-
-    A Skip spent on a gated level is still reported and still fails the
-    verdict. Trading a REPORTED problem for a run that cannot finish is
-    not an improvement, and that is what both attempts did.
+    Refusing a Skip on `gated` at the spend site, or filtering the stall
+    path on gating, both leave the run unable to finish; the reasoning
+    behind them is persuasive, so they are guarded here. A Skip spent on a
+    gated level is still reported and still fails the verdict: a REPORTED
+    problem beats a run that cannot finish.
     """
 
     def source(self):
@@ -2366,10 +2274,7 @@ class TestTwoSkipRefusalsThatWereTriedAndReverted(unittest.TestCase):
             return fh.read()
 
     def test_the_spend_site_does_not_refuse_on_gated(self):
-        """`gated` is any("waiting on ") over the chunk, so it is true
-        for a PARTLY gated level - some controllers locked, others
-        solvable. By the time the spend site sees it the level is open,
-        and refusing leaves it unfinishable for the rest of the run."""
+        """See TestASurpriseSkipIsRefused.test_the_refusal_does_not_key_on_gated."""
         text = code_only(self.source())
         self.assertIn("refuse = surprise", text)
         self.assertNotIn("refuse = gated or surprise", text)
@@ -2378,8 +2283,7 @@ class TestTwoSkipRefusalsThatWereTriedAndReverted(unittest.TestCase):
         """The stall Skip exists FOR beaten slots with uncollected
         locations, and those are uncollected precisely because they are
         ability-gated. Filter them out and there is almost never a
-        candidate, so the run never finishes - it lost the credits, the
-        goal and the server's goal, all of which had been passing."""
+        candidate, so the run never finishes."""
         text = code_only(self.source())
         self.assertIn("stalled = [i for i in sorted(beaten)", text)
         # The GATING filter must stay gone. Filtering on outstanding
@@ -2389,14 +2293,13 @@ class TestTwoSkipRefusalsThatWereTriedAndReverted(unittest.TestCase):
         self.assertIn("and has_uncollected(i, where, collected)]", text)
         # A PREFERENCE IS FINE, A FILTER IS NOT. The fallback is the
         # whole difference: `unlocked or stalled` can never empty the
-        # candidate list, where the reverted filter did.
+        # candidate list, where a filter can.
         self.assertIn("stalled = unlocked or stalled", text)
 
     def test_the_stall_path_still_offers_a_beaten_unskipped_slot(self):
-        """The behaviour both attempts broke, asserted on the FUNCTION
+        """The behaviour both refusals break, asserted on the FUNCTION
         rather than on its source - a source check cannot tell you the
-        run stalls, which is exactly how both regressions passed a
-        green suite."""
+        run stalls."""
         slots, plan, where = world(
             ["A", "B", "C"],
             {"A - S": ["Jigsaw"], "B - S": [], "C - S": ["Grids"]})
@@ -2407,23 +2310,17 @@ class TestTwoSkipRefusalsThatWereTriedAndReverted(unittest.TestCase):
 
 
 class TestASlotBeatenEarlierIsNotAskedAgain(unittest.TestCase):
-    """The bug that cost the 2026-09-21 DLC gate two puzzles.
+    """Slots the arrow session beat are read from its transcript.
 
     The gate runs two launches, and the first - the arrow check - calls
     solve_level and really beats a level. The mod then does NOT re-file
     that level's Beaten location on the next connect, because its ledger
     already has it. That is correct.
 
-    play() marked a slot beaten only on a FRESH `beaten:` line, with an
-    escape hatch for slots the mod carried in. The escape hatch read
-
-        restored = set(range(n))
-
-    from the mod's "N puzzle(s) beaten" COUNT - i.e. "the first n slot
-    indices". The arrow session had beaten slot 2 and n was 1, so the
-    harness marked slot 0 and spent rounds 2, 6, 10 and 19 demanding a
-    token slot 2 could never send. It parked the slot twice and bought a
-    Skip for it, and the run reported 5 of 8 having really done 6.
+    play() marks a slot beaten on a FRESH `beaten:` line, or as restored
+    from the earlier session. Guessing the restored slots from the mod's
+    "N puzzle(s) beaten" COUNT picks the wrong slots, and the run demands
+    a token the real slot can never send.
     """
 
     def source(self):
@@ -2443,7 +2340,7 @@ class TestASlotBeatenEarlierIsNotAskedAgain(unittest.TestCase):
         self.assertIn("restored.add(i)", text)
 
     def test_beaten_slots_reads_tokens_rather_than_guessing(self):
-        """The helper both cases now go through."""
+        """The helper both cases go through."""
         where = {0: ["Stamps (Randomized) - Beaten", "Stamps (Randomized) - A"],
                  2: ["Clock Cupboard (Cupboards and Drawers) - Beaten"]}
         text = "beaten: Clock Cupboard (Cupboards and Drawers) - Beaten\n"
@@ -2468,11 +2365,8 @@ class TestASlotBeatenEarlierIsNotAskedAgain(unittest.TestCase):
     def test_every_round_reconciles_against_the_tokens(self):
         """A token can land while a DIFFERENT slot is current - a Skip
         payout, or a revisit that finishes a level nobody asked about.
-
-        The base gate on 2026-09-21 had the mod banking 8 and the
-        harness counting 7 for exactly this reason, so "all 8 puzzles
-        beaten" failed in the same report where "the mod agrees every
-        puzzle was beaten" passed.
+        Without the reconcile the harness counts one fewer than the mod
+        banks.
         """
         text = code_only(self.source())
         self.assertIn("for slot_index, token in beaten_slots(transcript, "
@@ -2480,8 +2374,7 @@ class TestASlotBeatenEarlierIsNotAskedAgain(unittest.TestCase):
         self.assertIn("if slot_index not in beaten:", text)
 
     def test_play_is_given_the_earlier_transcript(self):
-        """A parameter nothing passes is worth nothing - this is the
-        third time a fix in this file was correct and unwired."""
+        """A parameter nothing passes is worth nothing."""
         text = self.source()
         self.assertIn('def play(log, plan, earlier=""):', text)
         self.assertIn("play(log, plan, arrow_text)", text)
@@ -2493,8 +2386,7 @@ class TestASlotBeatenEarlierIsNotAskedAgain(unittest.TestCase):
         text = code_only(self.source())
         # THE CONDITION, not the message. Disabling the check leaves the
         # warning string sitting there unreachable, and an assertion on
-        # the text alone passes while nothing can ever print it - which
-        # is exactly what the mutation run showed.
+        # the text alone passes while nothing can ever print it.
         self.assertIn("if n != len(restored):", text)
         self.assertIn("WARNING: the mod carried", text)
 
@@ -2513,10 +2405,8 @@ class TestTheGateLaunchesTheGameTwice(unittest.TestCase):
     launch means the game restarted itself - Steam relaunching it, or a
     crash - and that reads as a mod fault when it is a rig fault.
 
-    It is the last of the twenty-five that had never been checked
-    outside a full run, and it needs no game at all: there is exactly
-    ONE place that starts the exe, so the claim reduces to how many
-    times that place is called.
+    It needs no game: there is exactly ONE place that starts the exe, so
+    the claim reduces to how many times that place is called.
     """
 
     def source(self):
@@ -2548,8 +2438,8 @@ class TestTheGateLaunchesTheGameTwice(unittest.TestCase):
     def test_every_launch_guards_against_steam_restarting_it(self):
         """A Steam relaunch is the thing that makes the count wrong, and
         it is silent: the game reopens and the harness sees a third
-        'loaded' line it did not ask for. The one Popen is launch_game's,
-        which every tool starts the game through (muted, 2026-09-28)."""
+        'loaded' line it did not ask for. The one Popen of the game in
+        release_e2e is launch_game's."""
         text = code_only(self.source())
         launcher = text[text.index("def launch_game"):]
         launcher = launcher[:launcher.index("subprocess.Popen([EXE]")]
@@ -2558,8 +2448,10 @@ class TestTheGateLaunchesTheGameTwice(unittest.TestCase):
         self.assertIn("launch_game()", gate[:gate.index("return log.wait")])
 
     def test_every_launch_is_muted(self):
-        """droha, 2026-09-28: "you should be muting when you're testing in
-        the background". The session mute, straight after the launch."""
+        """Every launch_game launch is muted (the session mute, straight
+        after the launch), and no tool spells `subprocess.Popen([e2e.EXE]`.
+        A tool that imports EXE from harness_env and starts it itself is
+        not seen by this scan."""
         text = code_only(self.source())
         launcher = text[text.index("def launch_game"):]
         launcher = launcher[:launcher.index("return proc")]
@@ -2574,8 +2466,8 @@ class TestTheGateLaunchesTheGameTwice(unittest.TestCase):
 
 class TestTheArrowSessionsLogIsKept(unittest.TestCase):
     """Every launch deletes LogOutput.log first (Log.before_launch), and the
-    full gate launches twice, so only the main run's log was kept. The arrow
-    session's log - the one the Post-It arrow flake is in - was gone."""
+    full gate launches twice, so the arrow session's log is kept before the
+    main run launches or it is lost."""
 
     def setUp(self):
         import tempfile
@@ -2629,13 +2521,12 @@ class TestTheArrowSessionsLogIsKept(unittest.TestCase):
 
 
 class TestTheGateWarnsWhenTheGameWasPaused(unittest.TestCase):
-    """A paused game holds every gameplay event (measured 2026-09-24), and
-    the DLC gate lost its events for good with the clock at 0. droha: the
-    gate warns when it finds the game paused; it does not fail.
+    """A paused game holds every gameplay event, so the gate warns when it
+    finds the game paused while solving; it does not fail.
 
     A pause alone is not the warning: going to the title pauses the game on
-    its own and boot undoes it (measured 2026-09-25, replay of 22:31). What
-    holds events is solving while paused, so that is what is reported."""
+    its own and boot undoes it. What holds events is solving while paused,
+    so that is what is reported."""
 
     DEV = "[Info   :ALTTL Dev Tools] "
 
@@ -2651,7 +2542,7 @@ class TestTheGateWarnsWhenTheGameWasPaused(unittest.TestCase):
         self.assertIn("Paused=True", found[0])
 
     def test_a_title_pause_that_boot_undid_is_not(self):
-        """Real lines, e2e-20260925-004849-replay2231.log 166-183."""
+        """Real lines from a kept replay log."""
         text = self.lines(
             "command: menu:title",
             "game: Pause(True) -> Paused=True timeScale=0",
@@ -2701,12 +2592,9 @@ class TestTheDocsDoNotLie(unittest.TestCase):
     def test_nothing_shortens_the_run(self):
         """PUZZLES is assigned once, at module level, and never again.
 
-        --quick was documented as a three-puzzle run in three places for
-        as long as puzzle_count has had a floor (8, then 15, now 10; the
-        gate stays at 15). This asserts the
-        fact the prose got wrong rather than banning the wrong words:
-        a substring ban trips on its own correction note, and a test
-        that cannot survive being explained is not measuring anything.
+        No mode (--quick included) shortens the run; the gate stays at 15
+        puzzles. This asserts the fact rather than banning wrong wording
+        in the prose.
         """
         import ast
         tree = ast.parse(self.source())
@@ -2727,16 +2615,62 @@ class TestTheDocsDoNotLie(unittest.TestCase):
         self.assertEqual(15, e2e.PUZZLES)
 
     def test_the_quick_flag_admits_it_is_still_a_full_length_run(self):
-        """The help is what someone reads before waiting fifteen minutes."""
+        """The help is what someone reads before starting a full-length run."""
         self.assertIn("Still fifteen puzzles", self.source())
 
 
-class TestTheConfigWritersKeepThePlayersSettings(unittest.TestCase):
-    """write_config used to overwrite the whole mod config.
+class TestTheHistoryCheckReadsWholeComments(unittest.TestCase):
+    """check-docs.py matches a phrase that wraps across comment lines."""
 
-    That wiped [Display] WindowSize at every harness setup, so the next
-    launch came up at 3840x2160 (2026-09-23). Run against a copy of the real
-    installed config, not a made-up one, since that file's shape is the point.
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "check-docs.py")
+        spec = importlib.util.spec_from_file_location("check_docs", path)
+        cls.docs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.docs)
+
+    def hits(self, text, reader):
+        return [(n, what) for n, what, _ in self.docs.history_hits(text, reader)]
+
+    def test_a_wrapped_cs_phrase_is_caught_on_its_first_line(self):
+        text = ("int a;\n"
+                "/// The bound used\n"
+                "/// to be 6.5.\n"
+                "int b;\n")
+        self.assertEqual([(2, "past-tense history")],
+                         self.hits(text, self.docs._cs_comments))
+
+    def test_a_wrapped_python_comment_and_docstring_are_caught(self):
+        text = ('"""Keeps every seed\n'
+                'in flight working."""\n'
+                "x = 1  # it used\n"
+                "# to be pinned\n")
+        self.assertEqual([(1, "the retired frozen-id rule"),
+                          (3, "past-tense history")],
+                         self.hits(text, self.docs._py_comments))
+
+    def test_a_cs_block_comment_is_read_to_its_end(self):
+        text = "/* first line\n   seeds in\n   flight */\nint a;\n"
+        self.assertEqual([(2, "the retired frozen-id rule")],
+                         self.hits(text, self.docs._cs_comments))
+
+    def test_comments_split_by_code_are_not_joined(self):
+        text = "// counts what is used\nint a;\n// to draw the strip\n"
+        self.assertEqual([], self.hits(text, self.docs._cs_comments))
+
+    def test_be_used_to_is_allowed_across_a_wrap(self):
+        text = "# the list can be\n# used to pick a slot\n"
+        self.assertEqual([], self.hits(text, self.docs._shell_comments))
+
+
+class TestTheConfigWritersKeepThePlayersSettings(unittest.TestCase):
+    """write_config sets its keys and keeps every other line of the config.
+
+    Overwriting the whole file wipes [Display] WindowSize, and the next
+    launch comes up at 4K. Run against a copy of the real installed config,
+    not a made-up one, since that file's shape is the point.
     """
 
     def setUp(self):
@@ -2794,10 +2728,9 @@ class TestTheConfigWritersKeepThePlayersSettings(unittest.TestCase):
 
 
 class TestABootWaitsForTheLevelItBooted(unittest.TestCase):
-    """The DLC gate of 2026-09-27 stopped at visit 7: after the Corn Skip,
-    boot:1126 took the torn-down Corn for Nesting Boxes, judged it not
-    finishable before its controllers registered and went off plan. The
-    lines are that run's own (e2e-20260927-173019.log)."""
+    """After a Skip, the torn-down level is still the active one for a
+    moment; taking it for the booted level judges it before its
+    controllers register. The lines are a real gate log's."""
 
     STALE = ("[Info   :ALTTL Dev Tools] state: gameState=Gameplay_GameState "
              "activeLevel=DLC2 Corn index=1203 seed=-1 solutionCount=4 found=0 "
@@ -2822,10 +2755,9 @@ class TestABootWaitsForTheLevelItBooted(unittest.TestCase):
 
 
 class TestARunNeverGoesToTheDailyPage(unittest.TestCase):
-    """Every finished generator in the 15:28 quick gate of 2026-10-01 went to
-    the game's Daily Tidy state and was rescued by the daily guard; a player
-    cannot open that page in a run (droha: "so what's the point"). Lines
-    from that log."""
+    """A player cannot open the game's Daily Tidy page in a run, so a visit
+    there (and the daily guard's rescue) is counted. Lines from a real
+    gate log."""
 
     VISIT = ("[Message:     Unity] SetGameState: DailyTidy_GameState\n"
              "[Info   :ALTTL Dev Tools] game: Pause(False) -> Paused=False timeScale=1\n"
@@ -2847,10 +2779,9 @@ class TestARunNeverGoesToTheDailyPage(unittest.TestCase):
 
 
 class TestNoPuzzleOpensUnderThePostLevelScreen(unittest.TestCase):
-    """The 1.0.0 DLC gate of 2026-10-02 stopped after a Skip on Cupcakes: the
-    next puzzle loaded while the game was still in RetryUI_GameState, the
-    panel up over it. The 13:33 DLC gate the same day had it too and passed,
-    because the harness happened to recover. Lines from those logs."""
+    """A puzzle that loads while the game is still in RetryUI_GameState has
+    the panel up over it; that is named even when the harness happens to
+    recover. Lines from real gate logs."""
 
     UNDER = ("[Info   :ALTTL Dev Tools] 14:19:29  LevelSkipped  id=DLC2 Cupcakes  index=1236  "
              "solutionCount=3  found=1  seed=-1\n"
@@ -2882,11 +2813,9 @@ class TestNoPuzzleOpensUnderThePostLevelScreen(unittest.TestCase):
 
 
 class TestTheGateTakesOnlyThePlayersRoutes(unittest.TestCase):
-    """The DLC gate of 2026-10-01 left an unfinished level by replayselect
-    (the post-level Level Select, pressed during play), which built the track
-    twice and left it drawn over the title - droha: "you shouldn't be hitting
-    it either. it's sloppy". The gate's own visits now move only the way a
-    player can (release_e2e "the player's own routes")."""
+    """The gate's own visits move only the way a player can (release_e2e
+    "the player's own routes"). A shortcut such as replayselect during play
+    builds the track twice and leaves it drawn over the title."""
 
     SHORTCUTS = ("boot_level(", "to_title(", 'dev("menu:', 'dev("replayselect',
                  'dev("skip"', 'dev("next"', "clickcard:", 'dev(f"boot:')
@@ -2908,10 +2837,9 @@ class TestTheGateTakesOnlyThePlayersRoutes(unittest.TestCase):
         body = self.body("to_track")
         self.assertLess(body.index("settle_post_level(log)"), body.index("press(log, step"))
 
-    # The quick gate of 2026-10-01 after the credits' Skip: the pause menu is
-    # up but the state still reads Gameplay (DevTools' old event-only pause;
-    # a player's Esc enters Menu_GameState), and the gate sent `pause` for
-    # forty seconds instead of pressing Levels. Lines from its log.
+    # The pause menu can be up while the state still reads Gameplay (a
+    # player's Esc enters Menu_GameState); the route must press Levels, not
+    # send `pause` again. Lines from a real gate log.
     DEV = "[Info   :ALTTL Dev Tools] "
     PAUSED = "\n".join([
         DEV + "state: gameState=Gameplay_GameState activeLevel=Spice Jars index=26 "
@@ -2953,10 +2881,9 @@ class TestTheGateTakesOnlyThePlayersRoutes(unittest.TestCase):
 
 
 class TestTheUnwindWaitsForTheCompletionScreen(unittest.TestCase):
-    """The second DLC gate of 2026-09-27 failed check 10: to_title sent
-    replayselect about a second after the completion, while the retry panel
-    was still coming in (it takes about four), so the track opened and the
-    panel took the state back, leaving no Close button. The lines are the
+    """The retry panel takes about four seconds to come in after a
+    completion; navigating before it lands opens the track, then the panel
+    takes the state back and leaves no Close button. The lines are the
     game's own, read after a completion on DLC2 Bells."""
 
     DEV = "[Info   :ALTTL Dev Tools] "
@@ -3000,11 +2927,10 @@ class TestTheUnwindWaitsForTheCompletionScreen(unittest.TestCase):
                         body.index('dev("replayselect"'))
 
     def test_the_credits_wait_before_they_navigate(self):
-        """The DLC gate of 2026-09-28 (e2e-20260928-162255.log): the last
-        puzzle's Beaten token unlocked the credits, menu:levels went out at
-        once, and the mod's own move-on from that puzzle's completion screen
-        ("next -> slot 14") landed on top of the credits click - no credits,
-        no goal, checks 22 and 23."""
+        """The last puzzle's Beaten token unlocks the credits while its
+        completion screen is still coming; navigating at once lets the
+        mod's own move-on ("next -> slot N") land on top of the credits
+        click, and the credits and goal never come."""
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                "release_e2e.py"), encoding="utf-8") as fh:
             text = code_only(fh.read())
@@ -3017,11 +2943,11 @@ class TestTheUnwindWaitsForTheCompletionScreen(unittest.TestCase):
 
 
 class TestARelaunchMidSolveIsNotACompletion(unittest.TestCase):
-    """The DLC gate of 2026-09-28: DLC1 Trophy Cabinet relaunched after its
-    first forced controller, the second force answered "no level running",
-    and solve_level called the level complete. It was not."""
+    """A level can relaunch mid-solve (DLC1 Trophy Cabinet after its first
+    forced controller); the next force answers "no level running", which
+    is not a completion."""
 
-    # The real lines from testserver/logs/e2e-20260928-020518.log.
+    # Real lines from a gate log.
     FIRST = ("[Info   :ALTTL Dev Tools] solve: forcing Items Placements Draggables solved\n"
              "[Info   :A Little To The Left Archipelago] check: Trophy Cabinet (Cupboards and Drawers) - Items Placements\n"
              "[Info   :A Little To The Left Archipelago] received item: Hint Page\n"
@@ -3054,8 +2980,8 @@ class TestARelaunchMidSolveIsNotACompletion(unittest.TestCase):
 
 
 class TestTheGateExpectsEveryFeatureTheModPatches(unittest.TestCase):
-    """EXPECTED_FEATURES is read from Plugin.cs's patch table; a hand-kept
-    list had gone four features stale (2026-09-28)."""
+    """EXPECTED_FEATURES is read from Plugin.cs's patch table, so it cannot
+    go stale the way a hand-kept list does."""
 
     def test_it_reads_the_whole_table(self):
         features = e2e.EXPECTED_FEATURES
@@ -3074,7 +3000,7 @@ class TestTheGateExpectsEveryFeatureTheModPatches(unittest.TestCase):
 
 
 class TestThePlanFilesTheEndingForcingMakes(unittest.TestCase):
-    """Fixed endings (2026-09-28): forcing makes one arrangement and the mod
+    """Fixed endings: forcing makes one arrangement and the mod
     files the ending the reported id names (CheckRouter.ForEnding). The
     paper plan collects that ending and leaves every other to a Skip."""
 
@@ -3170,10 +3096,9 @@ class TestThePlanFilesTheEndingForcingMakes(unittest.TestCase):
 
 class TestTheTupperwareDuplicateKeysFailARun(unittest.TestCase):
     """TupperwareNesting's "has already been added. Key: Stack 1 / Stack 2 /
-    Tray" came from the gate forcing a phase's controller before the phase
-    had finished arriving, and was allowlisted as harmless. solve_level now
-    waits for the phase (PHASE_SETTLE), so the error is a failure again
-    (droha, 2026-10-20: "nothing in the gate should be an 'old error'")."""
+    Tray" comes from forcing a phase's controller before the phase has
+    finished arriving. solve_level waits for the phase (PHASE_SETTLE), so
+    the error is a failure, not an allowlisted known error."""
 
     LINES = (
         "[Info   :ALTTL Dev Tools] solve: forcing Tray solved\n"
@@ -3190,7 +3115,7 @@ class TestTheTupperwareDuplicateKeysFailARun(unittest.TestCase):
         self.assertEqual(3, len(e2e.unexplained(errors)))
 
     def test_another_duplicate_key_is_not(self):
-        # The history's DraggablesOrdered case: a real bug, still a failure.
+        # A DraggablesOrdered duplicate key is a real bug: a failure.
         line = ("[Error  :     Unity] ArgumentException: An item with the same key "
                 "has already been added. Key: Targets (UnityEngine.GameObject)\n")
         self.assertEqual(1, len(e2e.unexplained(e2e.error_census(line))))
@@ -3200,9 +3125,9 @@ class TestTheTupperwareDuplicateKeysFailARun(unittest.TestCase):
 class TestTheSkipTooltipHandlerErrorIsKnown(unittest.TestCase):
     """The game's SkipTooltip.ControllerChanged throws when an input device
     changes out of play with no active menu - the moment between one menu
-    and the next. Input reaching the game window during the gate's menu
-    changes did it 50 times in the 0.4.6 full gate (2026-09-30); every route
-    to the title leaves a menu active once it lands (DevTools state menu=).
+    and the next, as input reaching the game window during the gate's menu
+    changes can do; every route to the title leaves a menu active once it
+    lands (DevTools state menu=).
     Rewired's message is the same for every handler, so the census names the
     frame that threw and only that frame is known."""
 
@@ -3235,10 +3160,10 @@ class TestTheSkipTooltipHandlerErrorIsKnown(unittest.TestCase):
 class TestTheBootTeardownNullReferenceIsKnown(unittest.TestCase):
     """DevTools boot: tears the old level down and then calls StartLevel, and
     the game transitions out the interface it just lost: a bare
-    NullReferenceException in LogOutput, its stack only in Player.log. Twice
-    in the 0.4.6 DLC gate (2026-09-30), each a boot over a level finished by
-    a Skip. A player never boots. Known only when EVERY NullReferenceException
-    stack in Player.log is that one."""
+    NullReferenceException in LogOutput, its stack only in Player.log. It
+    follows a boot over a level finished by a Skip, and a player never
+    boots. Known only when EVERY NullReferenceException stack in Player.log
+    is that one."""
 
     BARE = ("[Info   :ALTTL Dev Tools] boot: destroying orphan level DLC2 Cupcakes(Clone)#-1\n"
             "[Error  :     Unity] NullReferenceException: Object reference not set to an instance of an object.\n")
@@ -3272,9 +3197,10 @@ class TestTheBootTeardownNullReferenceIsKnown(unittest.TestCase):
 
 
 class TestTheGateAnswersPromptsLikeAPlayer(unittest.TestCase):
-    """A fresh install meets the game's one-off prompts, and the gate stalled
-    under Colour Assist on its first puzzle (2026-10-20). DevTools `buttons`
-    as it read them on a fresh install (2026-10-21)."""
+    """A fresh install meets the game's one-off prompts (Colour Assist on the
+    first puzzle, the tutorial), and the gate answers them as a player would
+    or stalls under them. The fixtures are DevTools `buttons` as read on a
+    fresh install."""
 
     COLOUR = ("[Info   :ALTTL Dev Tools]   button 'Decline Button' parent='Footer' "
               "text='Colour Assist Off'\n"
@@ -3303,8 +3229,8 @@ class TestTheGateAnswersPromptsLikeAPlayer(unittest.TestCase):
     def test_no_prompt_is_nothing_to_press(self):
         self.assertIsNone(e2e.prompt_button("[Info   :ALTTL Dev Tools] buttons: 0 active\n"))
 
-    # The 2026-10-21 full gate's arrow session: `state` read Gameplay a frame
-    # before Colour Assist went up, so the load loop saw no prompt and moved on.
+    # `state` can read Gameplay a frame before Colour Assist goes up, so a
+    # load loop that looks only once sees no prompt and moves on.
     LATE = ("[Info   :ALTTL Dev Tools] command: state\n"
             "[Message:     Unity] SetGameState: GameplayModal_GameState\n"
             "[Info   :ALTTL Dev Tools] command: locks\n")

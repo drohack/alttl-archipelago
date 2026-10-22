@@ -1,10 +1,9 @@
 """Generate the gate's seed without the gate, the game, or a server.
 
 Generation is pure Python - Generate.py and nothing else - so a DLC seed
-costs seconds. The DATA layer of the harness can then be tested against
-real DLC content instead of against whichever seed happened to be left in
-testserver/out-e2e, which until now was how test_harness_data.py chose
-what to read.
+costs seconds. The DATA layer of the harness (test_harness_data.py) can then
+be tested against a known seed of real content instead of whichever seed was
+left in testserver/out-e2e.
 
 Writes to its OWN directory per scenario so a base and a DLC seed can
 exist side by side and each test says which it meant:
@@ -30,11 +29,8 @@ def apply_overrides(text, overrides):
 
     yaml_text is what the release gate itself generates from and is
     covered by tests; a probe wanting an unusual combination edits the
-    OUTPUT rather than growing a parameter on it. The combination this
-    was written for is locks ON with every ability HELD - nothing is
-    dimmed, but AbilityLocks still runs, which is the difference
-    between a level the gate could not force and the same level solving
-    cleanly under --quick.
+    OUTPUT rather than growing a parameter on it (e.g. locks ON with every
+    ability HELD: nothing is dimmed, but AbilityLocks still runs).
     """
     for key, value in overrides:
         lines = text.splitlines()

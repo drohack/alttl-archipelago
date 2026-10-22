@@ -41,11 +41,10 @@ public partial class DevToolsBehaviour
                 + $" levelColorSchemes={(schemes == null ? -1 : schemes.Length)}"
                 + $" BackgroundColors={Str(() => data.BackgroundColors.Count.ToString())}");
 
-            // Four ways to reach the same ten colours. Both the obvious ones
-            // throw "Index was outside the bounds of the array" through
-            // interop while Count and Length report 10 perfectly happily, so
-            // this tries each and says which survived - guessing a third time
-            // would be worse than measuring once.
+            // Four ways to reach the same colours. The obvious ones can throw
+            // "Index was outside the bounds of the array" through interop
+            // while Count and Length read fine, so this tries each and says
+            // which survived.
             Try("schemes[i].backgroundColor", () =>
             {
                 for (int i = 0; i < schemes.Length; i++)
@@ -92,11 +91,10 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// A colour as plain numbers.
     ///
-    /// Not ColorUtility.ToHtmlStringRGB: every one of four different ways to
-    /// read the palette failed with the same "Index was outside the bounds of
-    /// the array", including on element zero, and the only thing all four had
-    /// in common was that call. Formatting the channels by hand removes it
-    /// from the experiment.
+    /// Not ColorUtility.ToHtmlStringRGB: with it, every way of reading the
+    /// palette failed with "Index was outside the bounds of the array", even
+    /// on element zero. Formatting the channels by hand takes it out of the
+    /// question.
     /// </summary>
     private static string Rgb(Color c)
         => $"({c.r:F3},{c.g:F3},{c.b:F3})";

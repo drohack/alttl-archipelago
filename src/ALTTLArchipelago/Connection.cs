@@ -13,8 +13,9 @@ namespace ALTTLArchipelago;
 /// Talks to the Archipelago server. Knows nothing about Unity.
 ///
 /// Everything it wants the game to do goes through a dispatch delegate, which
-/// the plugin points at Hub.OnMainThread. That keeps this class runnable from
-/// a test and keeps Unity calls off the socket thread.
+/// the plugin points at Hub.OnMainThread. That keeps Unity calls off the
+/// socket thread; the decisions it makes live in Core (SessionGate,
+/// ConnectGuard, Refusals), where they are tested.
 /// </summary>
 internal sealed class Connection
 {
@@ -31,8 +32,8 @@ internal sealed class Connection
 
     /// <summary>
     /// Holds what the server sends until this login is accepted, then lets it
-    /// through items-then-Ready (Core SessionGate). A refused seed's items,
-    /// and a replay handled before the run state, both came from not having it.
+    /// through items-then-Ready (Core SessionGate), so a refused seed's items
+    /// never reach the game and a replay is not handled before the run state.
     /// </summary>
     private readonly SessionGate<ReceivedItem> _gate;
 
@@ -48,11 +49,11 @@ internal sealed class Connection
     /// <summary>
     /// The room's seed string, read LIVE rather than cached at login.
     ///
-    /// RoomState is filled from the RoomInfo packet, and capturing it the
-    /// instant TryConnectAndLogin returned sometimes got an empty string - the
-    /// save was then named save_ap_&lt;slot&gt;_seed, and EVERY multiworld played
-    /// under that slot name would have shared one save file. Reading it when
-    /// it is needed gives the packet time to land.
+    /// RoomState is filled from the RoomInfo packet, which can still be empty
+    /// the instant TryConnectAndLogin returns. The save would then be named
+    /// save_ap_&lt;slot&gt;_seed, and EVERY multiworld played under that slot
+    /// name would share one save file. Reading it when it is needed gives the
+    /// packet time to land.
     /// </summary>
     internal string Seed
     {
@@ -97,11 +98,10 @@ internal sealed class Connection
     /// Connect on a BACKGROUND thread, reporting the outcome on the main one.
     ///
     /// TryConnectAndLogin blocks until the server answers or the attempt times
-    /// out. Calling it from the main thread froze the whole game solid through
-    /// five retries against a dead server - no rendering, no "Connecting...",
-    /// nothing but a hung window until the last timeout expired. Reported from
-    /// play, and it is the reason this method returns nothing: there is no
-    /// answer yet when it returns.
+    /// out. On the main thread that freezes the game - no rendering, no
+    /// "Connecting..." - until the last retry's timeout expires against a dead
+    /// server. So this method returns nothing: there is no answer yet when it
+    /// returns.
     ///
     /// `onResult` is raised through the dispatcher, so callers stay on the main
     /// thread and never touch Unity from here.
@@ -185,12 +185,9 @@ internal sealed class Connection
                 var why = string.Join("; ", failure.Errors);
                 if (why.Length == 0) why = "login refused";
 
-                // A wrong slot name is not a flaky network.
-                //
-                // The refusal codes were being discarded and every failure fed
-                // into the same backoff, so a typo in the slot name was retried
-                // three times over nine seconds before the player was told
-                // anything - and the thing it was retrying could never succeed.
+                // A wrong slot name is not a flaky network: a refusal that
+                // retrying can never fix is told to the player at once instead
+                // of going through the reconnect backoff.
                 Terminal = Refusals.IsTerminal(failure.ErrorCodes);
 
                 Plugin.Logger.LogWarning(
@@ -210,14 +207,8 @@ internal sealed class Connection
             // the work here keeps a parse failure out of the frame loop.
             var slot = ParseSlotData(success.SlotData);
 
-            // THE CHECKS A LOGIN STILL HAS TO PASS, all of them in Core.
-            //
-            // They used to be written out here, inline between a handshake and
-            // an event wiring, which is why they had no test: reaching them
-            // needs a live ArchipelagoSession. Both halves of the sequence had
-            // already been added in different releases for the same reason -
-            // the guard existed and was skipped exactly where it mattered - so
-            // it is the last part of this file that should be unverifiable.
+            // THE CHECKS A LOGIN STILL HAS TO PASS, all of them in Core
+            // (ConnectGuard), where they are tested without a live session.
             var verdict = ConnectGuard.Evaluate(slot, ModVersionOrEmpty(),
                                                 InstalledDlcOrNull());
             if (!verdict.Accepted)
@@ -263,20 +254,9 @@ internal sealed class Connection
     /// <summary>
     /// The DLC keys the player owns, or null when the game never said.
     ///
-    /// READ FROM DlcState, NOT FROM THE GAME. This runs on the login task -
-    /// see ConnectAsync, whose docstring is "never touch Unity from here" -
-    /// and reading GameManager.Instance.DLCManager from that thread threw
-    /// NullReferenceException on every connect. Because the read fails open,
-    /// the only symptom was one warning line and a guard that had quietly
-    /// stopped guarding.
-    ///
-    /// AND IT WAITS, which the first version of this did not. DlcState cannot
-    /// answer until the game has authenticated its DLC, and AuthenticateAllDLCs
-    /// is a coroutine: with AutoConnect the login begins while the title
-    /// screen is still coming up, so the answer arrived AFTER the guard had
-    /// already given up on it. Measured 2026-09-17 - "not reported yet" at the
-    /// connect, "DLC installed: DLC1, DLC2" seventeen lines later. Fixing the
-    /// crash without fixing the timing left the check exactly as skipped.
+    /// Read from DlcState, not from the game, and waited for: see DlcState
+    /// for why the game cannot be read from this thread and why the answer
+    /// can arrive after the connect starts.
     ///
     /// Waiting is safe here precisely BECAUSE this is not the main thread:
     /// the game keeps rendering and DlcState keeps polling while this blocks.
@@ -309,10 +289,10 @@ internal sealed class Connection
     /// <summary>
     /// Close a session we are giving up on, and stop listening to it.
     ///
-    /// Every attempt builds a new Connection, so without this each failure left
+    /// Every attempt builds a new Connection, and a refused login does not
+    /// close the socket server-side, so without this each failure would leave
     /// a live socket behind with ItemReceived still pointed at the live
-    /// Inventory. A refused login does not close the socket server-side, so
-    /// they accumulated one per attempt.
+    /// Inventory.
     /// </summary>
     private void Abandon()
     {
@@ -348,8 +328,7 @@ internal sealed class Connection
     /// not plain CLR objects. Handing those to System.Text.Json writes out
     /// JToken's own internals instead of the values, and the DTO then fails
     /// with "could not be converted to SlotEntry" on a payload that is
-    /// perfectly good. Measured, not guessed - it is what the first in-game
-    /// connection did.
+    /// perfectly good.
     ///
     /// Core stays free of Newtonsoft: it only ever sees the resulting string.
     /// </summary>
@@ -380,14 +359,10 @@ internal sealed class Connection
             Plugin.Logger.LogWarning(
                 $"socket error: {message}{(reason.Length > 0 ? " - " + reason : "")}");
 
-            // A closed socket reported HERE is still a drop.
-            //
-            // Measured: kill the server mid-session and this fires, while
-            // SocketClosed never does. The reconnect machinery was wired only
-            // to SocketClosed, so nothing invoked it - the client sat believing
-            // it was still connected, indefinitely, with no retry and nothing
-            // on screen to say otherwise. Every check earned after that went to
-            // the offline queue and stayed there.
+            // A closed socket reported HERE is still a drop: when the server
+            // dies mid-session this fires and SocketClosed does not. Without it
+            // the client would go on believing it was connected, with no
+            // retry, and every check earned after that would stay queued.
             //
             // Not every error is a drop, so this only reacts to the socket
             // actually being closed; Drop() is idempotent, so if SocketClosed
@@ -431,8 +406,7 @@ internal sealed class Connection
 
             // The library does not always wrap it. The websocket layer's own
             // "closed without completing the close handshake" arrives as a
-            // plain WebSocketException, and that is exactly the case that went
-            // unnoticed.
+            // plain WebSocketException.
             if (cur is System.Net.WebSockets.WebSocketException) return true;
         }
         return false;
@@ -460,9 +434,8 @@ internal sealed class Connection
     /// <summary>
     /// The server's own line for an item send that involves this slot - what
     /// the text client prints, "PlayerA sent Progressive Puzzle Pack to PlayerB
-    /// (Daggers - Draggables)" - painted part by part in the text client's
-    /// colours. droha, 2026-09-25: a finished puzzle said only "Found X" and
-    /// never who got the item; it should read like the text client.
+    /// (Fridge Inside - Draggables)" - painted part by part in the text client's
+    /// colours, so a toast says who got the item.
     ///
     /// Built into a string here, on the socket thread, like the items. Hints
     /// are left out: they are not something that happened to the run.
@@ -497,15 +470,13 @@ internal sealed class Connection
     }
 
     /// <summary>
-    /// Locations the server marks checked while we are connected.
-    ///
-    /// The checked list used to be read only at login (Plugin.OnReady), so a
-    /// check made for this slot by anyone else mid-session never reached the
-    /// cards: droha, 2026-09-25, after /send_location for the second player, "two of the
-    /// levels on [the second player]'s level select show as green square, when all solutions
-    /// are found". The client library raises this for a room update, for the
-    /// login's own list and for our own sends, so it may repeat names the
-    /// ledger already holds; adopting them again changes nothing.
+    /// Locations the server marks checked while we are connected, so a check
+    /// made for this slot by anyone else mid-session (an admin's
+    /// /send_location, a collect) reaches the cards; the login's own list is
+    /// read by Plugin.OnReady. The client library raises this for a room
+    /// update, for the login's own list and for our own sends, so it may
+    /// repeat names the ledger already holds; adopting them again changes
+    /// nothing.
     /// </summary>
     private void OnCheckedLocationsUpdated(System.Collections.ObjectModel.ReadOnlyCollection<long> ids)
     {
@@ -533,13 +504,11 @@ internal sealed class Connection
     /// <summary>
     /// Send what is owed, and report back only what the server accepted.
     ///
-    /// Asynchronous on purpose, twice over. The blocking overload ran on the
-    /// Unity main thread, so a slow send stalled a frame. Worse, it told the
-    /// caller nothing: the old version returned the names it had looped over,
-    /// and the ledger cleared them on that basis. If the socket died after the
-    /// Connected check but before the frame went out, the send moved nothing,
-    /// threw nothing, and the queue was emptied anyway - the check was gone
-    /// from both the server and the owed list, permanently.
+    /// Asynchronous on purpose, twice over. The blocking overload runs on the
+    /// Unity main thread, so a slow send stalls a frame. Worse, it tells the
+    /// caller nothing: if the socket dies after the Connected check but before
+    /// the frame goes out, the send moves nothing and throws nothing, and a
+    /// ledger clearing the names on that basis loses the check for good.
     ///
     /// Re-sending on doubt is safe: the protocol says duplicate location checks
     /// do not cause issues, so the only wrong answer here is dropping one.
@@ -581,10 +550,8 @@ internal sealed class Connection
 
             // CompleteLocationChecksAsync(long[]) returns a Task and there is
             // no acknowledgement callback in the library - the task completing
-            // means the send left, not that the server recorded it. That is
-            // still strictly better than before: a dead socket faults the task,
-            // where the blocking call returned normally and the queue was
-            // cleared regardless.
+            // means the send left, not that the server recorded it. A dead
+            // socket still faults the task, and the names stay owed.
             //
             // The remaining gap is closed by the server's own list at the next
             // login, and by duplicates being explicitly harmless: anything it

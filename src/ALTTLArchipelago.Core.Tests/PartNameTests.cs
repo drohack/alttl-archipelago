@@ -3,8 +3,8 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// Part names end up in Archipelago location names, so like display names they
-/// are frozen once shipped. A failure here means seeds break.
+/// Part names end up in Archipelago location names. Pinned so an unintended
+/// change shows up; an intended one is re-pinned here.
 /// </summary>
 public class PartNameTests
 {
@@ -41,8 +41,9 @@ public class PartNameTests
     [Fact]
     public void CollidingNamesKeepTheirRawForm()
     {
-        // Record Player really does have two controllers that both tidy to the
-        // same thing. Two locations sharing a name would merge two checks.
+        // Real levels have two controllers that tidy to the same thing (DLC1
+        // Daggers: "Drawers" and "Drawers Draggables"). Two locations sharing
+        // a name would merge two checks.
         var level = new LevelInfo
         {
             LevelId = "Record Player",
@@ -104,8 +105,7 @@ public class PartNameTests
     public void StrippingATypeWordDoesNotLeaveEmptyBracketsBehind()
     {
         // Some controllers wear the type inside brackets. Removing the word
-        // without the brackets shipped five location names reading like
-        // "Books 3 - Height ()".
+        // without the brackets would leave names like "Books 3 - Height ()".
         Assert.Equal("Height", PartNames.Tidy("Height (Draggables)"));
         Assert.Equal("Match Label", PartNames.Tidy("Match Label (Draggables)"));
     }

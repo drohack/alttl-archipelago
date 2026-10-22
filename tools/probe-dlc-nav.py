@@ -1,51 +1,27 @@
 """Where does a DLC puzzle send you when you finish it?
 
-THE QUESTION droha ASKED, MORE THAN ONCE, and which nothing answered: after a
-DLC level, do the Continue arrow, the post-level Level Select, the pause-menu
-Level Select and a level-select card click all land on the RUN'S OWN TRACK and
-on the CORRECT next level - and does the game never bounce back into the DLC's
-own menu?
+Checks that after a DLC level the Continue arrow, the post-level Level
+Select, the pause-menu Level Select and a level-select card click all land on
+the run's own track and on the correct next level, and that the game never
+enters the DLC's own menu.
 
-What was measured before this existed was narrower than that. DlcGuard.Tick was
-shown to catch all fourteen entries into DLCLevels_GameState in a run and to
-open the run's track, which proves it RECOVERS. It says nothing about where the
-game goes next, and "recovers from the wrong screen" and "advances to the right
-puzzle" are different claims.
+The game routes a finished level by asking what it was, and a DLC puzzle
+belongs to its DLC, so the post-level Level Select (ReplayMenu.LevelSelect)
+opens the Seeing Stars menu with the finished level still loaded behind it. The
+mod then paints the run's cards onto a track it does not own and logs "track:
+card at position N but the plan covers 0"; this probe requires that warning
+to be absent.
 
-WHY THE GAME GETS THIS WRONG WITHOUT HELP: the game routes a finished level by
-asking what it was, and a DLC puzzle belongs to its DLC, so
-LevelManager.GoToLevelSelectForLevel sends the player to the Seeing Stars menu
-with the finished level still loaded behind it. The mod then paints the run's
-cards onto a track it does not own and logs "track: card at position N but the
-plan covers 0". That warning is the failure signature, and this probe requires
-it to be absent.
-
-TWO SESSIONS, and the split is not optional. The replay Next arrow poisons
-everything after it - measured as a pair, a single press gave 2 of 8 beaten and
-103 exceptions where no press gave 8 of 8 and none (release_e2e.py:1411). So
-the arrow gets a throwaway game of its own and the menu routes get a clean one.
-
-THREE WAYS THE FIRST VERSION OF THIS PROBE DROVE THE GAME INTO A BROKEN SCREEN,
-all fixed here and all worth naming, because each is a way to write a harness
-that reports nonsense rather than a failure:
-
-  - It carried on after a level did not force-solve, so it asked for a
-    post-level screen that did not exist. Levels that will not yield to a
-    forced solve are normal; playable_card() looks for one that does.
-  - It fired one clicktrack and assumed it landed. After a completion the game
-    reports Levels_GameState while every LevelsTrack is still inactive, and a
-    click then resolves the level name correctly and starts nothing - DevTools
-    says "clicktrack: the track is not up yet", which is a retry signal.
-    open_card() retries.
-  - It drove the pause menu with no level running. The pause route now opens a
-    card and deliberately does NOT solve it, because a pause menu needs a level
-    in progress, not a finished one.
+Two sessions: one press of the replay Next arrow breaks every launch after it
+in the same game (see release_e2e.check_arrow), so the arrow gets a
+throwaway game of its own and the menu routes get a clean one.
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-dlc-nav.py 2>/dev/null
 
-Generates its own Seeing Stars seed. Exits 0 only if every route lands on the
-run's track, on a level the plan agrees with, with no DLC state entered and no
-card-position warning.
+Generates its own Seeing Stars seed, launches the game and a server on port
+38281. Keeps a frame of each stage in testserver/logs/dlcnav-frames. Exits 0
+only if every route lands on the run's track, on a level the plan agrees
+with, with no DLC state entered and no card-position warning.
 """
 import glob
 import os
@@ -163,9 +139,8 @@ def start(label, seed):
         log.wait(["toasts: overlay ready"], 60, 1, "the title to settle")
     time.sleep(3.0)
 
-    # EVERY LAUNCH SAYS WHETHER ITS OWN FEATURES INSTALLED, and reading that
-    # line is how the DlcGuard-was-never-patched bug should have been caught
-    # on day one instead of from a screenshot.
+    # Every launch logs whether its own patches installed; a missing one
+    # (e.g. DlcGuard) is reported here rather than as a wrong screen later.
     problem = e2e.patch_problem(e2e.whole_log())
     if problem:
         print(f"      WARNING, the mod did not fully install: {problem}",
@@ -184,19 +159,12 @@ def stop(server):
 
 
 def shoot(name):
-    """Photograph the screen at one stage of the run.
+    """Photograph the screen at one stage of the run, into SHOTS.
 
-    THE WHOLE REASON THIS PROBE EXISTS IN THIS FORM. Every log assertion it
-    makes passed while the game was visibly showing TWO LEVEL SELECTS on top
-    of each other - the DLC's title and its "1/17 (6%)" header over the run's
-    track. "state: gameState=Levels_GameState" was true and useless: the state
-    was right and the screen was wrong, because switching state does not close
-    a menu the game has already built. droha caught it from a screenshot after
-    the automated checks had reported themselves green.
-
-    So the stages are photographed and the frames are kept for a human to look
-    at. A harness that can only read the log cannot see this class of bug at
-    all.
+    The log cannot see two level selects drawn on top of each other: switching
+    gameState does not close a menu the game has already built, so the state
+    reads Levels_GameState while the DLC menu is still on screen. The frames
+    are kept for a human to look at.
     """
     os.makedirs(SHOTS, exist_ok=True)
     tmp = os.path.join(e2e.GAME, f"ap-nav-{name}.png")
@@ -228,16 +196,12 @@ def shoot(name):
 def to_track(log):
     """Reach the run's track, leaving any running level the way a player does.
 
-    NEVER FORCE menu:levels OUT OF A LEVEL, and this cost two runs to learn.
-    `boot:` tears the previous level down itself; a forced state change does
-    not. So forcing the level select while a puzzle is still loaded builds the
-    track on top of a live level, and the result is a half-drawn screen where
-    `state` cheerfully answers Levels_GameState, DevTools answers "already in
-    Levels_GameState, nothing to do", and a click on a card RESOLVES ITS NAME
-    AND STARTS NOTHING - "clicktrack: position 1 is DLC2 Leftovers" with no
-    launch after it. No exception is thrown anywhere; it just sits there.
-
-    A player leaves through the pause menu, so that is what this does.
+    Never forces menu:levels out of a level: `boot:` tears the previous level
+    down itself, a forced state change does not. Forcing the level select
+    while a puzzle is still loaded builds the track on top of a live level,
+    `state` answers Levels_GameState, and a card click resolves its name and
+    starts nothing, with no exception anywhere. A player leaves through the
+    pause menu, so that is what this does.
     """
     for _ in range(8):
         now, _out = state(log)
@@ -256,11 +220,10 @@ def to_track(log):
             e2e.dev("replayselect", 4.0)
         else:
             # The title or the pause menu: its own Levels button, the
-            # player's route. A forced menu:levels from the title has the
-            # same failure as the one above: the title stays the menu
-            # system's active menu under the track, and every card click
-            # selected its level and launched nothing (2026-10-02: 48
-            # clicks, 0 launches, `menu=Title Menu` throughout).
+            # player's route. A forced menu:levels from the title fails the
+            # same way: the title stays the menu system's active menu under
+            # the track, and every card click selects its level and launches
+            # nothing.
             _now, menus, _out = e2e.menu_state(log)
             if "TitleMenu" in menus or "MainMenu" in menus:
                 e2e.press(log, "Levels Button", 3.0)
@@ -310,9 +273,8 @@ def playable_card(log, by_slot, what):
     """The first card that both opens AND can be force-solved.
 
     Not every DLC puzzle yields to a forced solve - a phased level runs its own
-    machine and simply never completes - and carrying on past one that did not
-    finish is what sent the first version of this probe into the menus with no
-    post-level screen to act on.
+    machine and never completes - and carrying on past one that did not finish
+    leaves no post-level screen to act on.
     """
     for position in range(min(4, len(by_slot))):
         slot, _out = open_card(log, position)
@@ -370,12 +332,9 @@ def main():
 
             print("[4/6] post-level Level Select, then the pause menu",
                   flush=True)
-            # WAIT FOR THE POST-LEVEL SCREEN TO EXIST FIRST. Pressing its
-            # Level Select while the game is still in Gameplay_GameState does
-            # nothing at all - measured, and it is what made this assertion
-            # fail three runs running while the frame showed the completion
-            # animation still playing. A solve does not put you on the end
-            # screen immediately.
+            # Wait for the post-level screen first: a solve does not put you
+            # on the end screen immediately, and pressing its Level Select
+            # while the game is still in Gameplay_GameState does nothing.
             for _ in range(10):
                 now, _out = state(log)
                 if "Retry" in now or "Replay" in now:
@@ -383,12 +342,11 @@ def main():
                 time.sleep(2.0)
             print(f"      post-level screen: {now}", flush=True)
 
-            # ONLY A PANEL ON SCREEN HAS A BUTTON TO PRESS. With nothing left
+            # Only a panel on screen has a button to press. With nothing left
             # to find the mod hides the panel and moves on by itself on the
             # next frame; pressing the hidden panel's Level Select in between
-            # is no player's route, and the move-on then ran over the track it
-            # opened ("retry panel: moving on failed", 2026-10-01 and -02).
-            # Then the player's way to the track is the pause menu.
+            # is no player's route, and the move-on then runs over the track
+            # it opened. Then the player's way to the track is the pause menu.
             _st, menus, _o = e2e.menu_state(log)
             log.new()
             panel = "RetryMenu" in menus or "ReplayMenu" in menus
@@ -398,11 +356,9 @@ def main():
                 print("      no panel: the mod moved on by itself; to the track by the "
                       "pause menu", flush=True)
                 to_track(log)
-            # POLLED, not asked once. The first version checked the state a
-            # moment after pressing the button and photographed the completion
-            # screen - cats, vases and the three post-level buttons - then
-            # reported that the route had not reached the track. The transition
-            # simply had not finished.
+            # Polled, not asked once: the transition to the track takes a few
+            # seconds, and a single early read still sees the completion
+            # screen.
             now = "?"
             for _ in range(8):
                 now, out = state(log)
@@ -419,15 +375,12 @@ def main():
             # The pause route needs a RUNNING level, not a finished one, so
             # this opens one and stops there rather than solving it.
             #
-            # OPENED WITH boot:, NOT A CARD CLICK, and the difference is the
-            # teardown. The level just completed is still loaded behind the
-            # track (state reports "level=present"), and a click on a card
-            # then resolves its name and starts nothing - five attempts, all
-            # "the track was not up yet". boot: tears the previous level down
-            # itself, which is why release-testing.md calls it "the route that
-            # works from anywhere". The card-click route is already covered by
-            # the first assertion above; what is under test here is where the
-            # PAUSE MENU goes, not how the level was launched.
+            # Opened with boot:, not a card click, because of the teardown:
+            # the level just completed is still loaded behind the track
+            # (state reports "level=present"), and a card click then resolves
+            # its name and starts nothing. boot: tears the previous level down
+            # itself. The card-click route is covered by the first assertion
+            # above; what is under test here is where the pause menu goes.
             other = next((s for s in by_slot if s != slot), None)
             running = -1
             if other is not None:
@@ -456,8 +409,8 @@ def main():
 
             print("[5/6] session two: the replay Next arrow, in a game of its "
                   "own", flush=True)
-            # NEVER in the same session as the run above: one press of this
-            # arrow has been measured to poison every launch after it.
+            # Never in the same session as the run above: see the module
+            # docstring.
             log, text, server = start("second", seed)
             if log is None:
                 print("FAIL: the second session never connected", flush=True)
@@ -512,11 +465,11 @@ def main():
     results.append(("no route ever entered the DLC state",
                     f"gameState={DLC_STATE}" not in whole))
 
-    # THE SCREEN, not just the state. The state backstop firing means the DLC
-    # menu was already BUILT and is still on screen underneath the run's track
-    # - the two-level-selects-at-once bug, which every log assertion above
-    # happily passes through. If the routing redirect is working, this line
-    # never appears, because the DLC level select is never opened at all.
+    # The screen, not just the state. This line is DlcGuard moving the run
+    # off a DLC menu the game had already built, which can stay on screen
+    # under the run's track while every state assertion above passes. Nothing
+    # stops the game building that menu (see DlcGuard), so this fails
+    # whenever a route reached it.
     results.append(("the DLC level select was never opened in the first place",
                     "dlc guard: opening the run's track" not in whole))
 

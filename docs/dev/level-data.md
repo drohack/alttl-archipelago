@@ -6,7 +6,7 @@ game. This is how it is made and maintained.
 | File | Made by | What it is |
 |---|---|---|
 | `levels.json` | the DevTools sweep, merged (below) | every level: controllers, phases, drawers, hints, cats |
-| `abilities.json` | hand-authored | which controller classes each ability unlocks; the base twelve's key order is frozen (item ids hang off it), DLC abilities under `dlcAbilities` |
+| `abilities.json` | hand-authored | which controller classes each ability unlocks; item ids follow the base twelve's key order, so reordering it moves ids, DLC abilities under `dlcAbilities` |
 | `names.json` | `dotnet run --project src/ALTTLArchipelago.DataTools -- names` (`NamesExportTests` fails while it is stale) | location and item names exported from C#, pinned by the Python tests |
 | `proven-requirements.json` | hand-authored | dated hand-test evidence per level; read by `test_requirements`, never by the generator; see its `_comment` |
 
@@ -18,12 +18,12 @@ parked and tells you where it put the result.
 **MERGE that result, do not copy it over this file.** `tools/merge-levels.py`
 appends only levels the table does not already have, and refuses to write if an
 existing row would change. A wholesale copy is a REGRESSION, not an update -
-see "The sweep is LOSSY on phased levels" below, and the five rows it disagreed
-with the shipped table about on 2026-09-17, where the shipped side was right
-every time.
+see "The sweep is LOSSY on phased levels" below.
 
-The file's canonical form is `json.dumps(indent=2)`, so a script that reads it
-and writes it back changes nothing but what it meant to change.
+The file keeps short arrays on one line (`"endings": ["Angled_0"]`). A script
+that reads it and writes it back with `json.dump(indent=2)` - as
+`tools/add-edges.py` and `tools/merge-drawers.py` do with `--write` - expands
+every one of them and reformats the whole file, so read that diff with care.
 
 ### Fields worth knowing about
 
@@ -44,17 +44,17 @@ and writes it back changes nothing but what it meant to change.
 - `drawers[]`: each drawer or cupboard, what it contains and what opens or
   unlocks it, harvested from the game's own Drawer component
   (`tools/merge-drawers.py` backfills rows that predate it).
-- `endings` (2026-09-28): the solution id of each ending, in the table's
-  order, `null` for one nobody has seen yet. Core's `Endings` names them
+- `endings`: the solution id of each ending, in the table's
+  order, `null` for one nobody has seen yet. DataTools' `EndingTable` names them
   from the ids ("Solution: Stacked", "Solution: Ordered 2", "Solution: Other
   1" for an unseen one) and matches each to the group its id names. Ids come
   from `LevelComplete  id=... solutionId=...` lines in play and gate logs
   (`fixtures/solution-ids-observed.tsv`), and from the game's own save,
   which records every id found (`levelCompletionData[].solutions[]
   .solutionId`, decoded by `harness_env._decode_save`) - the Seeing Stars
-  Boss's phase endings (Lock, Compass) only ever show up there. Every
-  ending has been seen since droha's hand tests of 2026-09-28; a new one
-  goes in place of a `null`, never reordering. Generators too:
+  Boss's phase endings (Lock, Compass) only ever show up there. No entry
+  is `null` (`EndingsTests.EveryEndingHasBeenSeen`); a newly seen id goes
+  in place of a `null`, never reordering. Generators too:
   their ids are the same on every seed, by position ("Ordered_0",
   "Ordered_1"), even where the seed picks which sorting rules count. An
   entry may answer to several ids, `|`-separated: Books (Randomized)'s
@@ -70,7 +70,7 @@ and writes it back changes nothing but what it meant to change.
 - `solutionOnlyParts`: part names done only as part of the Solution - still
   a group, so the level keeps its other part checks and the group's
   abilities stay in the Solution, but no check of its own (Mirror's "Little
-  Things", Breadtags' "Crumbs" and "Interlocking", droha 2026-09-28). Not `notALocation`: a level left with one group
+  Things", Breadtags' "Crumbs" and "Interlocking", Bowls' "Crack" and "Pattern", DLC2 Canapes' "Cracker Positions"). Not `notALocation`: a level left with one group
   mints no part check at all.
 - `finishesAlone`: controllers whose group, forced alone, finished the level
   (`groups` in `fixtures/forceability.jsonl`). Only there does an ending
@@ -100,7 +100,8 @@ shows 14 versus 13 - and only the registered set raises
 include one that can never be checked.
 
 Regenerate it whenever the game updates, and diff the result: a changed
-controller name is a changed location name, which breaks existing seeds.
+controller name is a changed location name, so regenerate `names.json`
+(`NamesExportTests` fails until you do).
 
 ## Take the dump with the mod OFF
 
@@ -113,7 +114,7 @@ kind, the hint pages). The finish of a level does not ask them: it runs
 `IsDailyTidy`'s body inline, and `DailyDecision` answers that one
 (docs/dev/testing.md, "Navigation after a puzzle"). A dump taken with the mod
 loaded therefore says no level is a daily, which looks exactly like proof that
-none are. That result was very nearly written into this file.
+none are.
 
 Move `BepInEx/plugins/ALTTLArchipelago` aside, launch, let the dump write, close
 and move it back. DevTools alone produces the dump.
@@ -131,8 +132,7 @@ from.
 
 ## The sweep is LOSSY on phased levels
 
-Being a runtime sweep costs something, and the cost went unnoticed until
-2026-09-08. Some levels reveal their controllers as the player SOLVES the
+Being a runtime sweep costs something. Some levels reveal their controllers as the player SOLVES the
 previous group. The sweep boots a level and reads it once, so it sees only the
 first phase - and no amount of waiting helps, because the later phases are
 gated on a solve rather than on time.
@@ -151,8 +151,9 @@ ghosts remain.
 So when regenerating, do NOT assume a fresh sweep is complete - it still records
 only phase one. Run the C# test suite: `SurveyCrossCheckTests` holds the new
 table up against the prefab survey and pins the remaining gaps, so losing more
-of them fails the build. `tools/classify-controllers.py` writes the full
-per-controller classification to `docs/reference/controller-classes.tsv`.
+of them fails the build. `tools/classify-controllers.py` prints the full
+per-controller classification, and with `--write` updates
+`docs/reference/controller-classes.tsv`.
 
 `fixtures/controller-survey.tsv` is the prefab-derived survey. It walks
 `GetComponentsInChildren<ObjectController>(true)` - note the `true`, so it

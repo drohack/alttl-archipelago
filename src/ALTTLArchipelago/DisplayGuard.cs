@@ -6,40 +6,29 @@ namespace ALTTLArchipelago;
 /// <summary>
 /// Keep the window at the SIZE the player chose, not the index they chose.
 ///
-/// THE BUG THIS EXISTS FOR. The game stores the display choice as
-/// Prefs.resolution, an index into SettingsMenu.resolutions - a list it
-/// rebuilds from the monitor the game happened to open on. Sorted largest
-/// first, so index 0 is that monitor's native resolution, whatever monitor
-/// that is. The index is applied at startup and OVERRIDES Unity's own stored
-/// width and height: measured, with the registry holding 1280x720 and
-/// "use native" off, the game still opened 3840x2160.
+/// WHY. The game stores the display choice as Prefs.resolution, an index into
+/// SettingsMenu.resolutions - a list it rebuilds from the monitor the game
+/// happened to open on. Sorted largest first, so index 0 is that monitor's
+/// native resolution, whatever monitor that is. The index is applied at
+/// startup and OVERRIDES Unity's own stored width and height: with the
+/// registry holding 1280x720 and "use native" off, the game still opens at
+/// the monitor's native size.
 ///
-/// So an index that stops meaning what it meant silently becomes "native".
-/// A save here held 35 against a list of 27 entries - out of range, from a
-/// different display - and the game fell back to filling the screen. In
-/// windowed mode a window the size of the monitor looks exactly like
-/// fullscreen, which is how it was reported: "why is my game always opening
-/// in full screen mode? I set it to windowed every time." Then, every boot
-/// having come up native, "it's not remembering my selection".
+/// So an index that stops meaning what it meant (out of range, or from a
+/// different display) silently becomes "native", and in windowed mode a
+/// window the size of the monitor looks exactly like fullscreen.
 ///
 /// THE FIX IS TO REMEMBER THE SIZE. A width and a height mean the same thing
-/// on every display; an index does not. droha, who worked this out before I
-/// did: "the game changes the resolution list depending on what monitor
-/// opened it, so a number doesn't help me here. What did we say about
-/// indexes - they change. Don't use that as valid information."
+/// on every display; an index does not.
 ///
 /// WHAT IT WILL NOT DO is pick a size. It only ever re-applies the last size
 /// the player was actually running at, and if that size is not offered by
 /// the current display it does nothing at all and leaves the game to it.
-/// Being opinionated about someone's monitor is how this became a complaint
-/// in the first place.
-    ///
 ///
 /// AND IT ONLY LEARNS AFTER THE SETTLE. The game applies its own saved
 /// resolution a few seconds into the boot, which is indistinguishable from a
-/// player changing it - so anything observed before the settle is ignored.
-/// Watching too early is how a remembered 1280x720 became 3840x2160 and
-/// stayed there.
+/// player changing it - so anything observed before the settle is ignored,
+/// or the native size would replace the remembered one.
 /// </summary>
 internal static class DisplayGuard
 {
@@ -55,21 +44,11 @@ internal static class DisplayGuard
     private static float _sinceBoot;
 
     /// <summary>
-    /// Whether the settle-time correction has run yet.
-    ///
-    /// This USED to be the size sampled on the first tick, compared at
-    /// settle to tell "the game opened at the wrong size" from "the player
-    /// has already changed it". It could not tell them apart, because the
-    /// game applies its own saved resolution a few seconds into the boot -
-    /// so the game's late apply read as a player choice, the guard adopted
-    /// it, and a remembered 1280x720 turned into 3840x2160 permanently.
-    /// The log line that gave it away: "the size was changed to 3840x2160
-    /// since startup, so that is what gets remembered".
-    ///
-    /// A player cannot realistically reach the settings and pick a size in
-    /// the first few seconds, so there is nothing to protect there; what
-    /// matters is that Track does not record anything until the settle is
-    /// over and the game has finished having opinions.
+    /// Whether the settle-time correction has run yet. Track() records nothing
+    /// before it, because the game's own late apply of its saved resolution
+    /// would read as a player choice (see the class summary). A player cannot
+    /// realistically reach the settings and pick a size in the first few
+    /// seconds, so nothing is lost by waiting.
     /// </summary>
     private static bool _settled;
 
@@ -126,14 +105,14 @@ internal static class DisplayGuard
             }
 
             // Only after the settle. Anything before it is the game applying
-            // its own stored choice, not the player making one - recording
-            // that was what overwrote a remembered size with the native one.
+            // its own stored choice, not the player making one.
             if (_settled) Track();
         }
         catch (Exception e)
         {
-            // A wrong window size is a nuisance. Throwing every second in
-            // the ticker over one is worse, so this only ever complains once.
+            // A wrong window size is a nuisance, not worth a throw into the
+            // ticker. A failed Restore is not retried; Track still runs each
+            // second after this, and logs again if it throws again.
             _fixed = true;
             Plugin.Logger.LogWarning($"display: giving up on the size guard: {e.Message}");
         }
@@ -162,12 +141,10 @@ internal static class DisplayGuard
         // will stay there. If the save already names the size we want, the
         // game gets there on its own and there is nothing to fix.
         //
-        // Worth the check because the correction is not free: changing the
-        // resolution makes Unity rebuild the window, and Windows hands the
-        // foreground to whatever was behind it. droha: "the game always opens
-        // up in the background for some reason?" - measured with the registry
-        // and the save BOTH already naming the right size, so every one of
-        // those resizes was the guard racing the game and winning.
+        // Worth the check because the correction is not free: a resolution
+        // change costs the game the foreground (see GameDisplay.KeepFocus),
+        // and when the save already names the right size it would only be
+        // the guard racing the game.
         if (index >= 0 && SavedIndex() == index)
         {
             Plugin.Logger.LogInfo(
@@ -177,9 +154,9 @@ internal static class DisplayGuard
         }
         if (index < 0)
         {
-            // NOT AN ERROR. A display that cannot do 1280x720 is a display
-            // that cannot do it; forcing the nearest thing would be picking
-            // for them.
+            // NOT AN ERROR. A display that cannot do the remembered size is a
+            // display that cannot do it; forcing the nearest thing would be
+            // picking for them.
             Plugin.Logger.LogInfo(
                 $"display: {_rememberedWidth}x{_rememberedHeight} is not offered "
                 + "by this display, so the game's own choice stands");

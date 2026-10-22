@@ -4,12 +4,11 @@ namespace ALTTLArchipelago.Core;
 /// The names Archipelago items arrive under.
 ///
 /// These are matched as literal strings against what the server sends, so a
-/// typo does not fail - it silently does nothing. The mod spent a build
-/// matching "Puzzle Pack" against an item actually called "Progressive Puzzle
-/// Pack": packs arrived, the log said so, and not one puzzle ever unlocked.
+/// typo does not fail - it silently does nothing: packs arrive, the log says
+/// so, and not one puzzle unlocks.
 ///
 /// They are exported to names.json and pinned by a test on the Python side, so
-/// the two languages cannot drift apart the way that build did.
+/// the two languages cannot drift apart.
 /// </summary>
 public static class ItemNames
 {
@@ -29,26 +28,22 @@ public static class ItemNames
     public const string HintPage = "Hint Page";
 
     /// <summary>
-    /// Recolours every backdrop - puzzle, pause screen and level select.
-    ///
-    /// Was two items, "Level Background" and "Menu Background". Merged because
-    /// they did nearly the same thing and neither touched the level select,
-    /// and named a trap because the puzzle backdrop can land close to the
-    /// pieces and swallow them.
+    /// Recolours every backdrop - puzzle, pause screen and level select. A
+    /// trap because the puzzle backdrop can land close to the pieces and
+    /// swallow them.
     /// </summary>
     public const string BackgroundTrap = "Background Change Trap";
 
     /// <summary>
     /// Spent from the pause menu to put every backdrop back to the game's own
-    /// colour. droha, 2026-09-25: a way to undo the Background Change Traps,
-    /// "but it's not automatic. you know when you're doing it."
+    /// colour: the deliberate undo for Background Change Traps, never applied
+    /// automatically.
     /// </summary>
     public const string BackgroundReset = "Background Reset Token";
 
     /// <summary>
-    /// Granted by an event location for beating a puzzle. It is an item the
-    /// client receives, not an ability - counting it as one would put a
-    /// nonsense entry in the held set on every level completed.
+    /// Granted by an event location for beating a puzzle, so the server never
+    /// delivers it; named here so a stray one is never counted as an ability.
     /// </summary>
     public const string BeatenToken = "Level Beaten";
 }

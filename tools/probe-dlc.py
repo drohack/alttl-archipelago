@@ -2,19 +2,23 @@
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-dlc.py 2>/dev/null
 
-WHAT NOTHING ELSE COVERS. The sweep proved DLC levels LOAD, and the unit suites
-prove the draw and the tables. Neither touches the path a player takes: the mod
-connected, the run's own track built from slot_data, and a DLC card launched
-from it. That is different code - Track.BeforeStartLevel resolves a slot and
-passes a seed, where the sweep called SetActiveLevel directly.
+WHAT NOTHING ELSE COVERS. The level sweep shows DLC levels LOAD, and the unit
+suites cover the draw and the tables. Neither touches the path a player takes:
+the mod connected, the run's own track built from slot_data, and a DLC card
+launched from it. That is different code - Track.BeforeStartLevel resolves a
+slot and passes a seed, where the sweep calls SetActiveLevel directly.
+
+Generates a Seeing Stars seed into testserver/out-dlcprobe, serves it on
+38281, launches the game, and closes the game and stops the server at the
+end. Exits 0 on PASS.
 
 Three things it settles, each of which would otherwise surface first in a
-fifteen-minute gate run or in somebody's game:
+full gate run or in somebody's game:
 
   1. A DLC level launches from the run's track and registers its controllers,
      WITHOUT the game being put into DLC mode. The game treats DLC as a mode
-     elsewhere - SetCurrentDLC, IsDLCGamePlay, a separate DLCLevelSelect - and
-     whether a level resolves its assets outside that was an open question.
+     elsewhere - SetCurrentDLC, IsDLCGamePlay, a separate DLCLevelSelect - so
+     a level resolving its assets outside that mode needs checking.
   2. Its checks reach the mod. A location that exists in the table but whose
      controller never routes to a check is a location nobody can earn.
   3. A star-gated Seeing Stars level opens. The game locks five of them behind
@@ -22,14 +26,13 @@ fifteen-minute gate run or in somebody's game:
      redirects to the DLC level select and returns, so a mod that failed to
      clear the gate would look like a puzzle that simply never opens.
 
-WHAT IT CANNOT SEE, and this cost two wrong "fixed" calls. It boots levels
-straight through DevTools, so the POST-LEVEL menu flow never runs: measured
-2026-09-17, a probe run entered DLCLevels_GameState zero times while a gate run
-entered it fourteen. Anything about navigation - which menu opens after a
+WHAT IT CANNOT SEE. It boots levels straight through DevTools, so the
+POST-LEVEL menu flow never runs: a probe run never enters DLCLevels_GameState,
+while a gate run does. Anything about navigation - which menu opens after a
 puzzle, whether a run lands back on its own track - is invisible here and must
 be measured with `tools/release_e2e.py --dlc`.
 
-Two minutes rather than the gate's fifteen. Needs both DLCs installed.
+About two minutes rather than a full gate run. Needs Seeing Stars installed.
 """
 import glob
 import os
@@ -59,22 +62,18 @@ GATED = {"DLC2 Bread Crusts", "DLC2 Cupcakes", "DLC2 Markers",
 #: Worth probing separately because their SOURCE is "generator", not "dlc1" or
 #: "dlc2" - the only thing keeping them out of a no-DLC run is the level's
 #: `dlc` field - and because a forced seed has to actually reach the level.
-#: Since 2026-09-27 they roll under their DLC's weight (Level.draw_source), so
-#: the release gate's DLC scenario, with generator_weight 0, can draw them too.
+#: They roll under their DLC's weight (Level.draw_source), so the release
+#: gate's DLC scenario, with generator_weight 0, can draw them too.
 DLC_GENERATORS = {"DLC1 Trophy Cabinet", "DLC2 Water Glasses",
                   "DLC2 Figurines", "DLC2 Bread Crusts"}
 
 #: Seeing Stars ONLY, at twenty puzzles, so a star-gated level is certain.
 #:
-#: Sized deliberately rather than hopefully. Four of the 34 drawable Seeing
-#: Stars puzzles are star-gated, so an eight-slot run drawing from both DLCs
-#: contains one about 40% of the time - measured over 40 draws - and an
-#: earlier version of this probe rolled twelve seeds looking for one and found
-#: none. Twenty slots out of 34 hits every time, measured 20 of 20. A probe
-#: that depends on luck to reach its own assertion is a probe that silently
-#: tests less than it claims. (Those counts predate 2026-09-27: stars_weight
-#: now also draws the three randomizable Seeing Stars levels, Bread Crusts -
-#: star-gated - among them, so the pool is 37 with five gated.)
+#: Sized deliberately rather than hopefully: an eight-slot run drawing from
+#: both DLCs contains a star-gated level well under half the time, and a probe
+#: that depends on luck to reach its own assertion silently tests less than it
+#: claims. stars_weight also draws the three randomizable Seeing Stars levels,
+#: Bread Crusts - star-gated - among them, so the pool is 37 with five gated.
 #:
 #: Ability locks off and a wide opening, because this is about whether a level
 #: plays at all, not about gating.
@@ -160,8 +159,7 @@ def main():
 
     # The checks that matter are named directly: a star-gated level and a
     # randomizable DLC level both have to be in the run, and both are booted
-    # below. (Until 2026-09-27 the randomizable ones could only come in
-    # through generator_weight, which brought base generators with them.)
+    # below.
     if not drawn_gen:
         print("FAIL: no DLC generator was drawn, so the generated half of the "
               "DLC content cannot be probed", flush=True)

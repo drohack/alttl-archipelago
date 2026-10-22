@@ -13,9 +13,9 @@ namespace ALTTLDevTools;
 /// and logs every call with the object it ran on and its arguments;
 /// "trace:off" takes the patches out. Every overload of a name is traced.
 ///
-/// Written to find which routine opens Jewelry Box's locked drawer when the
-/// rings solve: the obvious handler never ran, xrefs can kill the game, and a
-/// guess costs a build and a relaunch each time.
+/// For finding which routine actually runs (for example, what opens Jewelry
+/// Box's locked drawer when the rings solve) when the obvious handler does
+/// not: xrefs can kill the game, and a guess costs a build and a relaunch.
 /// </summary>
 internal static class MethodTrace
 {

@@ -4,10 +4,9 @@ namespace ALTTLArchipelago.Core;
 /// How many times to retry a connection, and how long to wait between tries.
 ///
 /// Unbounded by default, backing off. Archipelago's own reference client
-/// retries forever, and a bounded policy turned out to be worse than the
-/// endless spinner it was avoiding: three tries against a server that comes
-/// back a minute later leaves the player disconnected with no indication, and
-/// the fix - press Connect - was itself broken while an attempt was in flight.
+/// retries forever, and a bounded policy is worse than the endless spinner it
+/// avoids: three tries against a server that comes back a minute later leave
+/// the player disconnected with no indication.
 ///
 /// A bounded policy is still available for tests and for anyone who wants one;
 /// pass a positive maxAttempts.
@@ -38,13 +37,14 @@ public sealed class RetryPolicy
                        double maxDelaySeconds = 60.0)
     {
         // 0 (Unlimited) is meaningful and must survive; only a negative is
-        // nonsense. This used to clamp anything below 1 up to 1, which would
-        // silently turn "forever" into "once".
+        // nonsense. Clamping below 1 up to 1 would silently turn "forever"
+        // into "once".
         _maxAttempts = maxAttempts < 0 ? 0 : maxAttempts;
         _firstDelaySeconds = firstDelaySeconds <= 0 ? 1.0 : firstDelaySeconds;
         // Clamped against the ALREADY-CLAMPED first delay, not the raw
         // argument: firstDelaySeconds of 0 becomes 1, and comparing against
-        // the 0 left a max delay of 0 and every wait collapsing to nothing.
+        // the 0 would leave a max delay of 0 and every wait collapsing to
+        // nothing.
         _maxDelaySeconds = maxDelaySeconds < _firstDelaySeconds
             ? _firstDelaySeconds
             : maxDelaySeconds;
@@ -119,10 +119,8 @@ public sealed class RetryPolicy
                 : $"Gave up after {Attempts} attempts";
         }
         // NO DENOMINATOR WHEN THERE IS NO LIMIT. The default policy is
-        // Unlimited (_maxAttempts == 0), so printing it regardless read
-        // "Reconnecting, attempt 4 of 0" on a stock install. Plugin's own
-        // AttemptLabel() already guarded this and its comment described the
-        // bug in the past tense; this copy was simply never fixed with it.
+        // Unlimited (_maxAttempts == 0), so printing it regardless would read
+        // "Reconnecting, attempt 4 of 0" on a stock install.
         return IsUnlimited
             ? $"Reconnecting, attempt {Attempts + 1}"
             : $"Reconnecting, attempt {Attempts + 1} of {_maxAttempts}";

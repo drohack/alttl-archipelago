@@ -4,7 +4,7 @@ namespace ALTTLArchipelago.Core;
 /// The game's achievements that can be a check in a run, with the puzzle each
 /// belongs to. Only used when the yaml turns `achievements` on.
 ///
-/// WHERE THE TABLE COMES FROM. DevTools `achievements`, 2026-09-28: every
+/// WHERE THE TABLE COMES FROM (DevTools `achievements`): every
 /// achievement is awarded by a checker under Game Manager/SteamDataTracker,
 /// and each level-specific checker holds the LevelInterface it watches (a
 /// serialized reference, readable at the title). An achievement is here only
@@ -20,18 +20,17 @@ namespace ALTTLArchipelago.Core;
 ///   Nine Lives - finishing Ghost Cat, which is its Beaten check;
 ///   Dead End Boss Gems - one of the Boss's endings, which is a Solution;
 ///   Whatcha Lookin' At? - Figurines' "Groupables (Achievement)" controller,
-///       never seen solved in play, so notALocation (2026-10-02); the
-///       achievement has not been seen awarded in a run either;
-///   Sweep Them On The Floor - Sharp Pencils' Shavings Removed and Breadtags'
-///       Crumbs, both part checks, and awarded only once BOTH puzzles are
-///       cleared (its checker holds the two levels; droha cleared Breadtags'
-///       crumbs alone in the 0.4.2 playtest and nothing fired);
+///       which is notALocation (never seen solved); the achievement has not
+///       been seen awarded in a run either;
+///   Sweep Them On The Floor - Sharp Pencils' Shavings Removed (a part
+///       check) and Breadtags' Crumbs (done only as part of its Solution),
+///       and awarded only once BOTH puzzles are cleared (its checker holds
+///       the two levels);
 ///   Path of Destruction - its checker watches Free Leaf 01 to 05 and Coffee
 ///       Spill, the objects of Paw Prints' Free Leaves and Coffee Spill parts;
-///   Keep Away - never awarded in a run: droha met it on Place Setting four
-///       times on 2026-09-28 (the cat tracker's pullCount 1, its one grab),
-///       the last with the achieved flag cleared, and nothing fired. Cause
-///       not found; droha: "just disable it".
+///   Keep Away - never awarded in a run: its condition met on Place Setting
+///       (the cat tracker's pullCount 1, its one grab), with the achieved
+///       flag cleared, fires nothing. Cause not found, so it is left out.
 ///
 /// An achievement the player's Steam profile already holds reads as met in
 /// the game, and a checker may skip it. So the mod clears every achievement's

@@ -5,50 +5,34 @@ using UnityEngine.EventSystems;
 namespace ALTTLModKit;
 
 /// <summary>
-/// Stops the game reacting to keystrokes meant for a text box.
+/// Stops the game reacting to keystrokes meant for a text box, or typed while
+/// the game window is in the background.
 ///
-/// The game drives input through Rewired, and its maps are live all the time.
-/// Typing into the connection pane therefore did two unwanted things, both
-/// reported from play:
+/// The game drives input through Rewired, and its maps are live all the time:
+/// keys are also bound to cursor and mouse-button actions, so typing drifts
+/// the mouse cursor, and the UI module treats Tab as a navigation or cancel
+/// action. So while a field has focus (or the window does not), the
+/// KEYBOARD's Rewired maps are switched off and the input module's navigation
+/// actions are unbound. Everything is put back exactly as it was on the way
+/// out.
 ///
-///   - the mouse cursor drifted, because keys are also bound to cursor and
-///     mouse-button actions;
-///   - Tab closed the dialog instead of moving to the next field, because the
-///     UI module treats it as a navigation or cancel action.
+/// KEYBOARD ONLY. The scene's EventSystem carries the game's
+/// RewiredStandaloneInputModule, which reads mouse buttons from Rewired's own
+/// IMouseInputSource, not from UnityEngine.Input. Switching every map off
+/// blinds it to the mouse RELEASE: its state stays pressed, so moving the
+/// mouse keeps sending drag events to the focused field and a second click
+/// never produces a fresh press. The drift comes from KEYS, which live in the
+/// keyboard maps, so suppressing only those fixes it and leaves the mouse
+/// working.
 ///
-/// So while a field has focus, the KEYBOARD's Rewired maps are switched off
-/// and the input module's navigation actions are unbound. Everything is put
-/// back exactly as it was on the way out.
-///
-/// KEYBOARD ONLY, AND THAT IS THE WHOLE POINT. This used to switch off every
-/// map for every player, on the reasoning - written here, and wrong - that
-/// "the mouse still works, it is Unity's pointer handling that clicks the
-/// buttons, not Rewired's maps". The scene's EventSystem carries the GAME's
-/// RewiredStandaloneInputModule, and that module reads mouse buttons from
-/// Rewired's own IMouseInputSource, not from UnityEngine.Input. Disabling
-/// every map therefore blinded it to the mouse RELEASE: its state stayed
-/// pressed, so moving the mouse kept sending drag events to the focused
-/// field and a second click never produced a fresh press.
-///
-/// droha reported exactly that - click once and the whole row highlights,
-/// then "moving the mouse around highlights different things, like I'm
-/// dragging it", and a second click does not put the caret where you clicked.
-///
-/// The drift this guard exists to stop comes from KEYS bound to cursor and
-/// mouse-button actions, which live in the keyboard maps, so narrowing the
-/// suppression keeps the original fix and gives the mouse back.
-///
-/// Restoring matters more than disabling. Leaving the game's input disabled
-/// after closing a dialog would be far worse than the bug being fixed.
-///
-/// AND RESTORING MEANS PER MAP. Switching every keyboard map back on is not
-/// the same as putting them back: Rewired's normal idiom is to enable and
-/// disable map CATEGORIES as the context changes, so a blanket enable hands
-/// back maps the game had deliberately off. Each map's state is recorded
-/// before it is touched and written back afterwards. That was a corner case
-/// while this only ran with our own dialog open, and stopped being one when
-/// suppression grew to cover the game being alt-tabbed away from - it now
-/// runs during ordinary play, for as long as the player is elsewhere.
+/// RESTORING MATTERS MORE THAN DISABLING, AND IT IS PER MAP. Leaving the
+/// game's input off would be far worse than the bug being fixed. And
+/// switching every keyboard map back on is not putting them back: Rewired's
+/// normal idiom is to enable and disable map CATEGORIES as the context
+/// changes, so a blanket enable hands back maps the game had deliberately
+/// off. Each map's state is recorded before it is touched and written back
+/// afterwards (_held). This runs during ordinary play, for as long as the
+/// player is in another window, so a wrong restore is no corner case.
 /// </summary>
 public static class TypingGuard
 {
@@ -57,11 +41,9 @@ public static class TypingGuard
     /// <summary>
     /// Does this process own the foreground window?
     ///
-    /// ASKED OF WINDOWS, NOT UNITY. Application.isFocused reported true with
-    /// Notepad plainly in front - the focus-change log never fired once,
-    /// which can only happen if the value never moved. Whether that is the
-    /// interop or the player build hardly matters; the OS knows, and one
-    /// P/Invoke is cheaper than trusting a property that has already lied.
+    /// ASKED OF WINDOWS, NOT UNITY. Application.isFocused can report true with
+    /// another window plainly in front. The OS knows, and one P/Invoke is
+    /// cheaper than trusting that property.
     ///
     /// Fails OPEN. If the call cannot be made we report focused, because
     /// suppressing input on a game that is actually in front would be far
@@ -109,12 +91,8 @@ public static class TypingGuard
 
     /// <summary>
     /// Look Rewired up when the caller's text entry opens rather than on the
-    /// first keystroke (the mod's connection pane calls this as it opens).
-    ///
-    /// Resolving on the first keystroke meant a failure only showed after
-    /// someone had already hit the bug, and the absence of the log line was
-    /// the only clue. Now the log says, each time the pane opens and before
-    /// anyone types, whether the mouse-drift fix can work at all.
+    /// first keystroke, so the log says, before anyone types, whether the
+    /// mouse-drift fix can work at all.
     /// </summary>
     public static void Probe()
     {
@@ -187,11 +165,10 @@ public static class TypingGuard
     /// property names cannot be relied on at compile time and binding to the
     /// wrong one is a build error rather than something that degrades.
     ///
-    /// Resolved lazily and retried until it works - see SuppressMaps.
-    /// Rewired is not initialised at plugin load, so an eager probe that cached
-    /// the miss disabled the fix for the whole session. If it can never be
-    /// found the pane still works and the mouse just drifts while typing, which
-    /// is the bug this improves rather than a new one.
+    /// Resolved lazily and retried until it works: Rewired is not initialised
+    /// at plugin load, so caching a miss would disable the fix for the whole
+    /// session. If it can never be found, text entry still works and the mouse
+    /// just drifts while typing.
     /// </summary>
     private static readonly System.Collections.Generic.List<
         (object Helper, System.Reflection.MethodInfo Method, bool KeyboardOnly)>
@@ -199,18 +176,8 @@ public static class TypingGuard
     private static bool _mapsLookedUp;
 
     /// <summary>
-    /// The maps switched off, and what each one's state WAS.
-    ///
-    /// This is the whole difference between a restore and a blanket enable.
-    /// SetAllMapsEnabled(true, Keyboard) turns every keyboard map on, which
-    /// is not what was there if the game had any of them deliberately off -
-    /// and Rewired's normal idiom is exactly that, enabling and disabling map
-    /// CATEGORIES as the context changes.
-    ///
-    /// It never mattered much while this only ran with a text box in our own
-    /// dialog focused. Suppression now also covers the game being alt-tabbed
-    /// away from, so it runs during ordinary play, for as long as the player
-    /// is in another window. A wrong restore stopped being a corner case.
+    /// The maps switched off, and what each one's state WAS: the difference
+    /// between a restore and a blanket enable (see the class summary).
     /// </summary>
     private static readonly System.Collections.Generic.List<
         (Rewired.ControllerMap Map, bool WasEnabled)> _held = new();
@@ -232,9 +199,7 @@ public static class TypingGuard
     {
         try
         {
-            // Retried until it works, NOT cached on failure. Rewired is not
-            // initialised at plugin load, and an eager probe that cached the
-            // miss disabled the fix for the whole session.
+            // Retried until it works, NOT cached on failure (see _mapHelpers).
             if (!_mapsLookedUp) ResolveMapHelper();
 
             _held.Clear();
@@ -247,7 +212,7 @@ public static class TypingGuard
                 if (maps == null || !keyboardOnly)
                 {
                     // No typed handle on this one, so it can only be done the
-                    // old way. Rare enough to be worth saying out loud.
+                    // blanket way. Rare enough to be worth saying out loud.
                     Warn("Rewired: no typed map helper, falling back to "
                          + "switching every keyboard map off and on again");
                     Invoke(method, helper, keyboardOnly, false);
@@ -366,7 +331,7 @@ public static class TypingGuard
 
         // SetAllMapsEnabled is PER PLAYER in Rewired -
         // ReInput.players.GetPlayer(n).controllers.maps - not on the global
-        // controller helper. Checked there first and it was not present.
+        // controller helper.
         var players = Get(reInput, null, "players", "Players");
         if (players == null)
         {
@@ -407,8 +372,8 @@ public static class TypingGuard
                 if (i > 0) sig.Append(", ");
                 sig.Append(ps[i].ParameterType.Name);
             }
-            // The SIGNATURE, not a summary. "keyboard-only" was printed for a
-            // binding that disabled everything, and a label cannot be checked.
+            // The SIGNATURE, not a summary: a label can be wrong and cannot be
+            // checked.
             Say($"Rewired: bound {sig.Append(')')} "
                 + (keyboardOnly ? "- keyboard maps only" : "- ALL maps"));
         }
@@ -418,8 +383,7 @@ public static class TypingGuard
     /// <summary>
     /// Every Rewired player. Obfuscation means the collection is reached by
     /// shape rather than name: AllPlayers if it is there, otherwise GetPlayer
-    /// over the first few ids, which covers the single-player case this game
-    /// actually is.
+    /// for each id below playerCount (never a blind probe, see below).
     /// </summary>
     private static System.Collections.Generic.IEnumerable<object> AllPlayers(object players)
     {
@@ -442,9 +406,7 @@ public static class TypingGuard
         // Fall back to asking HOW MANY there are and indexing that far.
         //
         // Never probe blindly: GetPlayer on an id that does not exist makes
-        // Rewired print a multi-line ERROR with a full system dump, and an
-        // earlier version that tried ids 0-3 filled the log with three of them
-        // every time the dialog opened.
+        // Rewired print a multi-line ERROR with a full system dump.
         var count = Get(type, players, "playerCount", "PlayerCount") as int?;
         if (count is null or < 1)
         {
@@ -484,14 +446,9 @@ public static class TypingGuard
         // SetAllMapsEnabled, not SetMapsEnabled. This helper has no
         // SetMapsEnabled(bool, ControllerType) at all - its two-argument
         // overloads take a category id or name, and the per-controller-type
-        // switch is SetAllMapsEnabled(bool, ControllerType).
-        //
-        // Asking for the wrong name cost a whole round of testing: the lookup
-        // found nothing, fell through to SetAllMapsEnabled(bool), and disabled
-        // EVERY map including the mouse - while the log cheerfully reported
-        // "1 of them keyboard-only". droha tested that build and the pointer
-        // still stuck, which looked like the theory being wrong when it was
-        // the binding being wrong.
+        // switch is SetAllMapsEnabled(bool, ControllerType). Asking for the
+        // wrong name finds nothing and falls through to
+        // SetAllMapsEnabled(bool), which disables EVERY map, the mouse's too.
         var narrow = candidate.GetType().GetMethod(
             "SetAllMapsEnabled",
             new[] { typeof(bool), typeof(Rewired.ControllerType) });
@@ -562,14 +519,10 @@ public static class TypingGuard
         // The game keeps polling Rewired while it is in the background, and
         // its keys are bound to cursor and mouse-button actions - so typing
         // in another window walks the game's cursor across its own menus and
-        // presses things. droha: "typing still causes the mouse to move while
-        // not focused. It's really annoying as it often opens up the settings
-        // page and sometimes changes settings."
+        // presses things, settings included.
         //
-        // DevTools already sets ReInput.configuration
-        // .ignoreInputWhenAppNotInFocus, and it demonstrably does not stop
-        // this. It is also the wrong home: DevTools never ships, so a player
-        // would have the bug with no way to reach the setting.
+        // Setting ReInput.configuration.ignoreInputWhenAppNotInFocus
+        // demonstrably does not stop this.
         //
         // Suppressing the same maps the typing guard suppresses is exactly
         // the right shape - keyboard only, restored the moment focus comes
@@ -592,9 +545,9 @@ public static class TypingGuard
         // the UI module continuously, which is one of the few things that
         // could leave it convinced a button is still held.
         //
-        // Cheap and bounded: two ints and a log line every 20 flips. If the
-        // pane is open and this is silent, thrashing is ruled out and the
-        // stuck pointer is somewhere else entirely.
+        // Cheap and bounded: two ints and a log line every 20 flips. If a
+        // text box has focus and this is silent, thrashing is ruled out and
+        // a stuck pointer is somewhere else entirely.
         if (wantsSuppression && !_suppressed)
         {
             _flips++;
@@ -626,16 +579,15 @@ public static class TypingGuard
     }
 
     /// <summary>
-    /// Where to report a problem. A delegate rather than a plugin's logger,
-    /// which was the only thing tying this to one mod.
+    /// Where to report a problem. A delegate, so the kit does not need to know
+    /// whose logger it is.
     /// </summary>
     public static Action<string>? OnWarning { get; set; }
 
     /// <summary>
-    /// Routine commentary. Separate from OnWarning because this class only
-    /// had the one channel, so "the game lost focus" - which happens every
-    /// time you alt-tab - came out at WARNING level alongside things that
-    /// actually need attention. droha: "why is the focus log a warning?"
+    /// Routine commentary, separate from OnWarning so routine lines do not
+    /// come out at WARNING level alongside things that actually need
+    /// attention.
     /// </summary>
     public static Action<string>? OnInfo { get; set; }
 

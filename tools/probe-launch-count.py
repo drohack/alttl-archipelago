@@ -1,26 +1,19 @@
 """Does one harness launch produce exactly one game?
 
-THE ASSERTION NO UNIT TEST CAN COVER. "two game launches, no more"
-counts "A Little To The Left Archipelago loaded" across the whole
-transcript and expects two - one for the arrow check, one for the run.
-The HARNESS half is checkable by reading the source: there is exactly
-one subprocess.Popen([EXE]) and it is called twice
-(tools/test_scheduler.py, TestTheGateLaunchesTheGameTwice). That is not
-the half that fails.
-
-The other half is the GAME starting itself: Steam relaunching it, or a
-restart after a crash. On the base gate of 2026-09-21 the count came
-back THREE from two harness launches, with everything else green and
-8 of 8 beaten. The DLC gate fifteen minutes earlier, on identical code,
-counted two - which points at the environment rather than the code, and
-this is the thing that says which.
-
-It does exactly what the gate does - two launches, a close between -
-and counts the loaded lines PER SESSION, which the gate cannot do
-because Log.before_launch deletes the log each time and only the last
-session survives.
-
     py -3.13 tools/probe-launch-count.py [--sessions 2]
+
+The gate's "two game launches, no more" counts "A Little To The Left
+Archipelago loaded" across the whole transcript and expects two - one for
+the arrow check, one for the run. The HARNESS half is pinned offline
+(tools/test_scheduler.py, TestTheGateLaunchesTheGameTwice). The other half
+is the GAME starting itself: Steam relaunching it, or a restart after a
+crash. This probe tells the environment apart from the code.
+
+It does what the gate does - launches with a close between - and counts the
+loaded lines PER SESSION, which the gate cannot do because
+Log.before_launch deletes the log each time and only the last session
+survives. It closes any running game first and runs inside harness_env, so
+the save folder and config are restored on exit.
 """
 import os
 import subprocess
@@ -49,9 +42,8 @@ def main():
     print(f"steam_appid.txt present before anything: "
           f"{steam_guard_state()}", flush=True)
 
-    # A LEFTOVER GAME IS THE OBVIOUS SUSPECT and has to be ruled out
-    # first: a process still up from an earlier probe would log its own
-    # loaded line into the very log this is about to read.
+    # Rule out a leftover game first: a process still up from an earlier
+    # probe would log its own loaded line into the very log this reads.
     close_game()
     time.sleep(2.0)
     running = subprocess.run(

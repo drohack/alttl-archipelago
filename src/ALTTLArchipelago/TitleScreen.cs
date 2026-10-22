@@ -13,15 +13,15 @@ namespace ALTTLArchipelago;
 ///
 /// - Play opens the puzzle a player is most likely to want next, which for a
 ///   randomized track is not "the next one along".
-/// - Archive and Daily Tidy are hidden. Their puzzles are part of the run now,
+/// - Archive, Daily Tidy, Shuffle and the DLC block are hidden (HiddenButtons,
+///   HiddenSections). Their puzzles are part of the run now,
 ///   reached through the track; entering them any other way earns no checks and
-///   the screens look like a broken level select, which is exactly how the
-///   Archive was first reported as a bug.
+///   the screens look like a broken level select.
 /// </summary>
 internal static class TitleScreen
 {
     /// <summary>
-    /// Main-menu entries hidden while connected, by GameObject name prefix.
+    /// Main-menu entries hidden while ShouldHide holds, by GameObject name prefix.
     ///
     /// Each one leads somewhere that earns no checks and looks like part of the
     /// run when it is not:
@@ -36,12 +36,12 @@ internal static class TitleScreen
     private static readonly string[] HiddenButtons = { "Archive", "Daily", "Shuffle" };
 
     /// <summary>
-    /// Whole sections hidden while connected, by GameObject name.
+    /// Whole sections hidden while ShouldHide holds, by GameObject name.
     ///
     /// The DLC block is hidden entire - heading, both entries and its arrows -
     /// rather than button by button, which would leave a heading over nothing.
     ///
-    /// STILL HIDDEN NOW THAT DLC LEVELS CAN BE IN A RUN, and for the same
+    /// HIDDEN THOUGH DLC LEVELS CAN BE IN A RUN, and for the same
     /// reason the Archive and Daily buttons are: these open the DLC's OWN
     /// campaign and its own save, which is the vanilla game running beside the
     /// run rather than part of it. A run's DLC puzzles are launched from the
@@ -92,17 +92,12 @@ internal static class TitleScreen
     /// track, and entering them any other way earns no checks. There is no
     /// moment during a session where you would want them back.
     ///
-    /// IT USED TO FOLLOW THE CONNECTION and that was the bug. Tracking
-    /// Track.Active, then "an attempt is in flight", then "an attempt has
-    /// finished" gave the menu three states and a race: it hid at startup,
-    /// RESTORED everything when the first connection attempt failed, and hid
-    /// again once the retry succeeded. droha saw the middle step - "the main
-    /// menu still flashed the old menu" - and asked the right question: when
-    /// would we ever use the normal menu with this mod installed?
-    ///
-    /// Only when you are not playing a multiworld, which is exactly when
-    /// there is no slot name. So that is the condition, and the menu no
-    /// longer changes while the game is running.
+    /// NOT THE CONNECTION. Following the connection gives the menu several
+    /// states and a race: hidden at startup, RESTORED when a first connection
+    /// attempt fails, hidden again once the retry succeeds, so the old menu
+    /// flashes past. The normal menu is wanted only when you are not playing a
+    /// multiworld, which is exactly when there is no slot name. So that is the
+    /// condition, and the menu does not change while the game is running.
     /// </summary>
     private static bool ShouldHide()
         => Track.Active || !string.IsNullOrWhiteSpace(Plugin.SlotNameSetting);
@@ -111,13 +106,13 @@ internal static class TitleScreen
     private static bool? _shown;
 
     /// <summary>
-    /// Keep the title in step with the connection without waiting for a
-    /// rebuild.
+    /// Keep the title in step with ShouldHide without waiting for a rebuild.
     ///
     /// Refresh() is called from the three places that begin or end a run, and
-    /// that is not enough on its own: an attempt that FAILS ends no run and
-    /// calls nothing, which would strand the menus hidden. A bool compare per
-    /// frame is cheaper than another event to forget.
+    /// that is not enough on its own: the slot name is stored when the
+    /// connection pane's Connect is pressed (Plugin.ApplySettings), and an
+    /// attempt that then fails begins no run and calls nothing. A bool compare
+    /// per frame is cheaper than another event to forget.
     /// </summary>
     internal static void TickState()
     {
@@ -133,10 +128,10 @@ internal static class TitleScreen
             var want = ShouldHide();
 
             // ASKS THE BUTTONS, not a remembered answer. Tracking only the
-            // desired state was not enough: if the first Apply ran before the
+            // desired state is not enough: if the first Apply ran before the
             // container existed - or the game switched the entries back on
-            // after our postfix - the wanted value never changed, so nothing
-            // ever retried and droha still saw the old menu flash past.
+            // after our postfix - the wanted value never changes, so nothing
+            // would retry and the old menu would stay up.
             if (_shown == want && Matches(menu, want)) return;
 
             _shown = want;
@@ -188,7 +183,7 @@ internal static class TitleScreen
             }
 
             // The DLC block lives in its own container, not the main menu, so
-            // walking only MainMenuContainer missed it entirely.
+            // walking only MainMenuContainer would miss it.
             foreach (var section in HiddenSections)
             {
                 var found = FindDeep(__instance.transform, section);
@@ -214,7 +209,8 @@ internal static class TitleScreen
     /// Set one object's visibility, quietly if it is already right.
     ///
     /// Restoring matters as much as hiding: the mod must not permanently remove
-    /// parts of someone's game, so everything comes back when not connected.
+    /// parts of someone's game, so everything comes back when no run is on and
+    /// no slot name is set.
     /// </summary>
     private static void Show(Transform target, bool visible)
     {
@@ -294,7 +290,7 @@ internal static class TitleScreen
     /// the run's level select when there is none.
     ///
     /// Vanilla Play resumes where the campaign left off, which in a run means
-    /// nothing - and it happily landed on a puzzle already beaten.
+    /// nothing and can land on a puzzle already beaten.
     ///
     /// "Something doable" means at least one location that is neither collected
     /// nor blocked by an ability or pack you do not have (Core SlotPicker). A
@@ -310,10 +306,8 @@ internal static class TitleScreen
             if (!Track.Active) return true;         // vanilla behaviour
 
             _playSlot = -1;
-            // The FIRST playable slot, not the farthest. Play opened the last
-            // of the four open puzzles on a fresh run, skipping three the
-            // player could have done - reported as "shouldn't it open the
-            // first level that has something doable?". It should.
+            // The FIRST playable slot, not the farthest, which would skip
+            // puzzles the player can do (Track.FirstPlayableSlot).
             var slot = Track.FirstPlayableSlot();
             if (slot < 0)
             {
@@ -330,11 +324,11 @@ internal static class TitleScreen
 
             // Let the game's own Play run, and answer the question it asks.
             //
-            // Calling StartLevel directly loaded a level and left the title
-            // screen up - Play appeared to do nothing, four times over, while
-            // the log happily reported a launch. PlayGame does the state
-            // transition; the level it loads comes from
-            // Gameplay_GameState.GetLevelIndex, which is answered below.
+            // Calling StartLevel directly loads a level and leaves the title
+            // screen up - Play appears to do nothing while the log reports a
+            // launch. PlayGame does the state transition; the level it loads
+            // comes from Gameplay_GameState.GetLevelIndex, which
+            // AfterGetLevelIndex above answers.
             _playSlot = slot;
             Plugin.Logger.LogInfo($"title: Play -> slot {slot}, letting the game start it");
             return true;

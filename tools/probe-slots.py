@@ -1,12 +1,8 @@
 """Can the harness handle each level of a seed, one at a time?
 
-WHY THIS EXISTS. The release gate answers two questions at once - can the
-harness solve these levels, and does it choose them in a sensible order -
-and it takes fifteen minutes to answer either. On 2026-09-20 that cost
-about two dozen runs, because every scheduling change meant re-proving the
-solving as well.
-
-They are separable:
+The release gate answers two questions at once - can the harness solve these
+levels, and does it choose them in a sensible order - and it takes a full
+gate run to answer either. They are separable:
 
   - CHOOSING is arithmetic over sets. tools/test_scheduler.py covers it
     offline in milliseconds, with tools/mutate-scheduler.py to keep the
@@ -19,10 +15,16 @@ Run this after a harness change; run the full gate only when every slot
 behaves and you want to test the two halves TOGETHER.
 
 Each slot gets a fresh session, because a level booted over another one
-inherits its leftovers - droha saw two levels stacked twice in one day.
-That costs about a minute a slot and buys results that mean something.
+inherits its leftovers (two levels stacked). That costs about a minute a slot
+and buys results that mean something.
 
     py -3.13 tools/probe-slots.py [--dlc] [--slots 0,3,5]
+
+Unless --no-wipe, it deletes the seed's .apsave and every save_ap_* file in
+the save folder (harness_env.mod_files). Serves the seed on 38281, launches
+the game per slot, and stops the server and closes the game at the end.
+Prints one verdict line per slot and a `Done:` line; exits 1 if any slot
+needs attention.
 """
 import os
 import subprocess
@@ -34,15 +36,12 @@ import release_e2e as e2e
 from harness_env import (Environment, close_game, ensure_no_steam_relaunch,
                          mod_files)
 
-#: WHICH SEED. --dlc appeared in this file's usage line from the day it
-#: was written and was parsed NOWHERE: passing it probed whatever seed
-#: happened to be sitting in out-e2e, which for most of 2026-09-20 was
-#: the base-game one. Every "the DLC slots are fine" reading taken
-#: through this probe was a reading of the wrong seed.
+#: WHICH SEED: --dlc reads out-dlc, otherwise out-e2e;
+#: ALTTL_SEED_DIR_NAME overrides either.
 #:
-#: tools/make-seed.py writes out-base and out-dlc without needing the
-#: game, so the two can exist side by side and the probe can say which
-#: it used.
+#: out-e2e is the gate's own seed. tools/make-seed.py writes out-base and
+#: out-dlc without needing the game; read its base seed with
+#: ALTTL_SEED_DIR_NAME=out-base.
 SEED_DIRS = {True: "out-dlc", False: "out-e2e"}
 DLC = "--dlc" in sys.argv
 OUT = os.path.join(e2e.REPO, "testserver",
@@ -58,13 +57,9 @@ for i, a in enumerate(sys.argv):
 #: --no-wipe keeps the randomizer save, so a second run meets levels it
 #: already solved in the first.
 #:
-#: THE WIPE IS WHY THIS PROBE CANNOT SEE THE GATE'S BUG. Every run here
-#: starts from nothing, so every level is met fresh - but the gate plays
-#: TWO sessions, and the first one (the arrow check) calls solve_level
-#: and really does solve a level. On 2026-09-21 it solved DLC1 Clock
-#: Cupboard, and the main run then reported "solved, but the mod banked
-#: no Beaten token" on its first visit and spent a Skip on its second.
-#:
+#: With the wipe, every level is met fresh - but the gate plays TWO
+#: sessions, and the first one (the arrow check) calls solve_level and
+#: really does solve a level, so the main run meets it already solved.
 #: Run once to build the state, then again with this flag to meet it.
 NO_WIPE = "--no-wipe" in sys.argv
 
@@ -76,8 +71,7 @@ def wipe():
     MultiServer's record of what has been checked and sent; reuse it and
     the run comes up already complete, so a level solves, LevelComplete
     fires and the mod files nothing - which this then reports as "NOTHING"
-    and blames on the harness. Seen exactly that on the first run of this
-    tool: DLC2 Books Stacked solved cleanly and scored NOTHING.
+    and blames on the harness.
     """
     gone = 0
     for name in os.listdir(OUT):
@@ -110,11 +104,8 @@ def serve(seed):
 def stop_server():
     """Stop the MultiServer this probe started.
 
-    It used to leave one running. The next thing to want port 38281 was
-    the release gate, which correctly refuses to start rather than
-    silently test against a leftover server holding a different seed -
-    so the leak cost a gate run to diagnose rather than corrupting one.
-    Tidy up after yourself and the refusal never has to fire.
+    A leftover server holds port 38281, and the release gate refuses to
+    start rather than test against a server holding a different seed.
     """
     subprocess.run(["powershell", "-NoProfile", "-Command",
                     "Get-CimInstance Win32_Process -Filter \"Name like "
@@ -134,8 +125,8 @@ def gated(plan, where, slot):
 
     A probe session collects no items, so a level whose every location is
     ability-gated must come back empty - that is the mod working, not the
-    harness failing. Without this the probe reports DLC2 Pizza (behind
-    Distributing) as a problem on every single run, and a report that
+    harness failing. Without this the probe would report a level like DLC2
+    Pizza (behind Distributing) as a problem on every run, and a report that
     always contains a false alarm gets skimmed.
     """
     return not e2e.slot_has_work(slot, plan, where, set(), set())
@@ -144,10 +135,9 @@ def gated(plan, where, slot):
 def attempt(log, index, plan, where, slot):
     """Boot one level, try to solve it, and say what the outcome MEANS.
 
-    The vocabulary matters more than it looks. The first version had one
-    bucket for "nothing happened", which conflated a level that is
-    correctly gated with one that should have worked and did not - and
-    then flagged both for attention.
+    The vocabulary matters more than it looks: one bucket for "nothing
+    happened" would conflate a level that is correctly gated with one that
+    should have worked and did not.
     """
     opened, out = e2e.boot_level(log, index)
     if not opened:
@@ -169,13 +159,6 @@ def attempt(log, index, plan, where, slot):
         # the level, so the gating works - and NOTHING WAS LEARNED about
         # whether the level can be solved, because it was never tried.
         #
-        # On 2026-09-21 that read as success for three of eight DLC
-        # slots. DLC2 Pizza came back "gated (expected)", and when the
-        # release gate later reached it holding Distributing it could
-        # not be force-solved at all: one controller, four solutions,
-        # and setting the controller's flag completes nothing. The
-        # probe had reported the slot fine without ever attempting it.
-        #
         # Generate a locks-off seed to measure forceability:
         #   py -3.13 tools/make-seed.py --dlc --quick --tag dlc-open
         #   ALTTL_SEED_DIR_NAME=out-dlc-open py -3.13 tools/probe-slots.py --dlc
@@ -196,8 +179,7 @@ def main():
 
     todo = [(i, idx, name) for i, (idx, name) in enumerate(slots)
             if WANT is None or i in WANT]
-    # SAY WHICH SEED. The whole reason --dlc silently did nothing for a
-    # day is that nothing printed what was being probed.
+    # SAY WHICH SEED, so a reading of the wrong seed shows on the first line.
     print(f"-- {len(todo)} slot(s) from {seed} "
           f"({os.path.relpath(OUT, e2e.REPO)}, "
           f"{'DLC' if DLC else 'base'}) --", flush=True)
@@ -257,8 +239,7 @@ def main():
         print(f"   slot {slot:>2} {name:34s} {verdict}", flush=True)
 
     # SAY WHAT WAS NOT MEASURED. A gated slot proves the gate and
-    # nothing else; counting it as a pass is how three of eight DLC
-    # slots were reported fine without ever being attempted.
+    # nothing else; it is not a pass.
     untested = [v for v in verdicts if v[2].startswith("gated")]
     if untested:
         print(f"\n{len(untested)} slot(s) were never attempted - gated, so "
@@ -276,12 +257,8 @@ def main():
 
 
 if __name__ == "__main__":
-    # THE PLAYER'S CONFIG GOES BACK. This probe wrote Host=localhost,
-    # AutoConnect=true and a fixed SlotName straight into the config the
-    # player uses and never restored any of it - the exact failure
-    # harness_env was written for, where cw4 left a rig's settings behind
-    # and a real session auto-connected to a dead port while the mod
-    # looked broken.
+    # THE PLAYER'S CONFIG GOES BACK: Environment restores the Host,
+    # AutoConnect and SlotName written here (see harness_env).
     #
     # configure() must run BEFORE the game launches: the plugin reads its
     # config once at startup.
@@ -292,7 +269,6 @@ if __name__ == "__main__":
             sys.exit(main())
         finally:
             # Also on the early exits and on a throw. main() stops the
-            # server on its normal path; this is the backstop, because
-            # the failure mode is invisible until the NEXT thing wants
-            # the port.
+            # server on its normal path; this is the backstop, because a
+            # leftover is invisible until the NEXT thing wants the port.
             stop_server()

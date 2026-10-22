@@ -40,8 +40,7 @@ public class TrapTimingTests
     public void AFinishedPuzzleGoingStraightOnMissesInsteadOfBeingHeld()
     {
         // The generator's exit transitions for longer than the grace; held,
-        // the trap came out after it and reset the finished puzzle (the
-        // second player's 0.4.2 playtest: Buttons, Trim Plant #2, Stamps #3, Clock).
+        // the trap would come out after it and reset the finished puzzle.
         Assert.Equal(TrapMoment.AlreadyFinished, At(settling: true, finished: true, since: 0.2f));
         Assert.Equal(TrapMoment.AlreadyFinished, At(settling: false, finished: true, since: 5f));
     }
@@ -81,7 +80,7 @@ public class TrapTimingTests
         Assert.Equal(CatReset.Wait, After(busy: false, seen: false, waited: 0f));
         Assert.Equal(CatReset.Wait, After(busy: true, seen: false, waited: 0.1f));
 
-        // Seeded Shells on its leaf layout: the cat never moved.
+        // Seeded Shells on its leaf layout: the cat never moves.
         Assert.Equal(CatReset.NoCat, After(busy: false, seen: false, waited: TrapTiming.CatStartWindow));
     }
 
@@ -89,7 +88,7 @@ public class TrapTimingTests
     public void APuzzleThatEndedUnderTheCatIsNotReset()
     {
         // Finished, left, or relaunched while the paw was in: resetting then
-        // would be For's finished-puzzle bug again.
+        // would reset a finished puzzle, which For also refuses.
         Assert.Equal(CatReset.Drop, After(finished: true, busy: false, seen: true, waited: 2f));
         Assert.Equal(CatReset.Drop, After(sameLaunch: false, busy: false, seen: true, waited: 2f));
         Assert.Equal(CatReset.Drop, After(settling: true, busy: true, seen: true, waited: 1f));

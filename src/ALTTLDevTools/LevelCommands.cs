@@ -30,10 +30,9 @@ public partial class DevToolsBehaviour
     /// there finds the level-select card icons and the badge elements and
     /// nothing else.
     ///
-    /// RUN THIS WITH NO RUN ACTIVE. Track's StartLevel prefix rewrites the
-    /// index to whatever slot the run intends, which is the whole point of
-    /// it; it returns early when there is no run, so clearing the slot name
-    /// first is what makes this command mean what it says.
+    /// RUN THIS WITH NO RUN ACTIVE. Track's StartLevel prefix replaces the
+    /// seed and forceReload with a run slot's baked seed; with no run active
+    /// it leaves them alone, so the level comes up exactly as asked.
     ///
     /// forceReload, because asking for the level that is already loaded
     /// otherwise does nothing and looks like the command failed.
@@ -61,13 +60,11 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Keep the level the game calls active and destroy every other copy.
     ///
-    /// 2026-09-23: booting Spoons after a finished level produced two
-    /// Spoons(Clone)s, and a second boot left one of the old pair alive -
-    /// it was not active when the boot's cleanup scanned, so the scan never
-    /// saw it, and it came back afterwards. droha saw it before any count
-    /// did: "2 levels loaded ontop of eachother, two spoons". So this asks
-    /// the question the other way round: not "what is live" but "what is NOT
-    /// the active level", and it looks at inactive clones too.
+    /// Booting a level after a finished one can leave two clones of it, and
+    /// one that is inactive when the boot's cleanup scans is never seen and
+    /// comes back afterwards. So this asks the question the other way round:
+    /// not "what is live" but "what is NOT the active level", and it looks at
+    /// inactive clones too.
     /// </summary>
     private static void Dedupe()
     {
@@ -114,20 +111,17 @@ public partial class DevToolsBehaviour
     /// How many levels are alive at once. Exactly one is correct.
     ///
     /// THE SYMPTOM, MADE COUNTABLE. A cat trap resetting a puzzle inside a
-    /// navigation relaunches the level that was on its way out while the
-    /// incoming one is still coming up, and neither is torn down - droha,
-    /// watching a deliberately un-guarded build: "oh god 2 levels loaded at
-    /// once", with a screenshot of one puzzle drawn straight through another.
+    /// navigation can relaunch the level on its way out while the incoming
+    /// one is still coming up, and leave both loaded: one puzzle drawn
+    /// straight through another.
     ///
-    /// This matters more than the hang it may or may not lead to. A freeze is
-    /// a race and reproduces perhaps a third of the time; two live levels is
-    /// a state, and a state can be counted on every run and compared between
-    /// builds. That turns "did the fix work" from a wait-and-see into a
-    /// number.
+    /// A freeze that may follow is a race and reproduces only sometimes; two
+    /// live levels is a state, and a state can be counted on every run and
+    /// compared between builds.
     ///
-    /// AllLevelInterfaces rather than the active one, because the whole point
-    /// is the level the game has stopped calling active while it is still
-    /// loaded and still listening.
+    /// Every level in the scene rather than the active one, because the whole
+    /// point is the level the game has stopped calling active while it is
+    /// still loaded and still listening.
     /// </summary>
     private static void CountLiveLevels()
     {
@@ -138,13 +132,11 @@ public partial class DevToolsBehaviour
             return;
         }
 
-        // THE LEVEL OBJECTS IN THE SCENE, not the interface table.
-        //
-        // The first version walked AllLevelInterfaces(false) asking each for
-        // LevelIsLoaded, and reported 0 with a puzzle plainly on screen -
-        // that table holds the AUTHORED interface per level, not whatever is
-        // instantiated. Level is a real Unity object (`controllers` prints
-        // its GetInstanceID), so ask the scene instead.
+        // THE LEVEL OBJECTS IN THE SCENE, not the interface table:
+        // AllLevelInterfaces(false) holds the AUTHORED interface per level,
+        // not whatever is instantiated, and reads 0 loaded with a puzzle on
+        // screen. Level is a real Unity object (`controllers` prints its
+        // GetInstanceID), so ask the scene instead.
         //
         // FindObjectsOfType, deliberately, NOT FindObjectsOfTypeAll: the
         // former returns only live, active objects, and a level that has been
@@ -222,10 +214,9 @@ public partial class DevToolsBehaviour
         // OnSolved.
         //
         // OnSolved is virtual, and every real controller is a subclass -
-        // DraggablesJigsaw here. Calling it on an ObjectController-typed
+        // DraggablesJigsaw, say. Calling it on an ObjectController-typed
         // reference through the interop shim invokes the BASE method, which
-        // raises nothing: the forced solve looked like it worked, the log said
-        // "forcing ... solved", and no event was ever dispatched.
+        // raises nothing.
         //
         // Note what this does and does not prove. It exercises a listener's
         // handling of the event exactly as the game would deliver it. It does
@@ -244,9 +235,8 @@ public partial class DevToolsBehaviour
         }
         catch (Exception e)
         {
-            // NOT AN ERROR, and it used to be logged as one.
-            //
-            // The throw comes from the GAME, in its own win check:
+            // NOT AN ERROR. The throw comes from the GAME, in its own win
+            // check:
             //
             //   System.NullReferenceException
             //     at LevelInterface.CheckWinCondition (GameEventData details)
@@ -259,12 +249,8 @@ public partial class DevToolsBehaviour
             // what re-entering a beaten puzzle and forcing a controller does,
             // and is a state only this command can manufacture.
             //
-            // It matters because the release gate counts logged ERRORS, so
-            // twelve of these from one revisit pass failed "no solve threw
-            // inside the game" on a run where nothing had gone wrong. The
-            // first fix was to stop the gate looking at revisit passes at all,
-            // which hid real errors along with this one. Logging it honestly
-            // is better than teaching the gate to look away.
+            // Logged as info because the release gate counts logged ERRORS,
+            // and a revisit pass would otherwise fail it with nothing wrong.
             //
             // The mod's own behaviour here is already correct and tested: a
             // location it has collected is never sent twice
@@ -289,18 +275,11 @@ public partial class DevToolsBehaviour
         var gm = GameManager.Instance;
         DevToolsPlugin.Log.LogInfo($"boot: StartLevel(index={index}, seed={seed})");
 
-        // THE CLOCK, reported and reset. 2026-09-23: levels booted after a
-        // finished one could be played and solved, but their win never fired
-        // - Wilting Flowers' cat never came, Desktop Computer's hourglass sat
-        // "stuck upsidwon, the sand is not flowing". Both are timed
-        // animations while dragging kept working, which is what a paused
-        // clock looks like. Logged first so the next occurrence says whether
-        // this was it.
         // THE STAR GATE, lifted in memory the way the mod's Track does for a
         // run's own slots. Five Seeing Stars levels need 50-90 solution stars,
         // and StartLevel on a locked one silently falls back to index 0 - a
-        // chapter header - which is what booting Cupcakes did on 2026-09-23.
-        // Nothing is written to disk and the real star count is untouched.
+        // chapter header. Nothing is written to disk and the real star count
+        // is untouched.
         try
         {
             var gated = gm.levelManager.GetLevelInterface(index);
@@ -317,8 +296,7 @@ public partial class DevToolsBehaviour
         }
 
         // The game's own pause holds every gameplay event, and resetting the
-        // clock below does not release them; Pause(false) does (measured
-        // 2026-09-24).
+        // clock below does not release them; Pause(false) does.
         try
         {
             if (gm.Paused)
@@ -333,6 +311,11 @@ public partial class DevToolsBehaviour
             DevToolsPlugin.Log.LogWarning($"boot: could not read or undo the pause: {e.Message}");
         }
 
+        // THE CLOCK, reported and reset. A level booted after a finished one
+        // can be played and solved while its win never fires and its timed
+        // animations stand still (Wilting Flowers' cat, Desktop Computer's
+        // hourglass) - what a stopped clock looks like. Logged so the log
+        // shows whether the clock was the cause.
         var scale = Time.timeScale;
         DevToolsPlugin.Log.LogInfo($"boot: timeScale was {scale}");
         if (scale != 1f)
@@ -344,29 +327,23 @@ public partial class DevToolsBehaviour
         // Destroy whatever is loaded first, exactly as the level sweep does.
         //
         // forceReload alone leaves the previous level ALIVE, and its listeners
-        // stay subscribed to the global event bus. Booting Radial Dance Party
-        // and then hopping to another level left RadialDanceParty.
-        // CheckWinCondition attached, so the next solve anywhere threw a
-        // NullReferenceException inside it and the solve was lost. The failure
-        // surfaced two levels and several minutes away from the boot that
-        // caused it, which is what makes it worth doing unconditionally.
-        // ActiveLevelInterface WAS NOT ENOUGH, and the gap is a level you have
-        // FINISHED. Completing a puzzle moves the game to RetryUI_GameState,
-        // at which point the level just beaten is no longer the active one -
-        // so this skipped it while its CheckWinCondition stayed subscribed,
-        // and every solve in the next level died inside the old level's
-        // handler. Measured before the fix: the first level booted after a
-        // launch solved cleanly, 21 solves and 0 throws, and every later one
-        // threw on all 48.
+        // stay subscribed to the global event bus: after Radial Dance Party,
+        // its CheckWinCondition stays attached, so the next solve anywhere
+        // throws a NullReferenceException inside it and is lost - levels and
+        // minutes away from the boot that caused it. So this runs every time.
         //
-        // activeInHierarchy is the discriminator and the alternatives are not.
-        // scene.IsValid() - the filter used elsewhere in this file - matches
-        // all 293 LevelInterface objects, and excluding the 186 prefabs by
-        // identity still leaves 107 pooled "<level> Interface(Clone)" objects
-        // the level select keeps, every one inactive. Destroying those breaks
-        // the levels they belong to: one of them is Bathroom Drawer's, and
-        // deleting it on the first boot is exactly why booting that level
-        // third came up unwired. Only a level being PLAYED is active.
+        // WHICH LevelInterfaces: an active one, or an inactive "(Clone)" that
+        // has registered controllers. The second is a level that was PLAYED
+        // and then finished (the game moves to RetryUI_GameState and it stops
+        // being the active one) or left through the menus (deactivated, not
+        // destroyed); either way its CheckWinCondition is still subscribed.
+        // Nothing wider:
+        //   - not a prefab (no "(Clone)"): "any LevelInterface with a Level"
+        //     destroys the chapter headers too, and the run then loads and
+        //     "completes" a chapter;
+        //   - not a pooled clone the level select keeps (inactive and empty;
+        //     scene.IsValid() does not tell them apart): destroying one breaks
+        //     its level, as with Bathroom Drawer coming up unwired.
         var torn = 0;
         foreach (var candidate in Resources.FindObjectsOfTypeAll(
                      Il2CppInterop.Runtime.Il2CppType.Of<LevelInterface>()))
@@ -375,47 +352,6 @@ public partial class DevToolsBehaviour
             if (live == null) continue;
             try
             {
-                // activeInHierarchy. Known to be imperfect, and still the
-                // best rule found - see the note above and the writeup in
-                // docs/history/verification-log.md.
-                //
-                // It has one hole: leaving a finished puzzle through the MENUS
-                // deactivates it without destroying it, so this skips it and
-                // its CheckWinCondition stays subscribed. The log shows it -
-                // the boot after a menu exit prints no teardown line, and the
-                // solves in the next level throw.
-                //
-                // Widening to "any LevelInterface with a non-null Level" was
-                // tried and is WORSE: chapter headers are LevelInterfaces too,
-                // and destroying them left the run loading and "completing"
-                // 01__Chapter_HomeSweetHome. Do not reach for that again
-                // without a way to tell a chapter from a puzzle.
-                // THE HOLE ABOVE, CLOSED 2026-09-22, after droha booted a
-                // level, went to the level select, and booted again: the
-                // second boot printed "tore down 0 live level(s)" and they
-                // ended up playing a scene with two sets of drop targets
-                // fighting each other. Their words: "it kind of seems like
-                // there's 2 levels on top of eachother maybe?"
-                //
-                // A menu exit DEACTIVATES the puzzle without destroying it, so
-                // activeInHierarchy alone walks straight past it.
-                //
-                // The discriminator is BUILT-NESS, and it is narrow on
-                // purpose, because the two wider rules named above both made
-                // things worse:
-                //
-                //   "(Clone)" excludes the 186 prefabs by name. A prefab is
-                //   never a clone, and its controllers are authored rather
-                //   than registered - which is what made "any LevelInterface
-                //   with a non-null Level" destroy chapter headers.
-                //
-                //   A registered controller means the level was actually
-                //   PLAYED. The ~107 pooled clones the level select keeps are
-                //   inactive AND empty, so they survive - which matters,
-                //   because destroying Bathroom Drawer's pooled clone is
-                //   exactly what left it unwired when booted third.
-                //
-                // So: active, or a clone that has been built. Nothing else.
                 var name = Str(() => live.gameObject.name);
                 var built = false;
                 if (!live.gameObject.activeInHierarchy)
@@ -450,13 +386,11 @@ public partial class DevToolsBehaviour
         }
         DevToolsPlugin.Log.LogInfo($"boot: tore down {torn} live level(s)");
 
-        // THE LEVEL OBJECTS TOO, not only the interfaces. 2026-09-23: droha
-        // exited Medicine Cabinet to the title screen and `livelevels` still
-        // found MedicineCabinet(Clone) alive, while the loop above - which
-        // walks LevelInterfaces - tore down 0. Booting then put a second
-        // level on top: "i've got multiple levels loaded again.... please
-        // stop doing that". So destroy any Level still in the scene, through
-        // its interface where one owns it, and REFUSE to boot if any survive.
+        // THE LEVEL OBJECTS TOO, not only the interfaces: a level exited to
+        // the title screen can stay alive (MedicineCabinet(Clone)) while the
+        // loop above, which walks LevelInterfaces, tears down nothing. So
+        // destroy any Level still in the scene, through its interface where
+        // one owns it, and REFUSE to boot if any survive.
         var stray = DestroyStrayLevels();
         if (stray > 0)
         {
@@ -480,12 +414,10 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// A SECOND LEVEL THAT COMES UP AFTER THE START. The teardown above looks
     /// before StartLevel, and a level that is inactive then is not there to
-    /// find: droha, 2026-09-26, booting Nested Drawers again after leaving it
-    /// for the level select, "you've got 2 levels loaded on top of
-    /// eachother". The boot said "tore down 0 live level(s)", and livelevels
-    /// then counted two active Nested Drawers, the old one owned by no
-    /// interface. So for three seconds after a boot, any live level that is
-    /// not the active one is destroyed.
+    /// find: booting Nested Drawers again after leaving it for the level
+    /// select can tear down nothing and then bring the old copy back live,
+    /// owned by no interface. So for three seconds after a boot, any live
+    /// level that is not the active one is destroyed.
     /// </summary>
     private static void TickBootCheck()
     {
@@ -688,19 +620,18 @@ public partial class DevToolsBehaviour
     /// "watch:SECONDS" - report the level's load flags and the camera's
     /// background colour EVERY FRAME, printing only when something changes.
     ///
-    /// Two questions this exists to answer, both of which were being decided
-    /// by argument rather than measurement.
+    /// Two questions it answers.
     ///
     /// ONE: what do LevelIsLoaded and IsTransitioning actually read outside a
-    /// puzzle? The cat trap now HOLDS itself while a level is mid-load, and a
-    /// hold that never releases is worse than the freeze it replaced - so the
-    /// level select and the post-level screen have to be watched, not assumed.
+    /// puzzle? The cat trap HOLDS itself while a level is mid-load, and a
+    /// hold that never releases is worse than a freeze - so the level select
+    /// and the post-level screen have to be watched, not assumed.
     ///
     /// TWO: does the game keep repainting Camera.main.backgroundColor after a
     /// level has settled, or only during setup? Backgrounds.Tick writes it on
-    /// every differing frame because two one-shot attempts lost to a later
-    /// paint. If the paint is a one-time thing at setup, the per-frame poll is
-    /// doing nothing for the rest of the puzzle and can stop.
+    /// every differing frame because a one-shot write loses to a later paint.
+    /// If the paint is a one-time thing at setup, the per-frame poll is doing
+    /// nothing for the rest of the puzzle and can stop.
     ///
     /// Change-only output on purpose: a frame-by-frame dump of a ten-second
     /// window is 600 identical lines, and the thing worth seeing is the edges.
@@ -799,7 +730,7 @@ public partial class DevToolsBehaviour
             + " transitioning=" + Str(() => li == null ? "-" : li.IsTransitioning.ToString())
             + " level=" + Str(() => li == null || li.Level == null ? "null" : "present")
             // Out of play with no active menu, the game's SkipTooltip
-            // throws on every input-device change (gate, 2026-09-30).
+            // throws on every input-device change.
             + " menu=" + Str(() => gm.menuManager.ActiveMenu == null
                 ? "none" : gm.menuManager.ActiveMenu.gameObject.name));
     }

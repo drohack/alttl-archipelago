@@ -1,10 +1,7 @@
 """Which controllers does each level ACTUALLY need to complete?
 
-THE QUESTION droha ASKED: "we already had TupperwareTower that said it needed 4
-abilities, but that was a lie / had to be hand tested. And only really needed I
-think 2, but it might only need 1, we're not sure. That's what we want to find
-out." Nothing has ever measured it, so every level's ability requirement is
-whatever the sweep inferred from its controller list.
+A level's declared ability requirement is inferred from its controller list,
+so it can overstate what the level needs. This looks for overstatements.
 
 WHAT THIS MEASURES, AND WHAT IT CANNOT. Controllers are forced one at a time in
 index order and the pass stops the moment LevelComplete fires. Everything not
@@ -174,15 +171,12 @@ def main():
 
                 done, chunk = e2e.solve_level(log)
 
-                # UNWIND AFTER A FINISHED LEVEL, exactly as play() does, and
-                # ONLY after a finished one. Without this the sweep completed
-                # its first five levels and then nothing at all: booting
-                # straight off a completion screen leaves the finished level
-                # loaded, and the state degrades until no level completes
-                # again. play()'s own comment records the other half - that
-                # unwinding after an UNFINISHED level deactivates it without
-                # destroying it and leaks a subscribed CheckWinCondition,
-                # which is why this is conditional rather than unconditional.
+                # UNWIND AFTER A FINISHED LEVEL (to_title), and
+                # ONLY after a finished one. Booting straight off a completion
+                # screen leaves the finished level loaded and the state
+                # degrades until no level completes; unwinding after an
+                # UNFINISHED level deactivates it without destroying it and
+                # leaks a subscribed CheckWinCondition.
                 if done:
                     e2e.to_title(log)
 

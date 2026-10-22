@@ -6,65 +6,37 @@
     py -3.13 tools/handtest.py <case>          set one up and leave the game running
     py -3.13 tools/handtest.py <case> --report re-print the question and read `locks`
 
-RUN --serve BEFORE ANYTHING ELSE. The mod auto-connects on launch, and it will
-happily reconnect to whatever server it used last - which on 2026-09-22 was
-still the MultiServer holding the seed that had already softlocked. A level
-booted underneath a dead run is not a clean measurement. --serve stops whatever
-holds the port, generates a fresh seed, clears the old session's saves, starts
-a detached MultiServer and points the mod at it, so the next launch connects to
-something valid without anyone typing into the pane.
+A case boots one level, freezes the controller an ability lock would take
+away, prints the question, and leaves the game running for a person to play.
 
-The test seed deliberately runs with ability_locks OFF. The mod then dims
-nothing at all, which leaves `freeze:` as the only thing taking anything away -
-and a measurement with one variable is the entire point. A seed where the mod
-is also dimming would answer a different question badly.
+Run --serve first. The mod auto-connects on launch to whatever server it used
+last, and a level booted underneath a dead run is not a clean measurement.
+--serve stops whatever holds the port, closes the game, DELETES the mod's
+save_ap_* and session files (not the campaign save), generates a fresh seed,
+starts a detached MultiServer and points the mod at it, so the next launch
+connects to something valid.
 
-WHAT IS BEING ASKED. Whether a player can PHYSICALLY reach a location. Three
-sources have been tried and all three failed:
+The test seed runs with ability_locks OFF, so the mod dims nothing and
+`freeze:` is the only thing taking anything away: one variable.
 
-  * `dependsOn`, harvested from the game, which is silent about edges the game
-    does not express that way - `Tupperware Nesting - Lids` declares
-    ['Containers'], sits outside the level's own phase list, and cannot be
-    touched without Stacking. That gap ended a run on 2026-09-21.
-  * the sweep's drawer containment, checked on 2026-09-22 against the four
-    levels the 0.3.0 hand audit settled and wrong in BOTH directions - it
-    misses Bathroom Drawer's Bottle and Indexable, misses Workbench entirely,
-    and adds five chalk jigsaws the audit excluded.
-  * the release harness, which force-solves by setting a flag and therefore
-    bypasses the physics it is supposed to measure.
+What is being asked: whether a player can PHYSICALLY complete a location with
+the opener unusable. `dependsOn` from the game is silent about edges it does
+not express that way, the sweep's drawer containment is wrong in both
+directions, and the release harness force-solves by setting a flag, so none of
+them answers it.
 
---auto WAS AN ATTEMPT TO AUTOMATE THIS AND IT DOES NOT WORK. Measured
-2026-09-22, and kept here because the negative result is worth more than the
-attempt was. The reasoning was: a pointer can hit an object when the GameObject
-is active and its collider is enabled, both are readable, a drawer is shut at
-boot, so boot -> measure -> solve the opener -> measure again would name what
-the drawer gates. It returns IDENTICAL numbers before and after on every case,
-including the control where the answer is known:
+--auto is a collider census of what is touchable, not evidence about gating.
+The game does not gate a drawer's contents by collider: freezing the
+controller disables only the handle's collider, the contents stay clickable,
+and the census reads the same with the drawer shut and open (tooldrawer:
+Draggables 47 -> 47, Containables 8 -> 8). The chain is no Drawer ability ->
+the mod dims DrawerController -> the drawer cannot be OPENED -> the contents
+cannot be ARRANGED, and completing an arrangement is gameplay, so a person
+plays these. DLC2 Boss's `Locks` is in levels.json but registers only once
+play reaches it (SurveyCrossCheckTests), so there is nothing to freeze at boot.
 
-    tooldrawer   Draggables    shut 47 -> open 47
-                 Containables  shut  8 -> open  8
-
-The game does not gate a drawer's contents by collider. The chain is: no Drawer
-ability -> the MOD dims DrawerController -> the drawer cannot be OPENED -> the
-contents cannot be ARRANGED. The contents stay clickable throughout. Freezing
-the controller disables exactly ONE collider, the handle, and every content
-object stays touchable - correctly, because touching them was never the thing
-being prevented.
-
-So the gate here is FUNCTIONAL, not physical, and no collider census can see
-it. --auto remains useful as a census of what is touchable; it is not evidence
-about gating and must not be read as any.
-
-WHICH MEANS A HUMAN REALLY IS REQUIRED for these, and the earlier version of
-this file was right before it was talked out of it. The question is whether an
-arrangement can be COMPLETED with the opener unusable, and completing an
-arrangement is gameplay. Also DLC2 Boss, whose `Locks` appears in no table
-anywhere, so there is nothing to freeze or solve.
-
-THE CONTROL IS NOT OPTIONAL. `tooldrawer` is the level where the hand audit and
-the sweep agree and levels.json already carries the edges, so the answer is
-known before the run starts. If the method cannot reproduce a known answer it
-is not measuring what it claims to, and nothing else it reports counts.
+`tooldrawer` is the control: its answer is known before the run, and a method
+that cannot reproduce it is not measuring what it claims to. Run it first.
 
 Answers go in apworld/alttl/data/proven-requirements.json with the date, and
 edges through tools/add-edges.py. "Looks fine" is not an answer; "the blue
@@ -157,8 +129,8 @@ BY_KEY = {c.key: c for c in CASES}
 YAML_DIR = os.path.join(e2e.REPO, "testserver", "yaml-handtest")
 OUT_DIR = os.path.join(e2e.REPO, "testserver", "out-handtest")
 
-#: Fixed, so re-running --serve gives the same world and a half-finished
-#: session can be resumed rather than restarted.
+#: Fixed, so re-running --serve gives the same world. --serve still deletes
+#: the saves, so each --serve starts the session over.
 SEED = "20260922"
 
 YAML = f"""name: {e2e.SLOT}
@@ -189,11 +161,9 @@ A Little to the Left:
 def free_the_port():
     """Stop whatever is serving on the AP port, and say what it was.
 
-    NOT a nicety. e2e.Server documents the failure this prevents: a stale
-    MultiServer keeps the port, the new one prints its usual hosting line
-    BEFORE failing to bind, and everything downstream quietly talks to the old
-    multiworld. On 2026-09-22 the old one was still serving the seed that had
-    already softlocked, which is exactly the session this test must not use.
+    A stale MultiServer keeps the port, the new one prints its usual hosting
+    line BEFORE failing to bind, and everything downstream quietly talks to
+    the old multiworld (see e2e.Server).
     """
     if not e2e.port_open():
         return
@@ -324,7 +294,7 @@ def setup_session():
     print("[5/5] starting the server and pointing the mod at it", flush=True)
     pid = serve(seed_path)
     e2e.write_config()
-    e2e.write_devtools_config(mute=False)   # droha plays this one: keep the sound
+    e2e.write_devtools_config(mute=False)   # launch_game still mutes it
 
     print("", flush=True)
     print(f"  server pid {pid} on localhost:{e2e.PORT}, slot {e2e.SLOT!r}",
@@ -370,12 +340,11 @@ def read_reachable(log, settle=2.0):
 
 
 def auto():
-    """Measure what the opener actually gates, without asking anyone.
+    """Census what is touchable before and after solving each case's opener.
 
-    THE EXPERIMENT, and it is the whole reason this stopped being a chore for
-    droha. A pointer can hit an object when the GameObject is active and its
-    collider is enabled, and both are readable. A drawer is SHUT when the level
-    boots. So:
+    A pointer can hit an object when the GameObject is active and its
+    collider is enabled, and both are readable. A drawer is SHUT when the
+    level boots. So:
 
         boot -> reachable        what you can touch with the drawer shut
         solve the opener         the drawer opens
@@ -385,9 +354,9 @@ def auto():
     opener. That is precisely the dependsOn edge levels.json is missing, and
     nobody had to drag anything.
 
-    WHAT IT STILL CANNOT SAY: whether a group that IS touchable can be
-    completed. Reaching a piece and finishing an arrangement are different
-    questions, and only the first one is physics.
+    It cannot say whether a group that IS touchable can be completed, and a
+    drawer does not gate its contents by collider, so no gain is not evidence
+    of no gate (module docstring).
     """
     print("[1/2] making sure the game is up", flush=True)
     if not launch():

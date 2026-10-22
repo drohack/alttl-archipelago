@@ -10,15 +10,10 @@ namespace ALTTLDevTools;
 /// <summary>
 /// Record every controller registration, with the frame it happened on.
 ///
-/// WHY THIS EXISTS. "Does this level reveal controllers as you solve it, or is
-/// that thing in the prefab dead weight?" has been answered wrong three times
-/// in this project, each time by counting controllers once and treating the
-/// count as the level's contents. TupperwareNesting reports 2 at boot and
-/// registers 7 by the time a player has worked through it; Radial Dance Party
-/// reports 0 and nobody yet knows whether its ten rings ever register at all.
-/// Two separate investigations "confirmed" the boot-time numbers by measuring
-/// the same instant twice - a 25-second wait and a 20-frame wait observe
-/// exactly the same state when the trigger is a SOLVE rather than time.
+/// WHY. Counting controllers once at boot does not give a level's contents:
+/// a phased level (TupperwareNesting, Radial Dance Party; the `phases` in
+/// levels.json) registers more of them as it is solved. Waiting longer does
+/// not help either, because the trigger is a SOLVE rather than time.
 ///
 /// A timeline settles it by construction. A controller that registers on the
 /// boot frame is always-on; one that registers later is phase-revealed, and
@@ -26,9 +21,9 @@ namespace ALTTLDevTools;
 /// amount of waiting will change that. The distinction stops being a judgement
 /// call.
 ///
-/// Level.RegisterObjectController is the single funnel every controller goes
-/// through, so one postfix catches all of them regardless of which bespoke
-/// Level subclass is driving the reveal.
+/// ObjectController.RegisterObjectController() is the single funnel every
+/// controller goes through (see AfterRegister), so one postfix catches all of
+/// them regardless of which bespoke Level subclass is driving the reveal.
 ///
 /// Off unless asked for. It writes a line per registration, and a level sweep
 /// registers a couple of hundred.
@@ -81,9 +76,8 @@ public static class RegistrationLog
     /// PATCHED ON THE CONTROLLER, NOT THE LEVEL. Both
     /// Level.RegisterObjectController(ObjectController) and
     /// LevelInterface.RegisterObjectController(ObjectController) exist and look
-    /// like the obvious funnel; a patch on the Level one installed cleanly and
-    /// recorded exactly zero events across a 111-level sweep. Controllers
-    /// register THEMSELVES, through the no-argument
+    /// like the obvious funnel, but a patch on the Level one records nothing.
+    /// Controllers register THEMSELVES, through the no-argument
     /// ObjectController.RegisterObjectController(), and that is the only method
     /// actually on the path.
     ///

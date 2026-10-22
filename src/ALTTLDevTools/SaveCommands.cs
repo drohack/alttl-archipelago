@@ -45,17 +45,11 @@ public partial class DevToolsBehaviour
             var li = all![i];
             if (li == null) continue;
             var idx = Str(() => li.LevelIndex.ToString());
-            // EVERY level, not just the base campaign.
-            //
-            // This filtered to index < 100 with the comment "base campaign
-            // only: everything else has a synthetic index >= 100". The indices
-            // are not synthetic - they are the game's own LevelInterface
-            // .LevelIndex - and the filter hid exactly the levels droha
-            // reported the empty completion star on. Procedural Grid Puzzle is
-            // 1000, the randomized Pencils/Post-It/Stamps/Batteries/Books are
-            // 995 to 999, and every DLC level is 1100 or above. The one
-            // instrument that could answer the question could not see the
-            // question.
+            // EVERY level, not just the base campaign. Indices of 100 and up
+            // are the game's own LevelInterface.LevelIndex, not synthetic:
+            // Procedural Grid Puzzle is 1000, the randomized
+            // Pencils/Post-It/Stamps/Batteries/Books are 995 to 999, and every
+            // DLC level is 1100 or above.
             if (!int.TryParse(idx, out _)) continue;
             sb.Append(idx).Append('\t')
               .Append(Str(() => li.LevelId)).Append('\t')
@@ -73,12 +67,9 @@ public partial class DevToolsBehaviour
               // WHICH STORE, AND HOW MANY SOLUTIONS ARE IN IT.
               //
               // The save keeps campaign and archive progress in two separate
-              // lists, which Checks.SeedSolutionsFromSave found out the hard
-              // way - reading only levelCompletionData found nothing for the
-              // 26 archive levels and quietly did nothing, which looked
-              // exactly like the fix working. A star that lights on some
-              // levels and not others is the same shape of question, so the
-              // store is a column rather than an assumption.
+              // lists (see RowFor), so a star that lights on some levels and
+              // not others may be a question of which list; the store is a
+              // column rather than an assumption.
               .Append(StoreOf(li)).Append('\t')
               .Append(SolutionsInSave(li)).Append('\t')
               .Append(Str(() => li.IsDailyTidy.ToString()))
@@ -196,7 +187,7 @@ public partial class DevToolsBehaviour
 
     /// <summary>
     /// The save row for a level id, or null. Both lists are searched by the
-    /// callers above, in that order, for the reason Checks.SolutionIdsFor
+    /// callers above, in that order, for the reason Checks.SeedSolutionsFromSave
     /// records: reading only the campaign list misses every archive level.
     /// </summary>
     private static SaveData.LevelCompletionData? RowFor(
@@ -252,12 +243,8 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Marks a level solved in the save exactly the way the game does, so the
     /// unlock rule can be observed rather than guessed. "marksolved:INDEX" or
-    /// "marksolved:INDEX:solutionId".
-    ///
-    /// NOT "solve:", which is what it asked for and never got - SolveController
-    /// matched that token first, so this could not run at all: two commands
-    /// had collided on one prefix in the old if/else ladder. The command table
-    /// looks keywords up whole, so that cannot happen again.
+    /// "marksolved:INDEX:solutionId". Not to be confused with `solve:`, which
+    /// forces a controller in the running level (SolveController).
     /// </summary>
     private static void MarkSolved(string arg)
     {

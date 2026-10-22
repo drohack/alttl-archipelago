@@ -4,10 +4,6 @@ namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
 /// Colouring messages, and not letting other people's text become markup.
-///
-/// The strings painted here are not ours: item names come from other games'
-/// apworlds, and the sender is a slot name or an alias the other player chose
-/// and can change mid-game with /alias.
 /// </summary>
 public class ApPaletteTests
 {
@@ -22,9 +18,8 @@ public class ApPaletteTests
     [Fact]
     public void APlayerCannotOpenATagInsideYourToast()
     {
-        // The case that motivated this: an alias of "<size=400%>" resized
-        // someone else's notifications, because the name goes into a
-        // TextMeshPro label and TMP parses rich text.
+        // An alias of "<size=400%>" must not resize someone else's
+        // notifications (ApPalette.Paint).
         var painted = ApPalette.Paint("<size=400%>", "FFFFFF");
 
         // The tag text survives - it is the player's name and they should see
@@ -42,9 +37,8 @@ public class ApPaletteTests
         // the line, or leave a tag open that bleeds into later toasts.
         var painted = ApPalette.Paint("</color><color=#FF0000>bad", "FFFFFF");
 
-        // Only the opening brackets are escaped, which is enough: with no "<"
-        // left there is nothing for TMP to read as a tag, and the stray ">"
-        // characters are just text.
+        // The whole name sits inside noparse, so TMP renders its closing and
+        // opening tags as text instead of obeying them.
         Assert.Equal(
             "<color=#FFFFFF><noparse></color><color=#FF0000>bad</noparse></color>",
             painted);
@@ -79,8 +73,8 @@ public class ApPaletteTests
     [Fact]
     public void AClosingBracketAloneIsLeftAlone()
     {
-        // Only the opening bracket starts a tag. Escaping the closing one too
-        // would mangle ordinary text like "-> next" for no benefit.
+        // Only an opening bracket can start a tag, so text whose only bracket
+        // is a closing one needs no noparse wrapper (ApPalette.Escape).
         Assert.Equal("a > b", ApPalette.Escape("a > b"));
     }
 

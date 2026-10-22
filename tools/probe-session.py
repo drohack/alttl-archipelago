@@ -1,30 +1,24 @@
 """Boot every slot back-to-back in ONE session, the way the gate does.
 
-WHY THIS EXISTS, and it is the hole that let a gate failure through.
-
 tools/probe-slots.py gives each level its own fresh game session, on
 purpose: a level booted over another one inherits its leftovers. That
-isolation is what makes its verdicts about the LEVEL. It also means it
+isolation is what makes its verdicts about the LEVEL, and it means it
 cannot see anything that only goes wrong after a session has been used.
 
-On 2026-09-21 the DLC gate could not force-solve DLC2 Pizza, DLC2 Books
-Stacked, DLC1 Clock Cupboard, DLC1 Daggers or DLC1 Filing Cabinet, and
-burned five Skips doing it. probe-slots had reported every one of those
-slots fine. The difference between the two is not the level and not the
-abilities - it is that the gate had already played three other puzzles
-in that process.
-
-So this changes exactly one variable against probe-slots: same seed,
-same solve path, same verdicts, ONE launch. If a level solves here and
-not in the gate, the difference is something else. If it solves in
-probe-slots and fails here, the session is the variable and this is the
-cheapest possible reproducer - three minutes against fifteen.
+This changes exactly one variable against probe-slots: same seed, same
+solve path, same verdicts, ONE launch. If a level solves in probe-slots and
+fails here, the session is the variable. Prints one verdict per slot and a
+`Done:` summary.
 
     ALTTL_SEED_DIR_NAME=out-dlc-open py -3.13 tools/probe-session.py
 
 Use a locks-off seed (make-seed.py --dlc --quick --tag dlc-open) so
 ability gating cannot confound the answer: every level must be
 solvable, so anything that is not is the session.
+
+Deletes the seed's .apsave and every save_ap_* file before it starts; runs
+inside harness_env, which restores the player's config and save folder
+afterwards.
 """
 import os
 import subprocess
@@ -99,8 +93,8 @@ def attempt(log, index, name, n, total):
     if done and "beaten:" in chunk:
         return "beaten", chunk
     if e2e.EXHAUSTED_MARK in chunk:
-        # THE GATE'S FAILURE, REPRODUCED. Everything solvable was solved
-        # and the level still would not complete.
+        # Everything solvable was solved and the level still would not
+        # complete.
         return "CANNOT FORCE", chunk
     if e2e.GATED_MARK in chunk:
         return "gated, SOLVING UNTESTED", chunk
@@ -140,12 +134,10 @@ def main():
     verdicts = []
     last_done = False
     for n, (index, name) in enumerate(slots, 1):
-        # UNWIND ONLY AFTER A SUCCESS, which is what play() does and why.
-        # Taking a FAILED level back to the title deactivates it and
-        # leaks a subscribed CheckWinCondition; play() skips the unwind
-        # in that case on purpose. Unwinding unconditionally here would
-        # make this probe tidier than the thing it is reproducing, and
-        # the leak is a prime suspect for a session that degrades.
+        # UNWIND ONLY AFTER A SUCCESS (to_title). Taking a
+        # FAILED level back to the title deactivates it and leaks a
+        # subscribed CheckWinCondition; unwinding unconditionally here would
+        # make this probe tidier than the session it reproduces.
         if n > 1 and last_done:
             e2e.to_title(log)
         try:

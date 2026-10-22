@@ -38,10 +38,8 @@ public static class ApPalette
     /// literally. The obvious breakout - content containing its own closing
     /// noparse tag - is removed first, so there is nothing to escape out of.
     ///
-    /// The numeric reference "&amp;#60;" was tried first and rejected after
-    /// looking at it: TMP does NOT decode it, so a name showed up on screen as
-    /// the raw escape. It was safe and unreadable. Only checking the rendering
-    /// caught that.
+    /// Not the numeric reference "&amp;#60;": TMP does NOT decode it, so the
+    /// name would show on screen as the raw escape, safe but unreadable.
     ///
     /// Text with no angle bracket is returned untouched, so the overwhelmingly
     /// common case carries no wrapper at all.

@@ -1,30 +1,20 @@
 """SlotData's defaults must match the yaml option defaults they stand in for.
 
-WHY THIS EXISTS. SlotData.cs states the rule in its own docstring:
-
-    DEFAULTS MATTER. A server that predates a field, or a hand-edited
-    payload, leaves it missing rather than wrong - so every property
-    defaults to the same value the corresponding yaml option defaults to.
-
-Two of them did not. `pack_size` defaulted to 4 against an option default of
-5, and `cat_trap_chance` to 10 against 25. Neither was caught, because the
-only test that looks at them ASSERTED THE DRIFTED VALUES - it pinned the bug
-in place rather than finding it. A rule stated in prose and contradicted in
-code, with a test defending the contradiction, is worth a tool.
-
-It bites exactly where it is least welcome. These defaults apply only when a
-key is MISSING, which is the degraded payload the class exists to survive, and
-`pack_size` feeds TrackState's no-boundaries fallback - so it decides how much
-of the track opens in the one case where nothing else can.
+The rule is stated in SlotData.cs ("DEFAULTS MATTER"): a missing key takes
+the same value the corresponding yaml option defaults to. These defaults
+apply only to a degraded payload, and `pack_size` feeds TrackState's
+no-boundaries fallback, so a drift decides how much of the track opens in
+exactly that case.
 
 WHAT IT COMPARES, and what it deliberately does not. Only properties whose C#
 default is a simple literal AND whose snake_case JSON name maps to an option
 class of the same name in PascalCase. Collections, strings with no option, and
 anything it cannot read confidently are REPORTED AS SKIPPED rather than passed
-over in silence - a checker that quietly compares nothing is the failure mode
-this whole audit was about.
+over in silence, so a checker that quietly compares nothing shows up.
 
     py -3.13 tools/check-slot-defaults.py
+
+Prints an ok/skipped line per property and PASS, or each MISMATCH and FAIL.
 """
 import pathlib
 import re
@@ -52,12 +42,8 @@ def csharp_defaults(text):
     """[(json_name, csharp_literal)] for properties with a literal default."""
     out = []
     pattern = re.compile(
-        # [a-z_0-9]+, not [a-z_]+. A json name containing a digit was
-        # invisible here and was skipped WITHOUT SAYING SO - the exact
-        # 'quietly compares nothing' failure this file exists against.
-        # Found when dlc1 and dlc2 were added and neither showed up in
-        # the output at all, not even as a skip. They have since been
-        # renamed to match their options, but the blind spot was real.
+        # [a-z_0-9]+, not [a-z_]+: a json name containing a digit would
+        # otherwise be skipped WITHOUT SAYING SO.
         r'\[JsonPropertyName\("([a-z_0-9]+)"\)\]\s*\n'
         r'\s*public\s+(?:int|bool|string)\s+\w+\s*\{\s*get;\s*set;\s*\}'
         r'\s*=\s*([^;]+);')
@@ -69,8 +55,7 @@ def csharp_defaults(text):
 def option_defaults(text):
     """{ClassName: default literal} for every option class.
 
-    Three shapes have to be handled, and each was found by this tool reporting
-    a mismatch that turned out to be its own fault:
+    Three shapes have to be handled, or the tool reports false mismatches:
 
     - a trailing `# comment` on the default line, which otherwise becomes part
       of the value and can never equal anything;

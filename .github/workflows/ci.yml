@@ -43,9 +43,8 @@ jobs:
 
   version:
     # One number lives in three files: the csproj, [BepInPlugin], and the
-    # world manifest. They drifted to 0.1.0 / 0.1.0 / 0.3.0 in a single
-    # session, which would have shipped a mod and an apworld that agreed on a
-    # version and disagreed about the item table.
+    # world manifest. A drift would ship a mod and an apworld that agree on a
+    # version and disagree about the item table.
     name: Version is consistent
     runs-on: ubuntu-latest
     steps:
@@ -61,31 +60,24 @@ jobs:
       # in code needs something that actually reads both sides.
       - name: Check SlotData's defaults against the options
         run: python tools/check-slot-defaults.py
-      # Nothing validated a single .md file until 2026-09-16, and the setup
-      # guide Archipelago serves for this game had said the randomizer was
-      # unfinished since before the first release. Compliance only checks that
-      # the tutorial file EXISTS, never what is in it, so a wrong document
-      # passed every gate this project has.
+      # check-docs.py: links, doubled <summary> elements, file:line
+      # citations, stated Archipelago versions and history in comments.
+      # Compliance only checks that the tutorial file EXISTS, never what is
+      # in it.
       - name: Check the documentation
         run: python tools/check-docs.py
 
-      # DlcGuard was written with two Harmony prefixes and never added to the
-      # list of classes Plugin patches, so none of them were ever installed -
-      # through a whole feature's development, while the file grew comments
-      # explaining why its prefix "never fires". The game printed the answer
-      # in its "features live" line at every launch and nothing read it. CI
-      # cannot run the game, but it can read the source and say that a patch
-      # exists which nothing installs.
+      # A Harmony class missing from Plugin's patch list is never installed,
+      # silently. CI cannot run the game, but it can read the source and say
+      # that a patch exists which nothing installs, or a Tick nothing calls.
       - name: Check every patch and tick is wired in
         run: python tools/check-patches.py
 
       # ALTTLDevTools references the game, so CI cannot build it and it will
       # never have a test project - the interop assemblies must not be
       # committed. That leaves the plugin that produces every measurement
-      # this project treats as fact covered by nothing. The same bug shape
-      # as DlcGuard has already hit it once: marksolved: was documented as
-      # solve:, a name that matches earlier in the ladder, so the documented
-      # command could never run. This compares the two directions.
+      # this project treats as fact covered by nothing. This holds its command
+      # table and docs/dev/devtools.md to each other, both directions.
       - name: Check every DevTools command is dispatched and documented
         run: python tools/check-devtools.py
 
@@ -101,8 +93,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import glob, sys
-          # *.yaml as well as *.yml: the shipped player template is a .yaml,
-          # and it was not being checked at all until it existed.
+          # *.yaml as well as *.yml: the shipped player template is a .yaml.
           patterns = ["**/*.md", "**/*.cs", "**/*.py", "**/*.csproj",
                       "**/*.yml", "**/*.yaml", "**/*.json"]
           # All gitignored, so a CI checkout has none of them - listed anyway
@@ -142,10 +133,9 @@ jobs:
     #            minimum is how cw4 left breakage for its players to find.
     #   latest   the newest GitHub RELEASE. What a player actually installs.
     #
-    # On 2026-09-06 both are 0.6.7 - 0.6.8 exists only on main and has never
-    # been released - so this runs one leg and says so. The point is that the
-    # day 0.6.8 ships, the second leg appears on its own and a break against
-    # it is ours to find rather than a player's.
+    # When the minimum is also the latest release this runs one leg and says
+    # so; the day a newer release ships, the second leg appears on its own and
+    # a break against it is ours to find rather than a player's.
     #
     # Deliberately NOT main. An unreleased branch can be red for reasons that
     # never reach anybody, and chasing it is work nobody asked for.
@@ -207,9 +197,8 @@ jobs:
         run: python -m unittest discover -s worlds/alttl/test -t .
       - name: Fill stress sweep
         working-directory: ap
-        # Wider than the local default. A fill failure is probabilistic, and a
-        # green suite on five seeds is exactly how the 2026-09-02 breakage
-        # stayed hidden.
+        # Wider than the local default of five. A fill failure is
+        # probabilistic, so a green suite on a few seeds proves little.
         env:
           ALTTL_STRESS_SEEDS: '50'
         run: python -m unittest worlds.alttl.test.test_fill_stress
@@ -218,12 +207,9 @@ jobs:
         # The one path the unit tests do not cover: yaml parsing, output
         # writing and the playthrough calculation.
         #
-        # FROM apworld/alttl/player.yaml, which is the file we ship. This step
-        # used to call generate_yaml_templates and then keep the file whose
-        # NAME matched ours - so it generated from ARCHIPELAGO's template and
-        # only looked like it tested ours. Nothing anywhere parsed the shipped
-        # template; test_player_yaml.py reads it with a hand-rolled line
-        # scanner that never invokes YAML.
+        # FROM apworld/alttl/player.yaml, which is the file we ship, not
+        # Archipelago's generated template. test_player_yaml.py checks its
+        # options without invoking YAML, so this is the step that parses it.
         #
         # TWO COPIES, deliberately. One proves it generates; two prove the
         # name still carries a {number} placeholder, because two slots that
@@ -237,12 +223,9 @@ jobs:
           test -n "$(ls out/*.zip)"
 
   compliance:
-    # Archipelago ships a generic suite that EVERY world must pass. This project
-    # never ran it, and when it finally was, it failed: archipelago.json
-    # declared 'version' and 'compatible_version', which describe the .apworld
-    # container and are forbidden in a world manifest. That sat in the tree
-    # through every commit until the suite that exists to catch it was finally
-    # run.
+    # Archipelago ships a generic suite that EVERY world must pass; among
+    # other things it refuses a world manifest declaring the .apworld
+    # container's 'version' or 'compatible_version'.
     needs: versions
     strategy:
       fail-fast: false
@@ -341,9 +324,8 @@ jobs:
           pip install -r ap/requirements.txt
       - name: Build the apworld
         # --require-ap turns "cannot confirm the container versions"
-        # from a printed note into a failure. The check was hardcoded to
-        # ./Archipelago, which is gitignored, so on a runner it silently
-        # did nothing for three releases.
+        # from a printed note into a failure, so the check cannot silently
+        # do nothing on a runner.
         run: python tools/build_apworld.py --out dist --install-to ap --require-ap
       - name: Confirm no loose copy can satisfy the import
         run: |
@@ -363,8 +345,7 @@ jobs:
       # Below 0.7.0 Archipelago LOGS a bad container manifest and carries on,
       # so the world still imports, zip_path is still truthy, and a seed still
       # generates - every check above passes while the artifact is broken.
-      # That is exactly how the missing container keys survived three
-      # releases. This reads the loader's own diagnostics instead.
+      # This reads the loader's own diagnostics instead.
       - name: The packaged world must load with no errors logged
         working-directory: ap
         run: |
@@ -404,7 +385,8 @@ jobs:
       # So the artifact is covered by three things instead, and it is worth
       # knowing that is deliberate rather than an oversight: the loader-error
       # check above, the manifest assertions inside build_apworld.py, and
-      # tools/check-release-assets.py on the shipped trio.
+      # tools/check-release-assets.py on the shipped trio (run by
+      # package-release.py and release_e2e.py, not here).
       - name: Generate a real seed from the packaged world
         working-directory: ap
         run: |

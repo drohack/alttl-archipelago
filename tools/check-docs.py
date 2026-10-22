@@ -1,58 +1,42 @@
-"""The documentation must not lie, and nothing else checks that it does not.
-
-WHY THIS EXISTS. An audit on 2026-09-16 found that the setup guide Archipelago
-serves for this game had said "**This randomizer is not finished** ... there is
-nothing to connect with yet" since before the first release. It also claimed
-the mod zip includes BepInEx, which it does not, and then never told the player
-to install BepInEx at all - so following it exactly produced a mod that could
-not load.
-
-None of it was caught, because NOTHING IN THIS REPO VALIDATES A SINGLE .md
-FILE. `test_player_yaml.py` pins the shipped yaml against options.py and works
-well - player.yaml is the most accurate document in the project. Prose had no
-equivalent, and Archipelago's own compliance suite only asserts the tutorial
-file EXISTS, never what is in it. So a wrong document passed CI, passed
-compliance, and passed the 23/23 release gate.
-
-WHAT IT CHECKS, and why each one earned its place rather than being a tidy
-idea someone had:
-
-1. **Every relative markdown link resolves.** One was broken - devtools.md
-   pointed at `docs/data/` from inside `docs/`, which resolves to
-   `docs/docs/data/`. Two forms that look broken on disk are allowed
-   explicitly, because both are correct where they are actually rendered:
-   GitHub's `../../releases` from a repo-root README, and the Archipelago
-   webhost's `../player-options` from a world's docs (86 upstream worlds use
-   it).
-
-2. **No member carries two `<summary>` elements.** Twenty-five did. It is
-   invalid doc XML - only the first binds - and it happens mechanically: a
-   member is moved or inserted and the doc comment above it is left behind on
-   whatever is now underneath. The results actively lied, one of them
-   describing an approach that the very next summary said had been tried twice
-   and rejected. This is the one finding here that is purely mechanical and
-   will certainly recur, which is why it is checked rather than just fixed.
-
-3. **No `file:line` citations in source comments.** Seven existed and three
-   pointed at unrelated content - two into an append-only 2,910-line log, where
-   the cited ranges had long since drifted to other subjects. The form is
-   BANNED rather than re-resolved, because a checker that merely verifies them
-   would go green the moment someone corrects the numbers, and they would rot
-   again. Name the symbol or the section heading instead; those move with the
-   thing they name.
-
-4. **Facts that can be read are read, not asserted.** The version and the
-   minimum Archipelago version appear in prose across several docs. Anything
-   spelling one out must agree with the manifest.
+"""Checks that the docs and source comments say what is true now.
 
     py -3.13 tools/check-docs.py
+
+Runs in CI. Each check prints PASS or FAIL with every offending line:
+
+1. **Every relative markdown link resolves.** Two forms that do not exist on
+   disk are allowed because the site that renders them resolves them:
+   GitHub's `../../releases` from a repo-root README, and the Archipelago
+   webhost's `../player-options` from a world's docs.
+
+2. **No member carries two `<summary>` elements.** Only the first binds; a
+   second one is a doc comment left behind when a member moved, and it
+   describes whatever now sits underneath.
+
+3. **No `file:line` citations in source comments.** Line numbers drift away
+   from what they cite. Name the symbol or the section heading instead.
+
+4. **Stated versions agree with the manifest.** Any "Archipelago x.y.z" in a
+   doc must be the minimum version in archipelago.json.
+
+5. **Comments describe the code, not its history.** Comment and docstring
+   text in src/, apworld/alttl/ and tools/ may not carry dates, people,
+   release numbers, past-tense history phrasing, or the retired rule that
+   ids and names never move (see HISTORY). Consecutive comment lines are
+   joined before matching, so a phrase that wraps onto the next line is
+   still caught. git log holds the history; a hand-tested fact points at
+   proven-requirements.json or the test that pins it. Code and string
+   literals are not scanned.
 """
 from __future__ import annotations
 
+import ast
+import io
 import json
 import pathlib
 import re
 import sys
+import tokenize
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -61,17 +45,33 @@ SKIP_DIRS = ("Archipelago", "bin", "obj", "node_modules", "__pycache__",
              "testserver", "dist", "release-test", "release-final",
              ".git", ".pytest_cache")
 
-#: Link targets that do not exist on disk and are still correct.
-#:
-#: Both are resolved by the site that renders them, not by the filesystem:
-#: `../../releases` from a repo-root README is GitHub's own convention for the
-#: releases page, and `../player-options` is how a world's game page reaches
-#: its options page on the Archipelago webhost - checked against the upstream
-#: checkout, where 86 worlds spell it exactly that way.
+#: Link targets that do not exist on disk and are still correct: GitHub
+#: resolves `../../releases` from a repo-root README, and the Archipelago
+#: webhost resolves `../player-options` from a world's game page.
 ALLOWED_UNRESOLVED = ("../../releases", "../player-options")
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CITATION = re.compile(r"[\w./-]+\.(?:md|cs|py|json|yml|yaml):\d+")
+
+#: Where check_history reads comments.
+HISTORY_ROOTS = ("src", "apworld/alttl", "tools")
+
+#: Comment text that records history instead of describing the code.
+#: "be used to" / "being used to" mean "employed to" and are allowed.
+HISTORY = (
+    ("a date", re.compile(r"\b20\d\d-\d\d-\d\d\b")),
+    ("a person", re.compile(r"\bdroha\b", re.I)),
+    ("a release number",
+     re.compile(r"\b(?:0\.[0-5]\.\d+|1\.\d+\.\d+)\b(?![\w.-]*\.json)")),
+    ("past-tense history",
+     re.compile(r"(?<!\bbe )(?<!\bbeing )\bused to\b", re.I)),
+    ("a comment about a comment",
+     re.compile(r"\bthis (?:comment|docstring)\b|\bcomment said\b", re.I)),
+    ("the retired frozen-id rule",
+     re.compile(r"MUST NEVER MOVE|\bseeds? (?:already )?in flight\b"
+                r"|\bnever be (?:regenerated|rewritten)\b"
+                r"|\bcannot be regenerated\b|\bFROZEN once shipped\b", re.I)),
+)
 
 
 def _ours(path: pathlib.Path) -> bool:
@@ -147,9 +147,108 @@ def check_citations() -> list[str]:
                     rel = source.relative_to(REPO).as_posix()
                     problems.append(
                         f"{rel}:{n}: cites {hit} by line number. Name the "
-                        f"symbol or the section heading instead - line numbers "
-                        f"rot, and three of these already pointed at "
-                        f"unrelated content.")
+                        f"symbol or the section heading instead.")
+    return problems
+
+
+def _cs_comments(text: str):
+    """(line, text) for each line of C# comment, /* */ blocks included."""
+    in_block = False
+    for n, line in enumerate(text.splitlines(), 1):
+        if in_block:
+            yield n, line
+            in_block = "*/" not in line
+            continue
+        for marker in ("//", "/*"):
+            i = line.find(marker)
+            # An odd number of quotes before the marker puts it in a string.
+            if i >= 0 and line[:i].count('"') % 2 == 0:
+                yield n, line[i:]
+                in_block = marker == "/*" and "*/" not in line[i + 2:]
+                break
+
+
+def _py_comments(text: str):
+    """(line, text) for each # comment and each docstring line."""
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type == tokenize.COMMENT:
+                yield tok.start[0], tok.string
+        tree = ast.parse(text)
+    except (tokenize.TokenError, SyntaxError):
+        return
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef)):
+            doc = ast.get_docstring(node, clean=False)
+            if doc is not None:
+                start = node.body[0].lineno
+                for k, line in enumerate(doc.splitlines()):
+                    yield start + k, line
+
+
+def _shell_comments(text: str):
+    """(line, text) for each whole-line # comment in .sh or .ps1."""
+    for n, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith("#") and not stripped.startswith("#!"):
+            yield n, stripped
+
+
+#: The comment markers stripped from each line before lines are joined.
+MARKER = re.compile(r"^\s*(?:/{2,}|/\*+|\*+/?|#+)?\s*|\s*\*/\s*$")
+
+
+def _comment_blocks(lines):
+    """Join (line, text) pairs on consecutive lines into whole comments.
+
+    Yields (text, starts): the comment as one string with its markers
+    stripped and each line break turned into a space, and the offset in
+    that string where each source line begins, as (offset, line) pairs. A
+    phrase that wraps onto the next line is then one match.
+    """
+    text, starts, last = "", [], None
+    for n, line in lines:
+        if last is not None and n != last + 1:
+            yield text, starts
+            text, starts = "", []
+        piece = " ".join(MARKER.sub("", line).split())
+        if text and piece:
+            text += " "
+        starts.append((len(text), n))
+        text += piece
+        last = n
+    if starts:
+        yield text, starts
+
+
+def history_hits(text: str, reader) -> list[tuple[int, str, str]]:
+    """(line, what, excerpt) for each HISTORY match in the comments of text."""
+    hits = {}
+    for block, starts in _comment_blocks(reader(text)):
+        for what, pattern in HISTORY:
+            for match in pattern.finditer(block):
+                line = max(n for at, n in starts if at <= match.start())
+                hits.setdefault(line, (what, block[max(0, match.start() - 30):
+                                                   match.end() + 30]))
+    return [(line, what, excerpt)
+            for line, (what, excerpt) in sorted(hits.items())]
+
+
+def check_history() -> list[str]:
+    """Comment and docstring text must not record history (HISTORY)."""
+    readers = {".cs": _cs_comments, ".py": _py_comments,
+               ".sh": _shell_comments, ".ps1": _shell_comments}
+    problems = []
+    for root in HISTORY_ROOTS:
+        for source in sorted((REPO / root).rglob("*")):
+            reader = readers.get(source.suffix)
+            if reader is None or not source.is_file() or not _ours(source):
+                continue
+            rel = source.relative_to(REPO).as_posix()
+            text = source.read_text(encoding="utf-8", errors="replace")
+            for n, what, excerpt in history_hits(text, reader):
+                problems.append(f"{rel}:{n}: comment carries {what}: {excerpt}")
     return problems
 
 
@@ -179,6 +278,7 @@ CHECKS = (
     ("one <summary> per member", check_summaries),
     ("no file:line citations", check_citations),
     ("declared versions agree", check_declared_versions),
+    ("comments describe the code, not its history", check_history),
 )
 
 

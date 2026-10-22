@@ -15,20 +15,20 @@ public enum SlotStatus
     /// <summary>
     /// Beaten, but it still owes checks and none of them can be reached yet.
     ///
-    /// WHY THIS IS NOT Locked. droha, playing on 2026-09-21: Candy Canes had
-    /// been played and finished, and its card read solid red - identical to a
-    /// card never opened - because Solution 1 and Ordered both need Ordering.
-    /// The badge was telling the truth about what is reachable and lying
-    /// about what had happened, and those are not the same promise.
+    /// WHY THIS IS NOT Locked. A Moths (Seeing Stars) finished by its
+    /// Draggables ending, whose three DraggablesOrdered endings still need
+    /// Ordering, would otherwise read the same as a card never opened: true
+    /// about what is reachable, false about what has happened, and those are
+    /// not the same promise.
     ///
     /// Complete still wins over this: a card with nothing left is done, and
     /// having also been beaten adds nothing to say. A card that is beaten and
     /// has reachable work left reads Doable or Mixed, which is already right -
     /// there is something to come back for and the player can do it now.
     ///
-    /// DRAWN THE SAME AS Locked since 2026-09-25 (droha: "can we just have a
-    /// red square for both?"): the card's stars and the beaten count say what
-    /// happened. Kept apart here so `why:` can still say which it is.
+    /// DRAWN THE SAME AS Locked (one red square for both): the card's stars
+    /// and the beaten count say what happened. Kept apart here so `why:` can
+    /// still say which it is.
     /// </summary>
     Beaten,
 
@@ -46,7 +46,9 @@ public enum SlotStatus
 /// while logic disagreed.
 ///
 /// A location is reachable when the player holds enough packs for it and every
-/// ability it lists. Both conditions come straight from the payload.
+/// ability of one of its ability sets (Requirement.Options: its abilities, or
+/// any orAbilities alternative). Both conditions come straight from the
+/// payload.
 /// </summary>
 public sealed class SlotProgress
 {

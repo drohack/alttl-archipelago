@@ -17,9 +17,7 @@ namespace ALTTLDevTools;
 /// Driving the game's own UI - menus, buttons, real pointer clicks, the pause
 /// screen, the post-level arrow - and the hint notepad and its eraser.
 ///
-/// press: and clickbutton: are NOT the same thing and the difference has bitten:
-/// clickbutton invokes Button.onClick, which the level-select tutorial's confirm
-/// does not use, so four "successful" clicks left the modal where it was.
+/// press: and clickbutton: are NOT the same thing: see PressControl.
 /// </summary>
 public partial class DevToolsBehaviour
 {
@@ -30,9 +28,8 @@ public partial class DevToolsBehaviour
     /// closes the active menu on the way, so "menu:levels" while already in
     /// Levels_GameState leaves NOTHING open - and the next menu: command then
     /// calls CloseActiveMenu with no active menu, where the game's own
-    /// TransitionMenuOut dereferences null. Measured: 7 failures in 7 attempts,
-    /// every one preceded by the game logging
-    /// "SetGameState: Levels_GameState already active".
+    /// TransitionMenuOut dereferences null. The game logs
+    /// "SetGameState: Levels_GameState already active" before it does.
     /// </summary>
     private static bool AlreadyIn(GameManager gm, string stateTypeName)
     {
@@ -96,8 +93,7 @@ public partial class DevToolsBehaviour
             var b = button == null ? null : button.TryCast<UnityEngine.UI.Button>();
             if (b == null || b.gameObject == null) continue;
             // Own name OR the parent's: a composite control such as the
-            // modal's confirm keeps its Button on a child, so matching only
-            // the Button's own GameObject missed it.
+            // modal's confirm keeps its Button on a child.
             var parentName = b.transform.parent?.gameObject.name ?? "";
             if (!string.Equals(b.gameObject.name, name, StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(parentName, name, StringComparison.OrdinalIgnoreCase)) continue;
@@ -109,8 +105,7 @@ public partial class DevToolsBehaviour
         }
 
         // Also the game's own long-press control, which is a UIBehaviour and
-        // NOT a Button - the modal's confirm is one, so a Button-only search
-        // reported "no active button" for a control plainly on screen.
+        // NOT a Button - the modal's confirm is one.
         foreach (var obj in Resources.FindObjectsOfTypeAll(
                      Il2CppInterop.Runtime.Il2CppType.Of<UILongPressButton>()))
         {
@@ -215,9 +210,8 @@ public partial class DevToolsBehaviour
     /// clickbutton invokes Button.onClick and returns as soon as it finds a
     /// Button. That is not the same as clicking: the level-select tutorial's
     /// confirm reads "Okay", IS a Button, and has nothing attached to onClick -
-    /// invoking it four times left the modal on page 1 of 3 while the log
-    /// cheerfully reported four successful clicks. The behaviour lives on a
-    /// pointer handler instead.
+    /// invoking it leaves the modal where it is while the log reports success.
+    /// The behaviour lives on a pointer handler instead.
     ///
     /// So this dispatches a real pointer-click through the EventSystem, which
     /// is what every IPointerClickHandler in the game is actually listening
@@ -272,12 +266,9 @@ public partial class DevToolsBehaviour
     /// is accepted and opens nothing. So this raises the game's own MenuOpen
     /// event, the way solve: raises ObjectControllerSolved.
     ///
-    /// This is what unblocks testing anything WITH the pause menu open, which
-    /// until now could only be described rather than checked.
-    ///
-    /// THE EVENT ALONE IS NOT ESC. droha's Esc enters Menu_GameState and
-    /// pauses the game (`SetGameState: Menu_GameState`, `Pause(True)`,
-    /// 2026-10-01). The MenuOpen event shows the menu but leaves the state at
+    /// THE EVENT ALONE IS NOT ESC. Esc enters Menu_GameState and pauses the
+    /// game (the log shows `SetGameState: Menu_GameState`, `Pause(True)`).
+    /// The MenuOpen event shows the menu but leaves the state at
     /// Gameplay, so a Reset or a Skip from that menu switches back to
     /// Gameplay "already active", nothing takes the menu down, and its Levels
     /// stops answering - a pause no player can reach. So `pause` enters
@@ -323,14 +314,10 @@ public partial class DevToolsBehaviour
             return;
         }
 
-        // Raise the game's own MenuOpen event, the same way solve: raises
-        // ObjectControllerSolved.
-        //
-        // PostOpenMenuEvent was tried first, with null MenuData and then with a
-        // real one. Both were accepted silently and opened nothing - the same
-        // "reported success, did nothing" shape as everything else in this
-        // harness, which is why the buttons dump is checked afterwards rather
-        // than the call's return.
+        // Raise the game's own MenuOpen event. PostOpenMenuEvent, with null
+        // or real MenuData, is accepted silently and opens nothing, which is
+        // why the buttons dump is checked afterwards rather than the call's
+        // return.
         var data = new GameEventManager.GameEventData
         {
             Menu = menu,
@@ -363,9 +350,9 @@ public partial class DevToolsBehaviour
         // The OTHER source of hints, and the reason a level can report zero
         // images and still show a scribble: LevelRandomizer carries its own
         // List<Sprite> RandomizerHints plus a virtual GetRandomizerHints(),
-        // which Books and Pencils override. LevelInterface.HintImages is what
-        // the level sweep reads, so anything living only here is invisible to
-        // the generator's page count.
+        // which Books and Pencils override. LevelInterface.HintImages reads
+        // zero for those; the level sweep records randomizerHints as well
+        // (DataTable), and the generator counts the larger of the two.
         foreach (var obj in Resources.FindObjectsOfTypeAll(
                      Il2CppInterop.Runtime.Il2CppType.Of<LevelRandomizer>()))
         {
@@ -410,14 +397,11 @@ public partial class DevToolsBehaviour
 
             // Read CanBeWiped per page.
             //
-            // This is not just reporting - it is the only way to exercise the
-            // randomizer's hint gate from a probe, because the gate is a
-            // prefix on this exact property getter. Reading it here goes
-            // through the same call the eraser makes, so a page that reports
-            // true has genuinely been paid for and a page that reports false
-            // has genuinely been refused. Reading it can therefore SPEND a
-            // Hint Page, which is intended: that is what makes it a test of
-            // the gate rather than a description of it.
+            // This goes through the randomizer's hint gate, a prefix on this
+            // getter (Hints.BeforeCanBeWiped), so during a run it reports
+            // false for the page on screen when it is unpaid and no Hint Page
+            // is held, and the game's own answer otherwise. The gate never
+            // charges; the charge is on LevelInterface.HintTaken (hinttaken).
             ReportHintPages(menu);
             break;
         }
@@ -452,8 +436,8 @@ public partial class DevToolsBehaviour
                 + $" canBeWiped={(surface == null ? "-" : Str(() => surface.CanBeWiped.ToString()))}"
                 + $" isCleaned={(surface == null ? "-" : Str(() => surface.IsCleaned.ToString()))}"
                 // WHICH PICTURE the page draws: the level's own HintImages
-                // or its randomizer's generic hints (the Calendar hint bug,
-                // 2026-09-25) - compare with the sprites= lists above.
+                // or its randomizer's generic hints - compare with the
+                // sprites= lists above.
                 + $" shows={Str(() => page.HintImage == null || page.HintImage.sprite == null ? "none" : page.HintImage.sprite.name)}");
         }
     }
@@ -471,11 +455,10 @@ public partial class DevToolsBehaviour
     /// Drag the notepad's eraser across the current hint page, for real.
     ///
     /// Why this exists rather than a cheaper probe: the randomizer's hint gate
-    /// hangs off CleanableSurface.CanBeWiped, and the ONE question that cannot
-    /// be answered by reading state is whether the game ever consults that
-    /// property while a wipe is actually in progress. Reading CanBeWiped from
-    /// a probe answers a different question - it exercises the getter with no
-    /// wipe underway, which is exactly the case the gate is meant to ignore.
+    /// hangs off CleanableSurface.CanBeWiped and its charge off
+    /// LevelInterface.HintTaken, and reading state cannot say whether the game
+    /// reaches either while a wipe is actually in progress. Reading
+    /// CanBeWiped from a probe exercises the getter with no wipe underway.
     ///
     /// So this drives the eraser through the UI drag handlers the player's
     /// mouse would, and lets the game do the rest.
@@ -564,17 +547,14 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// "clickat" or "clickat:X,Y" - click wherever the player would click.
     ///
-    /// THE LAST STEP OF droha's REPORT, and the one nothing here could do.
-    /// "It reset ... and when I clicked anywhere the game fully froze." The
-    /// harness reproduces the state before that - a trap resetting inside a
-    /// navigation leaves two levels alive at once, which droha saw on screen
-    /// as "oh god 2 levels loaded at once" - but it had no way to take the
-    /// final action, so every run ended with the game wounded and still
-    /// ticking.
+    /// The final step of a freeze: a trap resetting a puzzle inside a
+    /// navigation leaves two levels alive at once (see CountLiveLevels), and
+    /// the game then freezes on a click anywhere. The harness can script the
+    /// state; this takes the click.
     ///
-    /// Deliberately NOT aimed at a named control, unlike press:. The report
-    /// says ANYWHERE, and with two levels stacked the interesting part is
-    /// precisely which of the two the raycast finds and what is still
+    /// Deliberately NOT aimed at a named control, unlike press:. The freeze
+    /// follows a click ANYWHERE, and with two levels stacked the interesting
+    /// part is precisely which of the two the raycast finds and what is still
     /// listening on the one that should have been torn down.
     ///
     /// Screen coordinates, origin bottom-left, defaulting to the middle of
@@ -638,13 +618,11 @@ public partial class DevToolsBehaviour
     /// Fire the game's hint-taken path directly.
     ///
     /// The randomizer charges a Hint Page in a postfix on
-    /// LevelInterface.HintTaken, and that postfix has never been observed
-    /// firing: a synthetic pointer drag reaches the eraser's drag handlers but
-    /// never puts the surface into a wiping state, so the game never gets as
-    /// far as raising the event. Calling the method exercises the postfix end
-    /// to end, which leaves only "does the game call it when you scrub" - and
-    /// HintsTakenCounter.CheckHintTaken subscribes to the same event to keep a
-    /// Steam stat, so it demonstrably does.
+    /// LevelInterface.HintTaken (Hints.AfterHintTaken). A synthetic pointer
+    /// drag (erase) reaches the eraser's drag handlers but never puts the
+    /// surface into a wiping state, so the game never gets as far as calling
+    /// it; calling the method directly exercises the charge end to end. A
+    /// human scrub covers the rest (docs/dev/testing.md, Hint Pages).
     /// </summary>
     private static void RaiseHintTaken()
     {
@@ -663,9 +641,8 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Every clickable control currently on screen, with its parent.
     ///
-    /// Added after guessing control names twice and being wrong twice - the
-    /// tutorial modal's confirm reads "Okay" on screen and is not named Okay,
-    /// and the pause menu could not be found at all because it is inactive
+    /// Control names cannot be guessed: the tutorial modal's confirm reads
+    /// "Okay" on screen and is not named Okay, and the pause menu is inactive
     /// while closed. A scripted run has to dismiss whatever a player would
     /// dismiss, and it cannot do that by guessing what the artist called it.
     ///
@@ -705,8 +682,8 @@ public partial class DevToolsBehaviour
     /// The first LIVE instance of a component, inactive ones included: the
     /// pause menu is inactive while closed, so an ordinary find cannot see
     /// it, and FindObjectsOfTypeAll also returns prefabs, whose buttons do
-    /// nothing useful when pressed - it produced a blank screen that looked
-    /// like a bug in the thing being tested.
+    /// nothing useful when pressed - a blank screen that looks like a bug in
+    /// the thing being tested.
     /// </summary>
     private static T? LiveInScene<T>() where T : Component
     {
@@ -778,7 +755,7 @@ public partial class DevToolsBehaviour
     /// to the canvas. The object is found by exact name among scene objects,
     /// an active one first. At most six children per parent are listed.
     ///
-    /// Built for the overview strip (2026-09-28): which object holds the
+    /// For questions like the overview strip's: which object holds the
     /// Scrollbar the player drags, and how wide it is next to the dots the mod
     /// scales to fit.
     /// </summary>
@@ -911,16 +888,15 @@ public partial class DevToolsBehaviour
     {
         // THE RETRY PANEL, WHEN IT IS THE ONE ON SCREEN. A level whose own
         // menu is the retry panel shows RetryMenu, and pressing the hidden
-        // ReplayMenu's arrow moved on while the panel stayed up over the next
-        // puzzle (droha, 2026-09-25). The mod's RetryPanel presses RetryMenu
-        // for the same reason; a script must take the same route.
+        // ReplayMenu's arrow moves on while the panel stays up over the next
+        // puzzle. The mod's RetryPanel presses RetryMenu for the same reason;
+        // a script must take the same route.
         var gm = GameManager.Instance;
         var state = gm == null || gm.GameState == null ? "" : gm.GameState.GetIl2CppType().Name;
         if (state == "RetryUI_GameState")
         {
             // A pointer click on its Continue Button, not RetryMenu.NextLevel:
-            // that advances but leaves the panel up over the next puzzle
-            // (measured 2026-09-25).
+            // that advances but leaves the panel up over the next puzzle.
             DevToolsPlugin.Log.LogInfo("next: pressing the retry panel's Continue Button");
             PressControl("Continue Button");
             return;

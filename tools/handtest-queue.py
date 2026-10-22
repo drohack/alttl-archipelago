@@ -5,30 +5,24 @@
     py -3.13 tools/handtest-queue.py --next      set the next pending one up
     py -3.13 tools/handtest-queue.py --answer INDEX VERDICT NOTE
 
-WHY A QUEUE AND NOT A CONVERSATION. On 2026-09-22 there were 31 levels
-carrying 122 part locations in doubt, and exactly one had ever been checked. Doing that one level
-at a time through chat is how a day disappears - droha said so, in those words.
-So the order is computed once, the setup is scripted, and the only thing a
-person supplies is the verdict.
+The order is computed once, the setup is scripted, and the only thing a
+person supplies is the verdict. --build reads testserver/logs/candidates.json,
+blocked-report.json and apworld/alttl/data/proven-requirements.json and
+writes testserver/logs/handtest-queue.json. --next on an audit row prints the
+tools/handtest-level.py command to run; on any other row it boots the level
+in the running game (DevTools `boot:`, `locks`).
 
-WHAT AUTOMATION SETTLED FIRST, so the queue is as short as it can honestly be.
-tools/probe-blocked.py boots every candidate with ability locks OFF and reads
-`locks`. With the mod dimming nothing, any object still `blocked` is the GAME
-refusing - a shut drawer, an unrevealed phase. That RULES GATING IN, and names
-the group.
-
-It cannot rule gating OUT, and that is the whole lesson of 2026-09-22: the
-chalk jigsaws read blocked=0 dimmed=0 while sitting physically behind a
-drawer. Occlusion is not non-interactivity and no census sees it. So a level
-with nothing blocked is NARROWED, never cleared - the queue says so rather
-than quietly dropping it.
+tools/probe-blocked.py rules gating IN (the game blocks a group with ability
+locks off) and names the group; it cannot rule gating out (see
+probe-occlusion.py). So a level with nothing blocked is NARROWED, never
+cleared - the queue says so rather than quietly dropping it.
 
 VERDICTS
   gated      a group cannot be finished without the opener or an earlier
              phase -> its requirement UNDERSTATES, add the edge
   free       it can be finished with only what it declares -> correct as is
   partial    some groups yes, some no -> say which in the note
-  unclear    could not tell -> stays queued, note why
+  unclear    could not tell -> note why; it counts as settled and --next skips it
 """
 import json
 import os
@@ -45,8 +39,9 @@ QUEUE = os.path.join(LOGS, "handtest-queue.json")
 PROVEN = os.path.join(e2e.REPO, "apworld", "alttl", "data",
                       "proven-requirements.json")
 
-#: Settled by play already, so they never enter the queue. Each carries the
-#: date and the words, because "somebody checked it once" is not evidence.
+#: Settled by play already, so they enter the queue settled, never pending.
+#: Each carries its evidence, because "somebody checked it once" is not
+#: evidence.
 DONE = {
     "NeatStreak_Paper Plane Supplies": (
         "gated",
@@ -63,16 +58,13 @@ DONE = {
         "Drawer. Edges already present."),
 }
 
-#: Corrected 2026-09-22 by MEASUREMENT plus an established principle, rather
-#: than by playing each one. probe-blocked.py booted them with ability locks
-#: OFF and the game still blocked these groups, and the three levels above had
-#: already proved by play that a shut drawer gates its contents. 38 dependsOn
-#: edges added, all TIGHTENING - the direction that cannot softlock.
-#:
-#: They are marked settled rather than queued because a hand test would only
-#: confirm a principle already established on three levels, and the correction
-#: is safe whether or not it is confirmed. Anything that later turns out to be
-#: free loses nothing but fill freedom, and moving it back needs evidence.
+#: Settled by measurement plus an established principle rather than by
+#: playing each one: probe-blocked.py finds the game blocking these groups
+#: with ability locks OFF, and the three levels above proved by play that a
+#: shut drawer gates its contents. Their dependsOn edges only TIGHTEN, the
+#: direction that cannot softlock, so a hand test would only confirm them.
+#: Anything that later turns out to be free loses nothing but fill freedom,
+#: and moving it back needs evidence.
 MEASURED = {
     "DLC1 Boss", "DLC1 Craft Supplies", "DLC1 Fossils", "DLC1 Game Pieces",
     "DLC1 Jewelry Box", "DLC1 Kitchen Utensils Drawers", "DLC1 Lunch Tray",
@@ -95,29 +87,26 @@ DONE["DLC1 Clock Cupboard"] = (
     "2026-09-22 droha: \"i can move the clocks, but i can't open the cubbord "
     "to put the clocks in\". Items Placements now depends on the doors.")
 
-#: Holes the 2026-09-22 audit found: parts asking for less than their level
-#: and stuck at boot or progressive in shape. Each row is one hand test: hold
-#: exactly `hold`, answer `question`. test_requirements goes red on a part
-#: like these on a level with no proven entry. Worst first.
+#: Parts asking for less than their level and stuck at boot or progressive in
+#: shape. Each row is one hand test: hold exactly `hold`, answer `question`.
+#: test_requirements goes red on a part like these on a level with no proven
+#: entry. Worst first.
 
 AUDIT = [
-    # FIRST: which of its two part checks fire (Organizer depends on
-    # StateController, both declare Ordering). Queued 2026-09-23.
+    # Which of its two part checks fire (Organizer depends on
+    # StateController, both declare Ordering).
     ("DLC2 Music Box", 1227, ["Ordering"],
      "Do the State and the Organizer checks both fire? "
      "Watch the DevTools PartSolved lines."),
-    # Workbench's two controllers share the same 21 objects; forcing the
-    # tools completed the level and the DraggablesForTargets check never
-    # fired (full gate, 2026-09-24). Played 2026-09-24: it never fired for
-    # droha either, so it is notALocation now.
+    # Workbench's two controllers share the same 21 objects, and the
+    # DraggablesForTargets check never fires in play, so it is notALocation.
     ("Workbench", 50, [],
      "Finish the level normally: does the 'Draggables For Targets' check "
      "fire, as well as Tools? Watch the DevTools PartSolved lines."),
-    # PROVE THESE TWO NEXT. They cause most of the remaining redraws and took
-    # most of the leaked progression (measured 2026-09-23). A level is proven
-    # all-or-nothing and each group must fire holding EXACTLY what it declares,
-    # so one run per held set. No Medicine Cabinet run holds Drawer: its
-    # extraAbilities Drawer is the suspicion being tested.
+    # A level is proven all-or-nothing and each group must fire holding
+    # EXACTLY what it declares, so one run per held set. No Medicine Cabinet
+    # run holds Drawer: its extraAbilities Drawer is the suspicion being
+    # tested.
     ("MedicineCabinet", 49, [],
      "Holding NOTHING: do Tube, Trinkets, Pick, Jar Lid, Brush, Cup, Contact "
      "Lenses and Pump Bottle all fire?"),
@@ -178,7 +167,7 @@ def build():
     with open(CANDIDATES, encoding="utf-8") as fh:
         candidates = json.load(fh)
 
-    # candidates.json is a 2026-09-22 snapshot; proven-requirements.json is
+    # candidates.json is an old snapshot; proven-requirements.json is
     # current. A level proven since the snapshot is settled, whatever the
     # snapshot says about it.
     with open(PROVEN, encoding="utf-8") as fh:
@@ -220,17 +209,16 @@ def build():
         elif old.get(c["levelId"], {}).get("verdict", "pending") in (
                 "pending", "guarded"):
             # A level that is not proven needs a verdict. "guarded" is a
-            # verdict from before 2026-09-30, when the generator still kept
-            # progression off unproven parts; it settles nothing now.
+            # leftover verdict from when the generator kept progression off
+            # unproven parts; it settles nothing now.
             entry["verdict"] = "pending"
         elif c["levelId"] in old and old[c["levelId"]]["verdict"] != "pending":
             entry["verdict"] = old[c["levelId"]]["verdict"]
             entry["note"] = old[c["levelId"]]["note"]
         rows.append(entry)
 
-    # All 28 audit levels were played and proven on 2026-09-23. A proven one
-    # is settled. The audit rows go FIRST and keep their order: a wrong one
-    # can end a run.
+    # A proven audit level is settled. The audit rows go FIRST and keep their
+    # order: a wrong one can end a run.
     audit = []
     for level_id, index, hold, question in AUDIT:
         key = f"{index}:{'+'.join(hold)}"
@@ -365,12 +353,9 @@ def main():
             print("  So something in the level gates them. Find out what.",
                   flush=True)
             print("", flush=True)
-            # Measured 2026-09-22 across all ten non-drawer levels: solving
-            # every controller in the level, one at a time, freed NOTHING.
-            # So the gate is not a solved-event dependency and there is no
-            # dependsOn edge to add - whatever holds these is driven by
-            # interaction. Said here so nobody re-runs that experiment or,
-            # worse, invents an edge to explain the block.
+            # probe-unblock on the non-drawer levels: solving every
+            # controller, one at a time, frees nothing, so the gate is not a
+            # solved-event dependency and no dependsOn edge explains it.
             print("  NOTE: probe-unblock already tried solving every "
                   "controller here. Nothing freed anything, so this is NOT a "
                   "solve-X-to-unlock-Y gate and no dependsOn edge will fix "

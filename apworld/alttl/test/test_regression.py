@@ -1,18 +1,14 @@
-"""With both DLC toggles off, this world must be the world that shipped in 0.3.4.
+"""With both DLC toggles off, ids and the draw match the recorded pre-DLC world.
 
-WHY THIS FILE EXISTS. Adding the DLCs grows the level table by more than half,
-and everything a player already holds hangs off that table: location ids are
-positional (locations.py), item ids are positional (items.py), and a seed in
-flight is a set of numbers agreed between a generator and a mod that are no
-longer running. "Appending is safe" is the rule, and this file is what turns
-that rule from a convention into something that can fail.
+Ids are positional (locations.py, items.py), so any change that shifts one
+shows up here. Ids may move in a new release (the mod refuses a seed from
+another world_version), so an UNINTENDED shift is what these tests catch: an
+intended one is re-pinned in the golden, with the reason in its _comment
+(fixtures/id-table-0.3.4.json, fixtures/plan-0.3.4.json).
 
-THE GOLDENS ARE FROZEN, NOT REGENERATED. fixtures/id-table-0.3.4.json and
-fixtures/plan-0.3.4.json were captured from the pre-DLC tree and must never be
-rewritten - a regenerated golden agrees with whatever the current code does,
-which is precisely the thing being tested. If one of these tests fails, the
-answer is a code change, not a new fixture. There is deliberately no
-ALTTL_WRITE_GOLDEN path here, unlike test_slot_data.
+The goldens are edited by hand, never regenerated: a regenerated golden agrees
+with whatever the current code does, which is the thing being tested. There
+is deliberately no ALTTL_WRITE_GOLDEN path here, unlike test_slot_data.
 
 WHAT EACH ONE CATCHES:
 
@@ -32,10 +28,10 @@ import unittest
 from . import bases
 from .. import items, locations
 
-#: Every configuration/seed pair in the golden is checked. The draw is cheap
-#: here because nothing is filled - only the plan is built - so there is no
-#: reason to sample. ALTTL_REGRESSION_SEEDS trims a local run to the first N
-#: seeds; it is deliberately not read in CI.
+# Every configuration/seed pair in the golden is checked (TestTheDrawNeverMoved).
+# The draw is cheap because nothing is filled - only the plan is built - so
+# there is no reason to sample. ALTTL_REGRESSION_SEEDS trims a local run to
+# the first N seeds; CI does not set it.
 
 
 def _golden(name):
@@ -48,7 +44,7 @@ def _golden(name):
 
 
 class TestTheIdTablesNeverMoved(unittest.TestCase):
-    """Every id 0.3.4 handed out still means the same thing."""
+    """Every id the golden records still means the same thing."""
 
     @classmethod
     def setUpClass(cls):
@@ -78,7 +74,7 @@ class TestTheIdTablesNeverMoved(unittest.TestCase):
                          + "\n".join(f"  {n}" for n in missing))
 
     def test_new_names_were_appended_after_the_old_ones(self):
-        """Anything new sits past the last id 0.3.4 used.
+        """Anything new sits past the last id the golden records.
 
         The stronger statement of the two tests above: not merely that the old
         ids held, but that nothing was interleaved among them, which is the
@@ -102,21 +98,18 @@ class TestTheIdTablesNeverMoved(unittest.TestCase):
                 "_comment; otherwise it is a bug.")
 
 
-#: Golden configurations that asked for fewer puzzles than the option now
-#: allows: 8, when the floor has been 10 since 2026-09-25 (15 from
-#: 2026-09-23). No yaml can produce these any more, so there is nothing left
-#: to compare.
+#: Golden configurations that asked for fewer puzzles (8) than puzzle_count
+#: now allows. No yaml can produce these, so there is nothing to compare.
 RETIRED_BELOW_THE_FLOOR = {"tiny run", "tiny run, pack size 1"}
 
-#: Golden configurations whose option values left the option's range on
-#: 2026-09-28, when pack_size's range became 5 to 10 and
-#: guaranteed_open_slots' 4 to 10 - the floors the generator already raised
-#: them to. Skipped out loud, the same as the set above.
+#: Golden configurations whose option values are below the option's current
+#: floor (pack_size 5, guaranteed_open_slots 4), the floors the generator
+#: already raised them to. Skipped out loud, the same as the set above.
 RETIRED_OUT_OF_RANGE = {"no guaranteed open slots", "pack size 1", "pack size 2"}
 
-#: Golden configurations under a new name: the star goal counts stars since
-#: 2026-09-28 (collect_stars, stars_to_collect). The goal never reaches the
-#: draw, so each still draws exactly what the golden recorded.
+#: Golden configurations under their current name: the star goal counts stars
+#: (collect_stars, stars_to_collect). The goal never reaches the draw, so each
+#: still draws exactly what the golden recorded.
 RENAMED = {"star levels": "collect stars", "star everything": "every star",
            "star one": "one star", "star levels, no skips": "collect stars, no skips"}
 
@@ -126,13 +119,10 @@ GOLDEN_GUARANTEED_OPEN = 4
 #: Golden entries whose first draw changed ON PURPOSE, each with why. Checked
 #: the other way round: the plan must still DIFFER from the golden, so an entry
 #: here cannot quietly turn into a skip for something that moved back.
-#:
-#: `short run` seeds 20260902 and 20260903 moved with fixed endings
-#: (2026-09-28).
 MOVED_BY_DESIGN = {
-    # 2026-09-28, fixed endings: a part that is an ending of its own is no
-    # check, so the opening counts fewer free checks (pool._free_checks) and
-    # grants a starting ability where it did not, which reorders the opening.
+    # Fixed endings: a part that is an ending of its own is no check, so the
+    # opening counts fewer free checks (pool._free_checks) and grants a
+    # starting ability where it did not, which reorders the opening.
     "short run|20260902": "fixed endings: fewer free opening checks, another grant",
     "short run|20260903": "fixed endings: fewer free opening checks, another grant",
 }
@@ -150,12 +140,10 @@ class TestTheDrawNeverMoved(unittest.TestCase):
         limit = int(os.environ.get("ALTTL_REGRESSION_SEEDS", 0))
         seeds = golden["seeds"][:limit] if limit else golden["seeds"]
 
-        # Every pair the golden holds for the seeds in play. NOT
-        # len(CONFIGURATIONS) * len(seeds): new configurations get added over
-        # time - the DLC ones took it from 38 to 47 - and a golden frozen
-        # before them is still a complete record of what it recorded. What
-        # must not happen is a golden entry going unchecked, which is what
-        # this counts.
+        # Every pair the golden holds for the seeds in play, NOT
+        # len(CONFIGURATIONS) * len(seeds): configurations added after the
+        # golden was recorded are not in it. What must not happen is a golden
+        # entry going unchecked, which is what this counts.
         expected = sum(1 for key in golden["configurations"]
                        if int(key.rsplit("|", 1)[1]) in seeds)
 
@@ -175,11 +163,10 @@ class TestTheDrawNeverMoved(unittest.TestCase):
                 differences.append(f"  {name}: the configuration is gone")
                 continue
             compared += 1
-            # Under the default the golden was recorded with. The first plan
-            # includes open_the_start's reorder, which the guaranteed opening
-            # drives, and its default rose from 4 to 5 on 2026-09-28 (droha:
-            # "in step with default pack size") - a new rule, not a moved
-            # draw, so the comparison keeps the old one.
+            # Under the guaranteed_open_slots default the golden was recorded
+            # with (GOLDEN_GUARANTEED_OPEN; today's default is higher): the
+            # first plan includes open_the_start's reorder, which that option
+            # drives.
             options = dict(CONFIGURATIONS[name])
             options.setdefault("guaranteed_open_slots", GOLDEN_GUARANTEED_OPEN)
             world = _generate(options, int(seed))

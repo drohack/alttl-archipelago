@@ -1,23 +1,8 @@
 """Every patch and every tick is actually wired in.
 
-WHY THIS EXISTS. DlcGuard was written with two Harmony prefixes and never
-added to the list of classes Plugin patches, so NONE of its attributes were
-ever applied - only its Tick, which Update calls directly, ever ran. It stayed
-that way through a whole feature's development. Worse than the bug: the file
-grew a confident comment explaining that its prefix "sees NOTHING on the DLC
-route ... so every one of them came through the generic overload", which read
-like a measurement and was an explanation for a patch that had never been
-installed. Two more comments were then written on top of that one.
-
-The game said so at every launch and nobody read it. Plugin prints
-
-    features live: save redirect, connection pane, track, skips, hints,
-                   navigation, daily guard, title screen
-
-and "dlc guard" was not in it. That is the whole detection story, and it cost
-a screenshot from droha to find instead.
-
-So this checks the two ways a feature can be written and never run:
+A Harmony class that Plugin never patches, or a Tick nobody calls, compiles
+and does nothing, silently. This checks the two ways a feature can be written
+and never run:
 
   1. a class carrying [HarmonyPatch]/[HarmonyPrefix]/[HarmonyPostfix] that
      Plugin never passes to harmony.PatchAll, and
@@ -40,7 +25,8 @@ PLUGIN = os.path.join(SRC, "Plugin.cs")
 #: Ticks the loop deliberately does not call, with the reason. Anything not
 #: listed here has to be called, or this fails.
 TICK_EXEMPT = {
-    # Plugin's own helpers - these ARE the loop, they are not called by it.
+    # Plugin's own ticks. Ticker.Update calls each as Plugin.TickX(dt), so the
+    # text check would find them anyway; listing them here only skips it.
     ("Plugin", "TickRetry"),
     ("Plugin", "TickCredits"),
     ("Plugin", "TickChecks"),

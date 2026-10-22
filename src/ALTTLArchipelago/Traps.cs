@@ -20,23 +20,20 @@ namespace ALTTLArchipelago;
 /// reset waits for its paw to leave. See StartLevelCat.
 ///
 /// It UNDOES the puzzle rather than rearranging it, by calling the game's own
-/// ResetLevel - the same code behind the pause menu's Reset button. Three
-/// cleverer versions were tried and all three broke puzzles:
+/// ResetLevel - the same code behind the pause menu's Reset button. Moving
+/// pieces from outside breaks puzzles:
 ///
-/// - displacing objects by a random offset took pieces off the line, shelf or
-///   grid they belong to, and in a puzzle whose only move is reordering along
-///   an axis there was then no way to put them back;
-/// - swapping positions among the objects themselves looked safe, and is not:
-///   Popcorn arranges its pieces on THREE separate lines, so a swap across
-///   lines leaves an arrangement the puzzle can never accept;
-/// - restoring each object's opening transform and parent, which is the one
-///   that looks obviously correct and is the most misleading. A piece is not
-///   merely SOMEWHERE, it is IN something - stuck to a surface, in a drawer, in
-///   a grid cell, nested, or on a stack - and LevelObject exposes none of those
-///   links (probed: no RemoveFromSurface, no attachedToObject, no
-///   m_originalParent on it). Pieces went back to the right spot still attached
-///   to the envelope they had been posted into, and dragging the envelope
-///   dragged them with it.
+/// - a random offset takes pieces off the line, shelf or grid they belong
+///   to, and in a puzzle whose only move is reordering along an axis there is
+///   then no way to put them back;
+/// - swapping positions among the objects fails where pieces sit on several
+///   lines (Popcorn has THREE): a swap across lines leaves an arrangement the
+///   puzzle can never accept;
+/// - restoring each object's opening transform and parent misses that a
+///   piece is IN something - stuck to a surface, in a drawer, in a grid cell,
+///   nested, or on a stack - and LevelObject exposes none of those links (no
+///   RemoveFromSurface, no attachedToObject, no m_originalParent). A piece
+///   goes back to the right spot still attached to whatever held it.
 ///
 /// ResetLevel knows every one of those mechanisms because it IS the game's, so
 /// it cannot produce a state the level does not understand. Losing progress is
@@ -53,7 +50,7 @@ internal static class Traps
     ///
     /// Seeded from the run state rather than starting at zero: the item list is
     /// replayed in full on every reconnect, so a counter that began at zero
-    /// re-fired every cat in the run's history each time you logged in.
+    /// would re-fire every cat in the run's history each time you logged in.
     /// </summary>
     private static int _applied;
 
@@ -147,12 +144,9 @@ internal static class Traps
 
         // A LEVEL STILL LOADING IS NOT ONE TO KNOCK OVER.
         //
-        // THE THEORY, WHICH IS NOT PROVEN - read docs/history/trap-freeze-repro.md
-        // before trusting it. 29 attempts across four builds, including one
-        // reduced to exactly 0.3.1's Spring, failed to reproduce droha's
-        // hang; in 7 of the last 8 the trap fired squarely inside the
-        // post-completion navigation and the game carried on. So what follows
-        // explains the shape of the guard, not a demonstrated cause.
+        // THE THEORY, WHICH IS NOT PROVEN (it has never been reproduced; see
+        // docs/history/trap-freeze-repro.md). It explains the shape of the
+        // guard, not a demonstrated cause.
         //
         // ResetLevel re-enters a load that has not finished. The level load
         // is an async state machine, and ActiveLevelInterface.Level is
@@ -162,16 +156,15 @@ internal static class Traps
         // exception, no error: the game simply stops, and clicking does
         // nothing.
         //
-        // WHAT THE GUARD IS ACTUALLY WORTH, measured rather than argued
-        // (tools/probe-trap-window.py): a trap arriving mid-load is HELD and
-        // springs once the level settles, where before it hit `level == null`
-        // and was silently spent. It cannot strand a trap on the level
-        // select, because ActiveLevelInterface is null there. Both verified
-        // in game.
+        // WHAT THE GUARD DOES (tools/probe-trap-window.py, verified in game):
+        // a trap arriving mid-load is HELD and springs once the level
+        // settles, rather than hitting `level == null` and being silently
+        // spent. It cannot strand a trap on the level select, because
+        // ActiveLevelInterface is null there.
         //
         // HELD, NOT SPENT: it has a target, it just cannot be applied safely
         // this frame. A FINISHED puzzle is asked about first (TrapTiming), so
-        // a hold can no longer carry a trap past the completion grace.
+        // a hold cannot carry a trap past the completion grace.
         if (moment == TrapMoment.Hold) return;
 
         _applied += owed;
@@ -189,8 +182,7 @@ internal static class Traps
             // it in that window relaunches the level that was on its way out,
             // which throws the pending navigation away - so the run sits on a
             // reset copy of the puzzle it just solved and never advances.
-            // droha: "the cat trap went off, but it didn't go to the next
-            // level." Treated as a miss for the same reason a trap outside a
+            // Treated as a miss for the same reason a trap outside a
             // puzzle is: there is no work left to undo.
             case TrapMoment.AlreadyFinished:
                 Plugin.Logger.LogInfo(
@@ -281,8 +273,8 @@ internal static class Traps
     ///
     /// DoGrab(), NOT the Interlude's OnTrigger(). Both play the same grab, but
     /// OnTrigger leaves the level's event marked in progress and never
-    /// finishes it; DoGrab touches only the grab (DevTools `catevent`,
-    /// 2026-09-30). The paw reaches in, takes a piece (Place Setting: pulls
+    /// finishes it; DoGrab touches only the grab (DevTools `catevent`). The
+    /// paw reaches in, takes a piece (Place Setting: pulls
     /// the tablecloth) and is gone in 1.6 to 2.3 s. Place Setting's cat comes
     /// back every 5 s or so on its own; the reset ends that with the level.
     ///
@@ -410,25 +402,7 @@ internal static class Traps
                 return;
             }
 
-            // STOP THE ANIMATIONS FIRST, or the reset is a time bomb.
-            //
-            // DragObject.ObjectPlaced starts a LeanTween tween to settle a
-            // piece, and that tween holds a closure over the object. Resetting
-            // the level destroys the object while the tween is still
-            // registered, so LeanTween goes on calling the callback every
-            // frame against a dead reference - forever.
-            //
-            // droha hit this as the game freezing after a cat trap. It is not
-            // frozen: Player.log had 6,583 identical
-            // NullReferenceExceptions in DragObject+<>c__DisplayClass94_0
-            // .<ObjectPlaced>b__1, thrown from LeanTween.update, and the
-            // exception storm is what makes it unresponsive. It needs a
-            // trap to land in the window between placing a piece and the
-            // tween finishing, which is why it was rare and why the first
-            // report had no log left to read.
-            //
-            // The game never hits this because nothing in the game resets a
-            // level mid-animation. The trap does, so the trap cleans up.
+            // STOP THE ANIMATIONS FIRST - see CancelAnimations.
             CancelAnimations(level);
 
             manager.ResetLevel();
@@ -452,20 +426,20 @@ internal static class Traps
     ///
     /// Dropping a piece starts a LeanTween settle tween whose callback holds
     /// the piece. Resetting the level destroys the piece while the tween is
-    /// still registered, so LeanTween calls a dead reference every frame -
-    /// droha's freeze, 6,583 NullReferenceExceptions in
-    /// DragObject+&lt;&gt;c__DisplayClass94_0.&lt;ObjectPlaced&gt;b__1.
+    /// still registered, so LeanTween calls a dead reference every frame - a
+    /// NullReferenceException in
+    /// DragObject+&lt;&gt;c__DisplayClass94_0.&lt;ObjectPlaced&gt;b__1, thrown
+    /// from LeanTween.update thousands of times - and that exception storm
+    /// leaves the game unresponsive. It needs a reset in the window between
+    /// placing a piece and its tween finishing. The game itself never resets
+    /// a level mid-animation; the trap does, so the trap cleans up.
     ///
-    /// PER OBJECT, NOT cancelAll(). The first fix cancelled every tween in
-    /// the game and stopped the exceptions - and hung it instead. The level
-    /// load is an async state machine that AWAITS its own tweens, so killing
-    /// those means OnLevelInitComplete never runs and SetActiveLevel never
-    /// returns. droha again, with the tell that made it obvious: "no error
-    /// this time", and Player.log ending inside
-    /// &lt;SetActiveLevel&gt;d__48.MoveNext.
+    /// PER OBJECT, NOT cancelAll(). The level load is an async state machine
+    /// that AWAITS its own tweens, so killing those means OnLevelInitComplete
+    /// never runs and SetActiveLevel never returns: a hang with no error.
     ///
     /// So only the level's own objects, which are the ones about to be
-    /// destroyed and the only ones whose tweens can be left dangling.
+    /// destroyed, and the detached tweens that hold them (CancelDetached).
     /// </summary>
     private static void CancelAnimations(Level level)
     {
@@ -487,22 +461,16 @@ internal static class Traps
                 if (renderer != null) Cancel(renderer.gameObject, seen, ref cancelled);
             }
 
-            // AND THE DETACHED TWEENS, which are the ones that matter.
-            //
-            // Sweeping the level's objects was not enough, and neither was
-            // sweeping every DragObject after it: 14 objects cancelled still
-            // left 4,638 exceptions, and all seven DragObjects still left
-            // 2,139. The settle tween is not attached to any of them - see
-            // CancelDetached for where it actually lives.
+            // AND THE DETACHED TWEENS, which are the ones that matter: the
+            // settle tween is attached to none of the level's objects - see
+            // CancelDetached.
             var detached = CancelDetached(seen, ref cancelled);
 
             if (cancelled > 0)
             {
                 // The detached count is called out separately: zero there
                 // means the sweep found nothing to cancel, which looks exactly
-                // like a sweep that ran and missed. It is the number that
-                // proved the fix - three traps, one detached tween each,
-                // zero exceptions where there had been 6,583.
+                // like a sweep that ran and missed.
                 Plugin.Logger.LogInfo(
                     $"trap: stopped animations on {cancelled} object(s), "
                     + $"{detached} of them detached, before the reset");
@@ -517,22 +485,16 @@ internal static class Traps
     }
 
     /// <summary>
-    /// Cancel the DETACHED value tweens - the ones that actually crash.
+    /// Cancel the DETACHED value tweens - the ones that actually crash
+    /// (see CancelAnimations).
     ///
     /// DragObject.ObjectPlaced animates a dropped piece with
     /// LeanTween.value(...), which has no GameObject of its own, so LeanTween
-    /// parks it on an internal holder called "~LeanTween". The callback
-    /// closes over the piece; the reset destroys the piece; the tween lives
-    /// on and throws every frame.
+    /// parks it on an internal holder called "~LeanTween". Cancelling the
+    /// LevelObject, its renderer or its DragObject therefore misses it.
     ///
-    /// THIS IS WHY THREE TARGETED CANCELS MISSED. The LevelObject, its sprite
-    /// renderer and all seven DragObjects were cancelled and the storm came
-    /// back every time, because the tween's transform was never any of them.
-    /// The dump settled it - seven live tweens on '~LeanTween', one per fly.
-    ///
-    /// And it is why cancelAll() hung the game instead: the same list holds
-    /// tweens on 'Main Camera' and 'Completion Stars', which the level load
-    /// awaits. Those are left alone here.
+    /// The same list holds tweens on 'Main Camera' and 'Completion Stars',
+    /// which the level load awaits. Those are left alone here.
     /// </summary>
     private static int CancelDetached(HashSet<int> seen, ref int cancelled)
     {
@@ -598,15 +560,10 @@ internal static class Traps
     {
         try
         {
-            // RE-SEARCH WHILE THE CLIP IS STILL NULL. The latch used to be
-            // set on the first attempt whatever the outcome, so the whole
-            // session's cat sound was decided by whichever level happened to
-            // be open when the first trap sprang - and a level with no cat in
-            // it settled the question permanently.
-            //
-            // That was nearly invisible until 2026-09-09, because 11 of the 13
-            // levels carrying a CatSwipe are campaign levels and campaign
-            // levels almost never appeared in a run. With base_weight they do.
+            // RE-SEARCH WHILE THE CLIP IS STILL NULL. Latching on the first
+            // attempt whatever the outcome would let whichever level happened
+            // to be open when the first trap sprang decide the session's cat
+            // sound - and a level with no cat in it would settle it as none.
             //
             // Kept once found: the clip is shared, so a successful search
             // never needs repeating.
@@ -631,10 +588,9 @@ internal static class Traps
 
     // ---- the cat, which is not a toast -------------------------------------
     //
-    // This lived in the toast overlay because it borrows its canvas, which made
-    // a general notification system carry a cat animation and one IL2CPP
-    // dependency it otherwise had no need of. It draws onto Toasts.OverlayRoot
-    // instead: still one canvas, still the right sort order, no cat in the kit.
+    // It draws onto Toasts.OverlayRoot, borrowing the toast canvas (one
+    // canvas, the right sort order) without putting a cat animation in the
+    // general notification kit.
 
     private static GameObject? _paw;
     private static float _pawAge;
@@ -647,7 +603,7 @@ internal static class Traps
     ///
     /// Ours, on our own canvas, rather than the game's CatPaw: that is a
     /// per-level object which most levels simply do not have, so a trap relying
-    /// on it showed nothing at all on the level where it fired. The point is to
+    /// on it would show nothing at all on most levels. The point is to
     /// SEE something go through, not to reproduce the original animation.
     /// </summary>
     private static void SweepPaw()

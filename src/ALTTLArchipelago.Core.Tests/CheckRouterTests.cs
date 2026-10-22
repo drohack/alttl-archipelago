@@ -42,9 +42,8 @@ public class CheckRouterTests
     [Fact]
     public void TheSecondInstanceGetsItsOwnLocation()
     {
-        // Sixteen of seventy-nine slots in a typical run are repeats of a level
-        // that appears earlier. Routing both to the first instance would make
-        // the repeat uncheckable.
+        // A generator can fill several slots in one run. Routing both to the
+        // first instance would make the repeat uncheckable.
         var router = new CheckRouter(Seed());
         Assert.Equal("Books 3 #2 - Design (Shuffle)",
                      router.ForController(1, "Design (Shuffle)"));
@@ -194,8 +193,7 @@ public class CheckRouterTests
     public void BeatenPuzzlesAreCountedFromWhatWasCollected()
     {
         // The Level Beaten token rides on that event location, so the server
-        // never delivers it. Counting received items gave zero forever and the
-        // credits could never unlock.
+        // never delivers it; counting received items would give zero forever.
         var router = new CheckRouter(Seed());
         var done = new HashSet<string>(StringComparer.Ordinal);
 
@@ -271,7 +269,7 @@ public class CheckRouterTests
     [Fact]
     public void ASolutionInMeansTheSlotIsBeaten()
     {
-        // droha, 2026-09-25: beaten means at least one solution, whoever sent it.
+        // Beaten means at least one solution, whoever sent it.
         var router = new CheckRouter(Seed());
         Assert.Empty(router.BeatenBySolutions(_ => false));
         Assert.Equal(new[] { "Books 3 - Beaten" },

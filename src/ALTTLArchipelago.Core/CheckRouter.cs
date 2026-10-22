@@ -68,7 +68,7 @@ public sealed class CheckRouter
     /// <summary>
     /// The run's stars: (Solution locations collected, Solution locations
     /// the run has). A star is a solution found, as the level select counts
-    /// them (droha, 2026-09-28: "it's number of solutions"), and this is what
+    /// them, and this is what
     /// the Collect Stars goal counts. It is the cards' hover stars summed, so
     /// a card can never light a star the goal does not count.
     /// </summary>
@@ -105,9 +105,9 @@ public sealed class CheckRouter
     /// <summary>
     /// Is anything on this slot still uncollected?
     ///
-    /// Lifted out of Track, which had it as a private helper, so the level
-    /// select and the Skip cannot drift apart about what "nothing left to do"
-    /// means - the yellow star on a card is this predicate.
+    /// One predicate for the level select and the Skip, so they cannot drift
+    /// apart about what "nothing left to do" means - the yellow star on a card
+    /// is this predicate.
     /// </summary>
     public bool HasWorkLeft(int slotIndex, Func<string, bool> isCollected)
     {
@@ -137,7 +137,7 @@ public sealed class CheckRouter
 
     /// <summary>
     /// This slot's Solution locations, in order: one per ending, or numbered
-    /// on a generated puzzle. Only names the seed contains.
+    /// on a level with no ending table. Only names the seed contains.
     /// </summary>
     public IReadOnlyList<string> SolutionsOf(int slotIndex)
     {
@@ -167,21 +167,19 @@ public sealed class CheckRouter
     /// <summary>
     /// The location a completion files: the ending its solution id names.
     ///
-    /// A FIXED ENDING, NOT THE NTH FOUND (droha, 2026-09-28). The id picks the
+    /// A FIXED ENDING, NOT THE NTH FOUND. The id picks the
     /// location. An id the table does not know - an ending nobody had seen
     /// when it was measured, or a forced or skipped completion ("_-1") -
     /// files the first unseen ending ("Solution: Other k") still free, else
-    /// the first ending still free. A generated puzzle has no table: its
-    /// endings change with the layout, and the Nth distinct id found files
-    /// "Solution N" as before.
+    /// the first ending still free. A level with no ending table files
+    /// "Solution N" for the Nth distinct id found.
     ///
     /// EVERY DISTINCT ID ITS OWN LOCATION. The ids found before this one each
     /// took an ending, and this one takes the ending it names only if that is
     /// still free. A table that guessed an ending wrong then costs a name, not
-    /// a check: Figurines' table had Groupables-(Achievement)_0 for its third
-    /// ending, the game's was SortingItemsDraggables_1, and that filed the
-    /// Draggables check already in (droha, 2026-10-02: 2 stars of 3 for 3
-    /// done). Past the last free ending, the first ending (nothing new).
+    /// a check: two distinct ids never file the same ending, so the stars
+    /// still count every solution found. Past the last free ending, the first
+    /// ending (nothing new).
     ///
     /// BY THE ORDER FOUND, NEVER BY WHAT IS COLLECTED: the answer for an id
     /// must be the same at every launch, or the pass that files what an
@@ -217,8 +215,9 @@ public sealed class CheckRouter
 
     /// <summary>
     /// The free ending `id` takes: the one it names (an entry may answer to
-    /// several ids, "Shuffle_1|Draggables_0", Endings.Alternatives: Books'
-    /// second solution), else the first free unseen one, else the first free
+    /// several ids, "Shuffle_1|Draggables_0", Endings.Alternatives: Books
+    /// (Randomized)'s second ending), else the first free unseen one, else
+    /// the first free
     /// one; -1 when every ending is taken.
     /// </summary>
     private static int Claim(IReadOnlyList<EndingEntry> endings, string id, bool[] taken)
@@ -242,9 +241,8 @@ public sealed class CheckRouter
 
     /// <summary>
     /// The Beaten events still uncollected on slots that already have a
-    /// Solution in. droha, 2026-09-25: "I wouldn't say 'beaten' is different
-    /// from solving at least 1 solution for the puzzle ... i would expect them
-    /// to be intertwined." A Solution sent for the slot by anyone - an admin's
+    /// Solution in: beaten means at least one solution found. A Solution sent
+    /// for the slot by anyone - an admin's
     /// /send_location, a collect - counts the puzzle as beaten, which a Beaten
     /// event (no server address) could otherwise never be told.
     /// </summary>
@@ -301,7 +299,7 @@ public sealed class CheckRouter
     /// for, so a controller that never turns up cannot strand the check.
     /// `solved` maps each registered controller's name to IsSolved. Medicine
     /// Cabinet's "Red Items" is seven controllers, and its check waits for the
-    /// last (droha, 2026-09-28: red waits for the toothbrush and paste).
+    /// last.
     /// </summary>
     public static bool GroupSolved(IEnumerable<string> members, IReadOnlyDictionary<string, bool> solved)
     {
@@ -320,7 +318,7 @@ public sealed class CheckRouter
     /// (SolutionParts): what that ending actually needed. Empty when the id
     /// names no controller that is a check of its own - a single-group level,
     /// an id like MedicineCabinet's "Draggables_0" - and the caller then
-    /// judges the solution by its own requirement, the level's whole set.
+    /// judges the solution by its own requirement.
     /// </summary>
     public IReadOnlyList<string> PartsForSolution(int slotIndex, string? solutionId)
     {
@@ -340,9 +338,8 @@ public sealed class CheckRouter
     /// <summary>
     /// The location for the Nth distinct solution found on this slot, 1-based.
     ///
-    /// Ordinal, for the levels ForEnding has no ending table for: a generated
-    /// puzzle's endings change with its layout, so its ids cannot be measured
-    /// ahead of time. There two players can check "Solution 1" by finding
+    /// Ordinal, for a level ForEnding has no ending table for (its endings
+    /// never measured). There two players can check "Solution 1" by finding
     /// different solutions, which is the correct behaviour - the location is
     /// "you solved it once", not "you found this particular arrangement".
     /// </summary>
@@ -375,8 +372,8 @@ public sealed class CheckRouter
     /// <summary>
     /// This slot's achievement locations, empty unless the seed has
     /// `achievements`. Part of ForSlot: they can hold progression, so the
-    /// card's star and badge count them and a Skip sends them (droha,
-    /// 2026-09-29). Their requirement is the puzzle's whole ability set before
+    /// card's star and badge count them and a Skip sends them. Their
+    /// requirement is the puzzle's whole ability set before
     /// bypasses, which can be more than the Beaten event asks; the star goal
     /// counts solutions (a Star event per solution), so a card's star is not
     /// in its logic.
@@ -408,20 +405,17 @@ public sealed class CheckRouter
     }
 
     /// <summary>
-    /// Every location this slot can ever produce. Used to decide whether a
-    /// puzzle still has anything left in it, which is what the tracker badge
-    /// on the card reports.
+    /// Every location this slot can ever produce. Decides whether a puzzle
+    /// still has anything left in it, which is what the tracker badge on the
+    /// card reports.
     /// </summary>
     public IReadOnlyList<string> ForSlot(int slotIndex)
     {
         // Built once per slot. Which locations a slot CAN produce is fixed by
         // the seed; only whether they are collected changes, and that is the
-        // caller's question, not this one's.
-        //
-        // The badge refresh asked this for every card once a second, and each
-        // answer allocated a list, ran a LINQ Distinct and built several names
-        // through a regex - a few hundred allocations a second to reproduce an
-        // identical answer.
+        // caller's question, not this one's. Building allocates a list, runs a
+        // LINQ Distinct and builds several names through a regex, so it is not
+        // repeated for every card on every refresh.
         if (_forSlot.TryGetValue(slotIndex, out var known)) return known;
 
         var built = BuildForSlot(slotIndex);
@@ -453,7 +447,7 @@ public sealed class CheckRouter
         if (beaten != null) names.Add(beaten);
 
         // Achievements are checks like any other: the star waits for them
-        // and a Skip sends them (droha, 2026-09-29).
+        // and a Skip sends them.
         names.AddRange(ForAchievements(slotIndex));
 
         return names;

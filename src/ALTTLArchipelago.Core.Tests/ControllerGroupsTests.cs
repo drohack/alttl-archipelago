@@ -174,8 +174,8 @@ public class ControllerGroupsTests
     [Fact]
     public void ANotALocationControllerNobodyDependsOnStillCountsForTheLevel()
     {
-        // DLC1 Nested Drawers: the drawer is solved at load and its contents
-        // declare no edge to it. The level must still need Drawer.
+        // A notALocation drawer that no controller depends on: the level must
+        // still need Drawer.
         var drawers = C("Drawers", "DrawerController");
         drawers.NotALocation = true;
         var level = Level("DLC1 Nested Drawers", 1,

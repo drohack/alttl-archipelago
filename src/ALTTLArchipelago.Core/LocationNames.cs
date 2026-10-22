@@ -8,8 +8,8 @@ namespace ALTTLArchipelago.Core;
 /// Names are CONTENT-based - the level and the part, not the slot:
 ///
 ///     Cookies Jigsaw (Good Tidings) - Match Reindeer
-///     Medicine Cabinet - Blue Bottles Draggables
-///     Books (Randomized) #2 - Solution 2
+///     Medicine Cabinet - Blue Bottles
+///     Books (Randomized) #2 - Solution: Shuffle 2
 ///
 /// The hard constraint is that Archipelago's location_name_to_id is a ClassVar
 /// folded into the datapackage checksum, so the whole name set must be

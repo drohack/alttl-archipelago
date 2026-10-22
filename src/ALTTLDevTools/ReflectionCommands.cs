@@ -17,11 +17,9 @@ public partial class DevToolsBehaviour
     /// List a game type's members: "members:HintManager" or
     /// "members:HintManager:hint" to filter.
     ///
-    /// Built after guessing member names one compile at a time for the third
-    /// time in this project. The compile-error oracle works - a wrong name is a
-    /// CS1061 - but it answers one guess per build, and the interop assembly
-    /// renames things unpredictably, so the guesses are often wrong twice over.
-    /// Asking the loaded assembly is instant and exhaustive.
+    /// The compile-error oracle works - a wrong name is a CS1061 - but it
+    /// answers one guess per build, and the interop assembly renames things
+    /// unpredictably. Asking the loaded assembly is instant and exhaustive.
     ///
     /// Ordinary .NET reflection, because the interop assemblies ARE managed
     /// assemblies once the process is up. That is also why this cannot be done
@@ -74,12 +72,13 @@ public partial class DevToolsBehaviour
     }
 
     /// <summary>
-    /// The live values of a game type's own properties, on every instance in
-    /// the scene (prefabs and assets left out, at most six):
+    /// The live values of a game type's own properties, on every instance
+    /// (a component outside the scene, such as a prefab's, left out; at most
+    /// six):
     /// "values:PostItNote_LevelRandomizer" or "values:Type:filter". Numbers,
-    /// flags, text, enums, vectors, an object's name, a list's count. Built to
-    /// compare a Post-It Notes load whose note cameras stay on with one where
-    /// the level puts them away (2026-10-01).
+    /// flags, text, enums, vectors, an object's name, a list's count. For
+    /// comparing two loads of a level, such as a Post-It Notes load whose note
+    /// cameras stay on with one where the level puts them away.
     /// </summary>
     private static void ListValues(string arg)
     {
@@ -159,14 +158,12 @@ public partial class DevToolsBehaviour
     /// call resolved back to a managed name where it can be. The interop
     /// assembly has no method bodies, so without this the only way to learn
     /// which routine a button runs is to patch a guess and see if it fires.
-    /// Built 2026-09-24 after two such guesses for the post-level route into
-    /// a DLC's level select (GoToLevelSelectForLevel, ContextualState) both
-    /// installed and never ran.
-    /// </summary>
     ///
     /// "xrefs:Type.Method|Type.Candidate,Type.Candidate" names what to look
     /// for instead: each call's target is compared with those methods' native
-    /// entry points and nothing is resolved, since resolving is what froze.
+    /// entry points and nothing is resolved, since resolving can freeze the
+    /// game.
+    /// </summary>
     private static void ListXrefs(string arg)
     {
         var bar = arg.IndexOf('|');
@@ -210,8 +207,8 @@ public partial class DevToolsBehaviour
                 }
                 else if (x.Type == Il2CppInterop.Common.XrefScans.XrefType.Method)
                 {
-                    // Logged BEFORE resolving. Resolving ReplayMenu.LevelSelect's
-                    // eighth call froze the game for good (2026-09-24), and a
+                    // Logged BEFORE resolving. Resolving a call can freeze the
+                    // game for good (ReplayMenu.LevelSelect's eighth does), and a
                     // freeze leaves no line to say which pointer did it.
                     DevToolsPlugin.Log.LogInfo($"  [{n}] resolving 0x{x.Pointer:X}");
                     MethodBase? callee = null;

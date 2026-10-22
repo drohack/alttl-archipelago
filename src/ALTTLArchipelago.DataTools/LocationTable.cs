@@ -31,16 +31,16 @@ public static class LocationTable
     {
         var names = new List<string>();
 
-        // One per ending (EndingTable): "Spoons - Solution: Stacked", or
-        // numbered on a generated puzzle.
+        // One per ending (EndingTable): "Spoons - Solution: Stacked"; numbered
+        // ("Solution 2") only for a level with no endings table.
         foreach (var ending in EndingTable.For(level))
         {
             names.Add(LocationNames.Ending(level.LevelId, instance, ending.Suffix));
         }
 
         // A group that is an ending of its own is not a part as well: solving
-        // it IS that ending (droha, 2026-09-28: "No reason to give an ending 2
-        // locations"). Nor is a group done only as part of the Solution
+        // it IS that ending, and one ending is one location. Nor is a group
+        // done only as part of the Solution
         // (LevelInfo.SolutionOnlyParts) - it still counts as a group here, so
         // Mirror keeps its "Still Life" check.
         var groups = ControllerGroups.For(level);
@@ -58,8 +58,9 @@ public static class LocationTable
     }
 
     /// <summary>
-    /// Every location name the game can ever have, in a stable order. This is
-    /// the datapackage: it must not depend on options or on the seed. A level
+    /// Every location name the game can ever have, for the tests; the apworld
+    /// builds the datapackage itself (locations.py ALL_NAMES), in its own
+    /// order. It must not depend on options or on the seed. A level
     /// that can only appear once contributes one instance; a repeatable
     /// generator (LevelInfo.Repeatable) contributes MaxGeneratorInstances. Names for instances a given seed
     /// never uses simply become no locations.
@@ -78,7 +79,7 @@ public static class LocationTable
         }
         names.Add(Credits);
 
-        // Appended after everything else, so turning them on moved no id.
+        // Achievements last, as the apworld appends them (locations.py).
         foreach (var level in table.Levels.OrderBy(l => l.LevelIndex))
         {
             var awarded = AchievementChecks.For(level.LevelId);

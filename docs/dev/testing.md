@@ -88,16 +88,19 @@ game exceptions that otherwise reach only Player.log; `KNOWN_ERRORS` in
 Run the executable directly, with no arguments. `steam://` refuses this
 family-shared copy ("no license"), and the game pops a dialog for Unity
 arguments; both look like a hang. Doorstop's own `--doorstop-*` arguments,
-which r2modman passes, do not (2026-09-30: title screen in 15 s). `harness_env.ensure_no_steam_relaunch()`
+which r2modman passes, do not. `harness_env.ensure_no_steam_relaunch()`
 writes `steam_appid.txt` (1629520) so Steam's DRM stub does not relaunch the
 process under a new PID.
 
-Start it with `release_e2e.launch_game()`, which every tool uses: that Steam
+Start it with `release_e2e.launch_game()`, which every tool uses except
+`offline_test.py`, `offline-reconnect-test.py` and `repro-trap-freeze.py`
+(they start the exe themselves): that Steam
 guard, then the DevTools session `mute` as its first command, so a test never
-plays sound on droha's speakers (droha, 2026-09-28: "you should be muting when
-you're testing in the background"). The session mute ends with the game;
-never set the `MuteAudio` config for this, which once outlived a test and
-silenced droha's own play. DevTools `unmute` for a hand test played with sound.
+plays sound in the background. The session mute ends with the game. The
+`MuteAudio` config outlives the game, so a tool that sets it
+(`release_e2e.write_devtools_config`) resets it when the tool exits, and the
+hand-test tools set it off. DevTools `unmute` for a hand test played with
+sound.
 
 `tools/deploy.sh` closes the game before copying, because Windows will not
 overwrite a loaded DLL and the build would otherwise leave the old plugin in
@@ -172,20 +175,18 @@ It needs the hand-test server with a seed holding every ability, and starts the
 game itself. Results: `testserver/logs/lock-roundtrip/results.jsonl`. Every fix
 below was seen to fail the probe when undone (17 of 17 that it can see).
 
-The whole sweep on 2026-09-30 (0.4.4 plus the audit's fixes): 115 configs
-passed, 12 to review, 9 failed, 1 skipped (TrickOrTidy_Bones' control).
-- Known, and the same as before the 0.4.2 fixes: Mirror's candle, Ghost
-  Cat's cats, Tupperware Tower's colliders (hand tests say its flags hold),
-  Robots' two containers inside robots. Seed Pods and Clover's intro tint
-  passes since fix 22 (2026-10-01).
-- Trim Plant's leaves and DLC2 Bells' three compartment bells, first seen
-  on this sweep, were settled by droha's hand test (2026-09-30), as was
-  DLC2 Pizza, the only Distributing level. Each was grey and would not
+The whole sweep before fix 22: 115 configs passed, 12 to review, 9 failed,
+1 skipped (TrickOrTidy_Bones' control).
+- Known: Mirror's candle, Ghost Cat's cats, Tupperware Tower's colliders
+  (hand tests say its flags hold), Robots' two containers inside robots.
+  Seed Pods and Clover's intro tint passes since fix 22.
+- Trim Plant's leaves and DLC2 Bells' three compartment bells were settled
+  by hand test, as was DLC2 Pizza, the only Distributing level. Each was grey and would not
   move with its abilities withheld, and moved and finished with them given
   back. So "collider still on" there is the probe's alarm, not a leak: the
   lock's interaction flags hold the piece, as on Tupperware Tower.
 
-### The fixes it guards (2026-09-25 to 27)
+### The fixes it guards
 
 | # | Fix | Found on | Probe check |
 |---|---|---|---|
@@ -215,9 +216,9 @@ passed, 12 to review, 9 failed, 1 skipped (TrickOrTidy_Bones' control).
 
 The hand checks behind these (collider-back-on levels, second colliders,
 pieces the game keeps fixed, Radial Dance Party, Fruit Stickers) were all
-answered on 2026-09-27; `history/manual-lock-test.md` keeps each answer. Fruit Stickers is
-still worth a minute of sticking and peeling each release. The visual-only
-cases seen and not fixed are in `backlog.md`.
+answered; `history/manual-lock-test.md` keeps each answer. Fruit Stickers is
+still worth a minute of sticking and peeling each release. The cases left
+unfixed are listed above under Known.
 
 ## Hint Pages
 
@@ -248,7 +249,7 @@ file records paid pages as `"slot:page"` keys.
   on the same colour. DevTools `watch:<s>` prints the camera and the level's
   colour fields, `menubg` the pause screen, `sections` the track.
 - A Background Reset Token is spent from the pause menu's Reset Background
-  entry (its count beside it). Checked 2026-09-27: the level, camera and pause
+  entry (its count beside it). Checked in game: the level, camera and pause
   screen come back to their own colours; with no token, or nothing to undo, it
   refuses and spends nothing; the reset survives a relaunch; the next trap
   paints again. The camera is restored to the level's `ActiveBackgroundColor`,
@@ -278,8 +279,7 @@ anywhere else it misses. When it goes off is Core `TrapTiming`: a finished
 puzzle misses until something launches it again (the retry panel's restart
 included), however long its exit or the panel lasts, and so do the credits;
 `tools/probe-trap-window.py` checks a settled puzzle, a load, a straight-on
-finish, the panel, the four levels' own cats and the credits in game (9 of 9,
-2026-09-30).
+finish, the panel, the four levels' own cats and the credits in game.
 
 Two harness rules from this feature: position alone is not evidence (a piece
 at the right coordinates can be attached to the wrong thing), and test the path
@@ -292,13 +292,13 @@ a player takes, not a shortcut that skips it.
   waiting on items`. After a puzzle it is the game's own post-level Level
   Select (`navigation: the level select is up`); Play is already on the title
   and presses its Levels. Checked
-  2026-09-28 on seeds of 10 puzzles in one pack, every location but the
+  on seeds of 10 puzzles in one pack, every location but the
   targets' sent from the server (`/send_location`) and the later targets held
   back with DevTools `revoke:`: two hand-made puzzles in a row, a generator
   and a DLC1 puzzle each landed on the track with its Close button, no title
   under it (`menus`), and the next card launched from it with one live level
   (`livelevels`).
-  Checked 2026-09-29 on the kinds that were not, every location sent first
+  Also checked on the kinds that were not, every location sent first
   and each target forced:
   - a holiday puzzle (GoodTidings Wreath);
   - a DLC2 hand-made puzzle (Pressed Leaves);
@@ -318,16 +318,16 @@ a player takes, not a shortcut that skips it.
   asked for the running level ... left as asked`; Core `LaunchRequest`).
   Every launch line says what the caller asked (`asked index=.. forceReload=..
   seed=..`). A reload the game means passes forceReload and keeps the slot's
-  seed, as measured 2026-10-01 on DLC2 Water Glasses, slot 5, seed 1975104794:
+  seed, as measured on DLC2 Water Glasses, slot 5, seed 1975104794:
   - a Cat Trap's reset asks index 1209 with forceReload;
   - Retry sends the empty call first, then index 1209 with forceReload;
   - the panel's Next goes on to the next slot, one live level, no relaunch.
 - The retry panel's Retry Button (DevTools `press:Retry Button`) relaunches
   the same slot with its own seed: Pencils (Randomized) with one of two
-  solutions found, slot 0, seed 1165097864 both times (2026-09-30).
+  solutions found, slot 0, seed 1165097864 both times.
 - A finished run puzzle with nothing left to find moves on without showing the
-  retry panel; one with solutions left shows it. Generators too, since
-  2026-10-01: one ending for every run level (Core `AfterPuzzleRoute`).
+  retry panel; one with solutions left shows it. Generators too:
+  one ending for every run level (Core `AfterPuzzleRoute`).
   DevTools `trace:RetryMenu.ShowMenu,RetryMenu.NextLevel` shows the route.
 - No run puzzle goes to the Daily Tidy page. The game decides that page in
   `LevelManager.OnLevelCompleteTweenOutComplete`, which every way out of a

@@ -7,15 +7,18 @@ three files, and getting only two of them is worse than getting none:
     alttl.apworld                    the world, for whoever generates the seed
     A Little to the Left.yaml        a player template to edit
 
-The third is easy to leave out and the one most often asked for. cw4 settled
-on the same three and calls it the convention for BepInEx Archipelago mods.
+The third is easy to leave out and the one most often asked for. These three
+are the convention for BepInEx Archipelago mods (cw4 ships the same).
+
+It also writes the Thunderstore package to <out>/thunderstore/ (uploaded by
+hand, not a GitHub asset), removes older ALTTLArchipelago-*.zip files from
+<out>, and finishes by running tools/check-release-assets.py on the result.
 
 WHAT THIS REFUSES TO DO, and why each refusal exists:
 
 - **Build when the version numbers disagree.** The mod and the apworld ship
   together, so a version is only useful if it names one code state on both
-  sides. tools/check-version.py exists because they drifted to 0.1.0 / 0.1.0 /
-  0.3.0 in a single session; running it here is what stops that shipping.
+  sides; tools/check-version.py checks that they agree.
 - **Ship a file it was not expecting.** The plugin folder is next to the
   game's interop assemblies, which are derived from the game and must never be
   redistributed. So the contents are an ALLOWLIST, and anything else in the
@@ -148,7 +151,7 @@ def write_plugin_zip(out: pathlib.Path, version: str,
 #: The Thunderstore package: the same plugin files, with a manifest, the icon
 #: and README from thunderstore/ and the changelog, all at the zip root, where
 #: r2modman expects them (it installs them into BepInEx/plugins/<Team>-<Name>/).
-#: The package name cannot change after the first upload (droha, 2026-09-30).
+#: The package name cannot change after the first upload.
 THUNDERSTORE = ROOT / "thunderstore"
 TS_NAME = "A_Little_to_the_Left_Archipelago"
 TS_DESCRIPTION = ("Archipelago multiworld randomizer for A Little to the Left. "
@@ -159,7 +162,7 @@ TS_WEBSITE = "https://github.com/drohack/alttl-archipelago"
 TS_DEPENDENCIES = ["BepInEx-BepInExPack_IL2CPP-6.0.755"]
 TS_REQUIRED = ("manifest.json", "icon.png", "README.md")
 #: Thunderstore refuses a README.md or CHANGELOG.md longer than this (its
-#: upload form, 2026-10-02: "CHANGELOG.md is too long, max: 100000").
+#: upload form: "CHANGELOG.md is too long, max: 100000").
 TS_TEXT_LIMIT = 100_000
 
 
@@ -312,21 +315,18 @@ def main() -> int:
                         help="package the Release output already on disk")
     args = parser.parse_args()
 
-    # The version gate runs BEFORE anything is created. It used to run after
-    # out.mkdir(), so a refused package still left an empty dist/ behind -
-    # harmless, but it makes "did this build?" answerable only by reading the
-    # output rather than by looking at the folder.
+    # The version gate runs BEFORE anything is created, so a refused package
+    # leaves no empty dist/ behind.
     print("[1/5] checking the version is consistent", flush=True)
     version = check_versions()
 
     out = (ROOT / args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
 
-    # LAST RELEASE'S ZIP GOES FIRST. The output folder accumulates: the zip is
-    # named for its version, so building 0.3.3 beside 0.3.2 leaves two, and
-    # then "the mod zip" is ambiguous - which is precisely what release_e2e
-    # cannot resolve and what check-release-assets.py refuses. Found by that
-    # refusal on its first real use, which is the checker earning its place.
+    # LAST RELEASE'S ZIP GOES FIRST. The zip is named for its version, so a
+    # new version built beside an old one leaves two, and then "the mod zip"
+    # is ambiguous - which release_e2e cannot resolve and
+    # check-release-assets.py refuses.
     #
     # Only OUR zips, only in the top level, and only other versions - a rerun
     # of the same version simply overwrites.
@@ -358,8 +358,7 @@ def main() -> int:
         print(f"  {path.name:<34} {size:>9,} bytes", flush=True)
     # THE ARTIFACTS, NOT THE INPUTS. Everything above this line inspects the
     # build directory and the sources; this is the only step that opens the
-    # three files a player downloads. The .apworld shipped for three releases
-    # with an unreadable manifest precisely because nothing did.
+    # three files a player downloads.
     print("", flush=True)
     print("[5/5] checking the shipped files", flush=True)
     rc = subprocess.run(

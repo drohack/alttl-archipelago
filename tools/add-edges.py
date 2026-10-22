@@ -4,16 +4,15 @@
     py -3.13 tools/add-edges.py <plan.json> --write
 
 The plan is a list of {levelId, controller, dependsOn, why}. `why` is required
-and is not decoration: every edge in this file is a claim about what a player
-must do first, and the ones that were added without a recorded reason are
-exactly the ones that later turned out to be wrong.
+and is printed with each edge: every edge in this file is a claim about what a
+player must do first, and an edge with no recorded reason cannot be reviewed.
 
-DIRECTION MATTERS MORE THAN ANYTHING ELSE HERE. Adding an edge TIGHTENS a
-requirement, and a requirement that asks for too much only makes a card look
-busier. Removing one loosens it, and a requirement that asks for too little
-lets the generator put progression somewhere a player cannot reach - which
-ended a run on 2026-09-21. So this tool only ADDS. Taking an edge out is a
-hand edit, on purpose, so that it cannot happen in a batch.
+Direction matters most here. Adding an edge TIGHTENS a requirement, and a
+requirement that asks for too much only makes a card look busier. Removing one
+loosens it, and a requirement that asks for too little lets the generator put
+progression somewhere a player cannot reach, which softlocks the seed. So this
+tool only ADDS. Taking an edge out is a hand edit, on purpose, so that it
+cannot happen in a batch.
 
 After writing, regenerate the exported names:
 

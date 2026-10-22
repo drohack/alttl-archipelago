@@ -9,10 +9,7 @@ namespace ALTTLArchipelago.Core;
 /// scratch makes a replay a no-op instead of a corruption.
 ///
 /// The counting is here rather than in the plugin because it is pure: a list of
-/// strings and an ability catalogue in, six numbers out. It used to live beside
-/// the Unity code and had no tests, and that is where the reconnect doubling
-/// hid - the counting was always right, and the LIST it was given was wrong.
-/// A test can now state both halves.
+/// strings and an ability catalogue in, counts out, so a test can state it.
 /// </summary>
 public sealed class InventoryCounts
 {
@@ -30,9 +27,10 @@ public sealed class InventoryCounts
     /// <summary>
     /// Background Change Traps received, counted rather than reacted to.
     ///
-    /// The count IS the state: the colour shown is
-    /// catalogue[count % catalogue.Count], so it is a pure function of how
-    /// many have arrived. That is what makes a reconnect harmless - the server
+    /// The count IS the state: the colour shown is a function of how many
+    /// have arrived since the last Background Reset Token was spent
+    /// (Backgrounds.ColourFor over BackgroundResets.EffectiveTraps). That is
+    /// what makes a reconnect harmless - the server
     /// replays the whole list, and a handler that stepped the palette forward
     /// on each arrival would walk it forward again on every login, landing the
     /// player on a different colour every time they started the game.
@@ -72,8 +70,7 @@ public sealed class InventoryCounts
     /// <paramref name="isAbility"/> is asked rather than a second name table
     /// being kept here, so there is nothing to fall out of step with the
     /// generator. Anything matching neither a known item nor an ability is
-    /// unrecognised and changes nothing - which used to be where the whole
-    /// filler pool landed, back when filler was three names with no code.
+    /// unrecognised and changes nothing.
     /// </summary>
     public static InventoryCounts From(
         IEnumerable<string> received, Func<string, bool>? isAbility = null)
@@ -88,14 +85,15 @@ public sealed class InventoryCounts
             if (string.IsNullOrEmpty(name)) continue;
 
             // Exact matches against ItemNames, which is pinned against the
-            // generator's own table. Prefix matching is what let "Puzzle Pack"
-            // look plausible while never matching "Progressive Puzzle Pack".
+            // generator's own table. Not prefix matching, under which a wrong
+            // name like "Puzzle Pack" can look plausible and never match.
             if (name == ItemNames.Pack) packs++;
             else if (name == ItemNames.Credits) credits = true;
             else if (name == ItemNames.Skip) skips++;
             else if (name == ItemNames.CatTrap) traps++;
-            // Recognised so it never reaches the ability check; nothing
-            // counts it, the credits gate reads the server's own tally.
+            // Recognised so it never reaches the ability check. Nothing
+            // counts it: the credits gate counts the collected Beaten events
+            // (CheckRouter.BeatenCount).
             else if (name == ItemNames.BeatenToken) continue;
             else if (name == ItemNames.HintPage) hintPages++;
             else if (name == ItemNames.BackgroundTrap) backgrounds++;

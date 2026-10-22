@@ -141,10 +141,7 @@ public class SlotProgressTests
             "every card in the opening is locked, so the run cannot start");
     }
 
-    // THE FIFTH STATE. droha finished Candy Canes and its card stayed solid
-    // red, identical to a card never opened, because everything it had left
-    // needed Ordering. The badge was right about reachability and silent
-    // about history.
+    // THE FIFTH STATE, Beaten (why it is not Locked: SlotStatus.Beaten).
 
     [Fact]
     public void ABeatenCardThatStillOwesUnreachableChecksIsNotLocked()

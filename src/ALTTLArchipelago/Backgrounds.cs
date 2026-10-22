@@ -6,28 +6,23 @@ using UnityEngine;
 namespace ALTTLArchipelago;
 
 /// <summary>
-/// Filler that actually changes something you can see.
+/// What a Background Change Trap does: recolour the backdrops.
 ///
-/// Three quarters of a default seed used to pay out in Title Theme, Colour
-/// Scheme and Daily Badge - three names with no code behind them at all. The
-/// Background Change Trap replaces them, and it recolours all three backdrops
-/// the player ever looks at: the puzzle, the pause screen and the level select
-/// track.
+/// The Background Change Trap recolours all three backdrops the player ever
+/// looks at: the puzzle, the pause screen and the level select track. One
+/// item for all three screens.
 ///
-/// ONE ITEM, NOT TWO. This shipped as "Level Background" and "Menu Background",
-/// which were separate items doing the same job on different screens and left
-/// the level select untouched. A TRAP because a backdrop drawn from the game's
-/// palette can land close to the colour of the pieces in front of it - Legible
-/// below fights that where it can, and where it cannot the puzzle gets harder
-/// to read, which droha decided was funny rather than broken.
+/// A TRAP because a backdrop drawn from the game's palette can land close to
+/// the colour of the pieces in front of it - Legible below fights that where
+/// it can, and where it cannot the puzzle gets harder to read, which is part
+/// of the trap.
 ///
 /// THE COLOUR IS A FUNCTION OF THE COUNT, not a reaction to an arrival, and
 /// that is the whole design. Archipelago replays the entire item list on every
 /// connect, so a handler that stepped the palette forward when an item landed
 /// would step it forward again on every login, and the player would find a
 /// different colour every time they started the game. Indexing by how many
-/// have arrived makes a replay land exactly where it already was. It is the
-/// same rule that fixed the pack-doubling bug, applied before it could bite.
+/// have arrived makes a replay land exactly where it already was.
 /// </summary>
 internal static class Backgrounds
 {
@@ -54,16 +49,7 @@ internal static class Backgrounds
 
                 // levelColorSchemes rather than the BackgroundColors property
                 // that wraps it - one layer fewer, and BackgroundColors is
-                // recomputed on every access. Both work; measured.
-                //
-                // Worth recording what did NOT go wrong here, because it cost
-                // an hour: reading the palette appeared to fail with "Index was
-                // outside the bounds of the array" on element zero, through
-                // four different access paths, while Length and Count both
-                // reported 10. None of the indexers was at fault. The throw
-                // came from ColorUtility.ToHtmlStringRGB in the LOGGING, and
-                // interop reported it as an array bounds error. Do not read an
-                // exception's text as naming the call that raised it.
+                // recomputed on every access. Both work.
                 var schemes = data.levelColorSchemes;
                 if (schemes == null || schemes.Length == 0) continue;
 
@@ -160,12 +146,8 @@ internal static class Backgrounds
             var controllers = level?.objectControllers;
             if (controllers == null) return found;
 
-            // Reached through objectControllers rather than off the Level
-            // itself. Level is only ever used for FIELD access anywhere in this
-            // codebase - backgroundColor and objectControllers - so whether it
-            // is a Component at all is unverified, and GetComponentsInChildren
-            // on it would be a guess that fails at COMPILE time. An
-            // ObjectController is known to be one: Checks reads oc.gameObject.
+            // Reached through objectControllers rather than the whole Level,
+            // so only the pieces' own renderers are read.
             for (int i = 0; i < controllers.Count && found.Count < 200; i++)
             {
                 var oc = controllers[i];
@@ -190,7 +172,7 @@ internal static class Backgrounds
     /// <summary>
     /// Step past a palette entry the pieces would vanish into.
     ///
-    /// The bug this fixes: ColourFor takes backgroundColor OUT of one of the
+    /// Why: ColourFor takes backgroundColor OUT of one of the
     /// game's LevelColorSchemes and applies it to a level the scheme was never
     /// paired with. The game's own schemes keep a background away from the
     /// colours of the pieces in front of it; indexing the palette by a received
@@ -353,9 +335,9 @@ internal static class Backgrounds
         // Tick stops painting at a count of 0 but does not undo the last
         // write, so the camera is given the level's own colour once, here -
         // ActiveBackgroundColor, the one the game paints from. It is NOT the
-        // BackgroundColor field: measured 2026-09-27 on Microscope (DevTools
-        // watch), the field held the prefab's 0.208,0.247,0.282 while Active
-        // and the camera held the randomized scheme's 0.592,0.655,0.702.
+        // BackgroundColor field: on Microscope (DevTools watch) the field
+        // holds the prefab's 0.208,0.247,0.282 while Active and the camera
+        // hold the randomized scheme's 0.592,0.655,0.702.
         try
         {
             var li = GameManager.Instance?.levelManager?.ActiveLevelInterface;
@@ -378,15 +360,13 @@ internal static class Backgrounds
     /// Paint the level.
     ///
     /// Called from Checks.EnterSlot and from Inventory.Apply, NOT from a
-    /// postfix on LevelManager.StartLevel - that was the first attempt and it
-    /// silently lost. The level's own setup runs after StartLevel returns and
-    /// writes the camera from its own colour, so ours was overwritten a
-    /// fraction of a second later, with a perfectly healthy log and a stock
-    /// backdrop on screen.
+    /// postfix on LevelManager.StartLevel: the level's own setup runs after
+    /// StartLevel returns and writes the camera from its own colour,
+    /// overwriting ours.
     ///
-    /// Written once per level start rather than polled per frame: the game
-    /// only sets the backdrop when a level loads, so there is nothing to fight
-    /// for the rest of the puzzle.
+    /// Written at level start and on every inventory recount, not polled per
+    /// frame: the game sets these two fields when a level loads. The camera,
+    /// which the game repaints later, is held by Tick.
     /// </summary>
     internal static void ApplyToLevel()
     {
@@ -437,37 +417,27 @@ internal static class Backgrounds
     /// <summary>
     /// Hold the backdrop at the colour the player has earned.
     ///
-    /// A per-frame check rather than a one-shot write, and it took three
-    /// attempts to accept that. A postfix on LevelManager.StartLevel lost, and
-    /// so did a call from Checks.EnterSlot: in both cases
-    /// LevelInterface.BackgroundColor read back correctly afterwards while
+    /// A per-frame check rather than a one-shot write. After ApplyToLevel,
+    /// LevelInterface.BackgroundColor reads back correctly while
     /// Camera.main.backgroundColor - the thing that actually renders - still
-    /// held the level's own colour. The game paints the camera somewhere later
-    /// in level setup than either hook, and chasing the exact moment is a
-    /// worse bet than simply outlasting it.
+    /// holds the level's own colour: the game paints the camera later in
+    /// level setup, and outlasting it is a better bet than chasing the exact
+    /// moment.
     ///
     /// The cost is one Color comparison per frame, and only while a run is on
     /// and the player holds a Background Change Trap. The write happens on the
-    /// handful of frames where the game has just overwritten us. That is a
-    /// fair price for a feature that otherwise silently does nothing.
+    /// handful of frames where the game has just overwritten us.
     ///
-    /// EXCEPT WHILE THE GAME IS TRANSITIONING, which is the difference
-    /// between outlasting the game and fighting it. A transition ANIMATES the
-    /// backdrop, so it writes a new colour every frame - and a per-frame
-    /// write of our own on top of that is two things arguing sixty times a
-    /// second. The player sees the result as a flicker: droha, on taking a
-    /// Background Change Trap as a level finished, "the background started
-    /// kind of strobing/shifting between multiple colors".
+    /// EXCEPT WHILE THE GAME IS TRANSITIONING. A transition ANIMATES the
+    /// backdrop, writing a new colour every frame, and a per-frame write of
+    /// our own on top of that shows as a flicker. The colour the game is
+    /// animating towards is about to be overwritten anyway, so one write after
+    /// the transition ends is enough.
     ///
-    /// So wait for it to settle. The colour the game is animating towards is
-    /// about to be overwritten anyway, and one write after the transition
-    /// ends is all this ever needed.
-    ///
-    /// NOT REPLACEABLE BY AN EVENT, measured 2026-09-23 across the gate logs:
-    /// on some levels (TupperwareTower once solved) the game writes the camera
-    /// itself every frame, and this logged 105 to 145 repaints a second for
-    /// the rest of the level. Holding the colour there takes a write per
-    /// frame, so LevelTransitionInComplete alone would lose it.
+    /// NOT REPLACEABLE BY AN EVENT: on some levels (TupperwareTower once
+    /// solved) the game writes the camera itself every frame for the rest of
+    /// the level. Holding the colour there takes a write per frame, so
+    /// LevelTransitionInComplete alone would lose it.
     /// </summary>
     internal static void Tick()
     {
@@ -481,10 +451,9 @@ internal static class Backgrounds
                 return;
             }
 
-            // The credits paint their own camera as they roll: holding a
-            // trap's colour there was a write a frame (123 in the few seconds
-            // before the DLC gate's credits were reset, 2026-09-29). They are
-            // the run's ending, not a puzzle, so they keep the game's colours.
+            // The credits paint their own camera as they roll, so holding a
+            // trap's colour there would be a write a frame. They are the run's
+            // ending, not a puzzle, so they keep the game's colours.
             if (active != null && active.IsCredits) return;
 
             var wanted = ForLevel();
@@ -512,9 +481,7 @@ internal static class Backgrounds
     ///
     /// The per-frame poll is only defensible if it is quiet once a level has
     /// settled - one or two writes as the level finishes painting itself, and
-    /// then nothing. droha asked the fair question ("I don't know if I like
-    /// changing background colors every tick, that seems overkill?") and the
-    /// honest answer needed a number rather than an argument.
+    /// then nothing. This count shows whether it is.
     ///
     /// A count per second rather than a line per write: if this ever IS
     /// fighting something, a line per write is sixty a second and the log

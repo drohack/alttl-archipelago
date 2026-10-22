@@ -11,27 +11,24 @@ namespace ALTTLArchipelago.Core;
 /// controller that is scenery or a camera aid registers like any other and can
 /// even report itself solved, but there is nothing to check.
 ///
-/// MEASURED ACROSS THE WHOLE TABLE rather than judged by name. Counting every
-/// controller type against whether any level makes a location of it gives
-/// exactly one type that never does:
+/// ONLY PANNABLES IS SKIPPED BY TYPE. The exporter leaves it out of every
+/// level's controller groups (AbilityClasses.NotPuzzles), so no level makes a
+/// location of it. Other controllers that never carry one (every
+/// DrawerController, for one) are marked notALocation per controller in
+/// levels.json, reach the mod as SlotData.NotLocations, and are skipped before
+/// this check is asked. A type belongs here only when it joins
+/// AbilityClasses.NotPuzzles too. To see which types no level scores:
 ///
-///     Pannables        12 occurrences, 0 locations
+///     for each level, for each controller, is controller.name in any of
+///     names.json levels[level].parts[*].members?
 ///
-/// Every other type of the thirty-nine scores at least once, so this list is
-/// one entry long on purpose and should stay that way unless the same count
-/// says otherwise. Re-run it before adding to this:
-///
-///     for each level, for each controller, is controller.name in names.parts?
-///
-/// WHAT GOES WRONG WITHOUT IT. The mod reported a CONTROLLER MISMATCH on every
+/// WHAT GOES WRONG WITHOUT IT. The mod reports a CONTROLLER MISMATCH on every
 /// level holding one, which reads as "the logic and the game disagree about
-/// what is solvable" - the loudest warning this codebase has, permanently on,
-/// for a type that was never meant to be solvable. And the release harness
-/// dutifully tried to force-solve it: SetSolved succeeded, dispatching the
-/// solved event through the game's own handler threw ArgumentOutOfRange, the
-/// controller stayed unsolved, and the level burned every retry and was
-/// declared unfinishable. Desktop Computer stalled the 0.3.2 gate at 7 of 8
-/// that way.
+/// what is solvable" - for a type that was never meant to be solvable. And the
+/// release harness tries to force-solve it: SetSolved succeeds, dispatching
+/// the solved event through the game's own handler throws ArgumentOutOfRange,
+/// the controller stays unsolved, and the level burns every retry and is
+/// declared unfinishable (Desktop Computer, for one).
 /// </summary>
 public static class ControllerTypes
 {

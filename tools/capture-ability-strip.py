@@ -11,18 +11,16 @@ which wraps the strip to a third row of one. The count is not fixed anywhere
 in this script - see _abilities() - so point it at whichever seed you mean to
 photograph.
 
-WHY A REAL GAME AND NOT A COMPOSITE. The icons are PNGs in the mod and
-it would be a five-minute job to paste them onto a canvas in two rows. That
-picture would be a drawing OF the feature rather than the feature, and it
-would go stale the first time a layout constant moved without anyone noticing.
-This drives the actual game, so what lands in docs/images is what a player
-sees.
+WHY A REAL GAME AND NOT A COMPOSITE. Pasting the mod's icon PNGs onto a
+canvas would be a drawing OF the feature, and it would go stale the first
+time a layout constant moved. This drives the actual game, so what lands in
+docs/images is what a player sees.
 
 ONE LAUNCH, TWO STATES. The server is started here with stdin held open, so
-the twelve abilities can be cheated in between the two shots without
-restarting anything. The locked shot has to come first - there is no way to
-un-send an item - which is why the room's save file is moved aside on the way
-in and put back on the way out.
+the abilities can be cheated in between the two shots without restarting
+anything. The locked shot has to come first - there is no way to un-send an
+item - which is why the room's save file is moved aside on the way in and put
+back on the way out.
 
 FULL FRAMES, CROPPED SEPARATELY. This saves whole screenshots and stops; the
 crop is measured from the picture afterwards by crop-ability-strip.py, so the
@@ -30,9 +28,9 @@ framing can be redone without launching the game again.
 
 --scale=N renders each frame at N times the window size (DevTools
 `shot:<path>|N`). Not for the README: a supersized shot of the level select
-draws its opening zoom art even after the screen has loaded (2026-09-30), so
-the README's are 1x frames of a 1920x1080 window. A 4K window is not the way
-either: on a smaller monitor the mod's display guard puts it back.
+draws its opening zoom art even after the screen has loaded, so the README's
+are 1x frames of a 1920x1080 window. A 4K window is not the way either: on a
+smaller monitor the mod's display guard puts it back.
 
 Run it with the game closed:
 
@@ -63,17 +61,15 @@ SLOT = "droha"
 PORT = 38281
 
 def _abilities():
-    """The base twelve, then any DLC ones, read rather than retyped.
+    """The DLC abilities, then the base twelve, read from abilities.json.
 
-    This was a hardcoded list of twelve until the DLCs landed a thirteenth
-    (Distributing, from DLC2's Pizza). A literal list silently photographs a
-    stale strip: the shot still comes out, it just leaves the new ability dim
-    forever and nobody looking at the picture can tell.
+    Read rather than retyped: a literal list would silently photograph a
+    stale strip, leaving a new ability dim with nothing in the picture to
+    show it.
 
     ORDER MATTERS, and not for looks. The wait below is for the LAST item to
-    arrive, so the last name has to be one the slot certainly has. DLC
-    abilities go first and the base twelve last, which keeps a no-DLC seed
-    waiting on exactly the item it waited on before.
+    arrive, so the last name has to be one the slot certainly has: DLC
+    abilities go first and the base twelve last.
     """
     import json
     path = os.path.join(ROOT, "apworld", "alttl", "data", "abilities.json")
@@ -159,9 +155,7 @@ def to_level_select(log, step):
     menu:levels once is not enough. The mod rebuilds the title screen after
     the connection lands - Archipelago button, hidden Daily Tidy, hidden
     Archive - and a navigation issued into the middle of that is undone by the
-    rebuild finishing. The first run of this script photographed the title
-    screen for exactly that reason, having logged "on the level select" on no
-    evidence but its own optimism.
+    rebuild finishing.
 
     So ask. `state` reports the live gameState, and Levels_GameState is the
     only answer that means the strip is on screen.
@@ -175,7 +169,7 @@ def to_level_select(log, step):
             say(step, f"on the level select after {attempt} attempt(s)")
             # The level select opens zoomed into a card's art and pulls back
             # to the track, and nothing logs the end: still zoomed at 8 s,
-            # loaded at 18 s (2026-09-30).
+            # loaded at 18 s.
             time.sleep(20.0)
             return
         where = text.split("gameState=", 1)[1].split(",")[0].strip()
@@ -216,9 +210,7 @@ def shoot(name, step, scale=1):
 def main():
     # Absolute, always: MultiServer is started with cwd=Archipelago, so a
     # relative path given on the command line resolves somewhere else and the
-    # server dies before it binds. newest_zip() already returns absolute, so
-    # this only ever bit a hand-passed argument - which is the normal way to
-    # use this script.
+    # server dies before it binds. newest_zip() already returns absolute.
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     scale = int(next((a.split("=", 1)[1] for a in sys.argv[1:]
                       if a.startswith("--scale=")), "1"))
@@ -257,7 +249,7 @@ def main():
             # closed port immediately, prints "no server at launch", and
             # RESUMES AN OLD OFFLINE ROOM instead. That failure is quiet: the
             # game comes up, plays, and shows a stale strip, and the only
-            # sign is that "connected" never appears. Measured 2026-09-18.
+            # sign is that "connected" never appears.
             for _ in range(60):
                 with socket.socket() as s:
                     s.settimeout(0.5)
@@ -275,15 +267,15 @@ def main():
             release_e2e.launch_game()
             text = log.wait(["connected. ", "Archipelago refused"], 180, 3,
                             "the mod to connect")
-            # The rebuild that follows the connection is what undid the first
-            # attempt's navigation. Wait for its last line before moving.
+            # The title rebuild that follows the connection undoes a
+            # navigation issued during it. Wait for its last line before
+            # moving.
             #
             # CHECK THE TEXT ALREADY READ FIRST. log.wait returns everything
             # it consumed, and on a fast connect the overlay line arrives
             # inside that same chunk - waiting again then blocks for the full
-            # sixty seconds on a line that has already gone past. This is the
-            # "a line you care about can be eaten by an unrelated wait" trap
-            # that release-testing.md records; it cost a run on 2026-09-18.
+            # sixty seconds on a line that has already gone past (see
+            # release-testing.md, a line eaten by an unrelated wait).
             if "toasts: overlay ready" not in text:
                 log.wait(["toasts: overlay ready"], 60, 3,
                          "the title to settle")
@@ -301,7 +293,7 @@ def main():
 
             log.wait([f"received item: {ABILITIES[-1]}"], 90, 7,
                      "the abilities to arrive")
-            time.sleep(4.0)          # the strip repaints on a one-second poll
+            time.sleep(4.0)          # the strip repaints on a half-second poll
             say(7, "abilities arrived")
 
             shoot("ability-strip-held", 8, scale)

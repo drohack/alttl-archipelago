@@ -10,12 +10,10 @@ namespace ALTTLArchipelago;
 /// "- 1/15 (7%)".
 ///
 /// The game writes it in LevelSelect.SetMenuDetails from the section's
-/// LevelsCompletionInfo, counted from the levels' save rows - the source the
-/// cards' art, the overview strip and the complete screen's stars were taken
-/// off one by one in 0.4.0 to 0.4.4. Generators record no solution in the
-/// save, and a location the server sends or a Skip releases never reaches it,
-/// so a pack of finished generators read "0/15 (0%)" with every card starred
-/// (2026-09-29), beside a Collect Stars goal counting the run's own.
+/// LevelsCompletionInfo, counted from the levels' save rows. Generators
+/// record no solution in the save, and a location the server sends or a Skip
+/// releases never reaches it, so a pack of finished generators would read
+/// "0/15 (0%)" with every card starred.
 ///
 /// Rewritten here from the run: each slot's hover stars (Core
 /// CheckRouter.StarsOf), in the game's format (CompletionText). After every
@@ -25,7 +23,7 @@ namespace ALTTLArchipelago;
 [HarmonyPatch]
 internal static class SectionStars
 {
-    /// <summary>The count's label, under the section title (DevTools uitree, 2026-09-30).</summary>
+    /// <summary>The count's label, under the section title (DevTools uitree).</summary>
     private const string LabelPath = "Header/Details Layout/Completion";
 
     [HarmonyPatch(typeof(LevelSelect), nameof(LevelSelect.SetMenuDetails))]

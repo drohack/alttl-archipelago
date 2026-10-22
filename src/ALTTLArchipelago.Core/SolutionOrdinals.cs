@@ -7,8 +7,8 @@ namespace ALTTLArchipelago.Core;
 ///
 /// This class only keeps that list. Which location an id files is decided by
 /// CheckRouter.ForEnding: a level with a measured ending table files the ending
-/// the id names, and only a generated puzzle, whose endings change with its
-/// layout, falls back to "the Nth distinct id files Solution N".
+/// the id names, and only a level with no table falls back to "the Nth
+/// distinct id files Solution N".
 ///
 /// Distinct matters. A player can complete the same arrangement repeatedly -
 /// leave the level, come back, solve it the same way - and that is not a new
@@ -62,13 +62,11 @@ public sealed class SolutionOrdinals
     /// WITHOUT THIS THE ORDINALS RESTART AT 1 EVERY LAUNCH, AND CHECKS ARE LOST.
     ///
     /// The order found is what CheckRouter.ForEnding picks the location from
-    /// (on a generated puzzle the first new arrangement files "Solution 1",
-    /// the second "Solution 2"). That list lived
-    /// only in memory, so closing the game reset it. droha found all three
-    /// arrangements of Snow Globes, the game recorded 3 of 3 - and the server
-    /// had exactly one check, because each session re-filed "Solution 1", a
-    /// location already collected. Two checks silently went nowhere and the
-    /// card sat green with nothing obvious left to do.
+    /// for an id the ending table does not name (an ending nobody had seen
+    /// when it was measured, or a forced or skipped completion) and on a level
+    /// with no table: each takes the first ending the ids found before it left
+    /// free. Held only in memory, each session would start that list empty
+    /// and could file an ending already collected instead of a new one.
     ///
     /// The game's own save is the right source: it stores the solutionId of
     /// every arrangement found, per level, which is precisely the list this

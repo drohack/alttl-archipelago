@@ -30,10 +30,11 @@ class PuzzleCount(Range):
 
     THE DEFAULT IS 70, NOT 79, AND THAT IS ABOUT THE LEVEL SELECT. The game
     lays out one dot per card along the bottom of that screen, sized for its
-    own widest campaign - about 85. A run adds a pack divider between blocks,
-    so 79 puzzles builds 92 cards and the strip runs off the edge of the
-    screen. 70 puzzles at the default pack size is 70 + 13 dividers + the
-    credits = 84, which fits. Turn it up if you want the whole game; the strip
+    own widest campaign - about 85. A run adds a pack divider before every
+    block after the first and before the credits, so 79 puzzles builds 94
+    cards and the strip runs off the edge of the screen. 70 puzzles at the
+    default pack size is 70 + 14 dividers + the credits = 85, which fits.
+    Turn it up if you want the whole game; the strip
     scales itself down past that, it just gets smaller.
     """
     display_name = "Puzzle Count"
@@ -78,7 +79,8 @@ class GeneratorWeight(Range):
     generator 80% of the time, 73% with one DLC on and 67% with both.
 
     A one-shot source that runs out falls back to generators, and if every
-    weight is 0 the run is all generators.
+    weight is 0 every puzzle outside the Mechanic Coverage reserve is a
+    generator.
     """
     display_name = "Generated Puzzle Weight"
     range_start = 0
@@ -92,7 +94,8 @@ class ArchiveWeight(Range):
     A relative weight, compared with the other puzzle weights (see Generated
     Puzzle Weight). Good Tidings, Trick or Tidy, Merry Mess, Snack Pack, Something Eggstra and
     Drawer Chores were limited-time events, so most players have never seen
-    them. They are also the richest levels for checks.
+    them. They also carry more checks per puzzle than the campaign or the
+    generators.
     """
     display_name = "Event Puzzle Weight"
     range_start = 0
@@ -137,7 +140,7 @@ class SeeingStars(Toggle):
 
     Thirty-seven more puzzles and a hundred more solutions - more alternate
     solutions than the entire base campaign has, which makes this the DLC that
-    changes a Star Levels goal most. Five of its puzzles are the ones the game
+    changes a Collect Stars goal most. Five of its puzzles are the ones the game
     itself locks behind a star total; the mod opens those for you.
 
     Off by default because a seed containing them cannot be played without the
@@ -165,8 +168,9 @@ class StarsWeight(Range):
     """How strongly to favour Seeing Stars puzzles, 0 to 100.
 
     Ignored unless that DLC is turned on. A relative weight, compared with the
-    other puzzle weights (see Generated Puzzle Weight). Worth more than its share if you are playing a Star Levels
-    goal, since its puzzles carry most of the game's alternate solutions.
+    other puzzle weights (see Generated Puzzle Weight). Worth more than its
+    share if you are playing a Collect Stars goal, since its puzzles carry
+    most of the game's alternate solutions.
     Covers all 37 of its puzzles, Water Glasses, Figurines and Bread Crusts
     included - marked randomizable, but the seed does not change their layout,
     so each is drawn once like the rest.
@@ -196,9 +200,9 @@ class MechanicCoverage(Range):
 
     ABOVE ZERO, EVERY MECHANIC IS GUARANTEED AT LEAST ONE PUZZLE - not only
     the scarce ones. The rest come from generators and turn up on their own
-    in a full-length run, but a short one can miss them by chance: at 20
-    puzzles, Rotating was absent from half the seeds measured. This number is
-    the count for the scarce ones; the rest get one each.
+    in a full-length run, but a short one can miss them by chance: with this
+    set to 0, Rotating is absent from nearly half of 10-puzzle runs. This
+    number is the count for the scarce ones; the rest get one each.
 
     Set it to 0 for a simpler run: that turns the whole reserve off, including
     the one-of-each floor, and leaves every mechanic to the weighted draw.
@@ -253,9 +257,9 @@ class GeneratorRepeatLimit(Range):
 class ArchivePacks(OptionSet):
     """Which seasonal event packs may appear.
 
-    Removing a pack removes its puzzles. Note the jigsaw mechanic exists only
-    in event packs, so turning enough of them off drops jigsaws from the run
-    and the ability along with them.
+    Removing a pack removes its puzzles. Without the DLCs the jigsaw mechanic
+    exists only in event packs, so turning enough of them off drops jigsaws
+    from the run and the ability along with them.
     """
     display_name = "Event Packs"
     valid_keys = sorted(data.ARCHIVE_PACKS)
@@ -305,7 +309,7 @@ class Goal(Choice):
     """What unlocks the credits.
 
     Beat Levels counts a puzzle once you have finished it any one way -
-    every solution the level has, or a Skip.
+    any one of its solutions, or a Skip.
 
     Collect Stars counts stars: one for every solution found, the stars the
     level select counts in each pack's header. A puzzle with three solutions
@@ -319,7 +323,7 @@ class Goal(Choice):
     display_name = "Goal"
     option_beat_levels = 0
     option_collect_stars = 1
-    alias_star_levels = 1      # the 0.4.3 name
+    alias_star_levels = 1      # the older name for collect_stars
     default = 0
 
 
@@ -347,7 +351,7 @@ class LevelsToBeat(Range):
     display_name = "Puzzles To Beat"
     range_start = 1
     range_end = 130
-    default = 50      # of the default 70-puzzle run; droha's call, not a ratio
+    default = 50      # of the default 70-puzzle run; a chosen number, not a ratio
 
 
 class CatTrapChance(Range):
@@ -385,15 +389,16 @@ class HintCoverage(Range):
     100.
 
     A percentage rather than a count, because how many pages a run contains
-    depends on what it drew: every puzzle in the game has at least one, most
-    have exactly one, and some run to five. This is a percentage of whatever
+    depends on what it drew: most puzzles have exactly one, some run to five,
+    and one (Seeing Stars' Ghost Cat) has none. This is a percentage of whatever
     your seed actually holds, so 50 means about half its pages - enough to
     open the hints
     you actually reach for, without the pool being nothing but hints.
 
     Turn it up if you want the reassurance of knowing every notepad in the run
-    can be opened. Note that at 100 the hint items crowd out almost everything
-    else, and can exceed the number of item slots the seed has to give.
+    can be opened. At 100 every page gets one unless the filler left after the
+    Skips and traps runs out first; Hint Pages never take a slot from
+    progression or a Skip.
 
     A floor, not the only source: the filler left after the traps and these
     is split evenly between more Hint Pages and Background Reset Tokens, so a
@@ -417,9 +422,9 @@ class SkipCount(Range):
 
     Skipped puzzles DO count towards the credits requirement, so a large number
     of Skips is a shortcut to the goal. That is the trade for a skipped card
-    being able to complete at all - withholding the credit left the card one
-    location short for the rest of the run. Lower this if the shortcut bothers
-    you.
+    being able to complete at all: without the "beaten" credit its card would
+    stay one location short for the rest of the run. Lower this if the
+    shortcut bothers you.
     """
     display_name = "Skips"
     range_start = 0

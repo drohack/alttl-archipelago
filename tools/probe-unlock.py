@@ -1,31 +1,20 @@
 """Lock a level, grant the ability, then try to solve it.
 
-WHY THIS EXISTS. The 2026-09-21 DLC gate could not force-solve five
-levels and burned five Skips. Three probes ruled out three explanations,
-each by changing one variable:
-
-    seed          session      locks   result
-    out-dlc-open  fresh each   off     8/8 beaten
-    out-dlc-open  ONE          off     8/8 beaten
-    out-dlc-held  fresh each   ON      (control, abilities held)
-
-So it is not the level, not session reuse, and not ability locks merely
-being switched on. What none of those reproduce is the thing a real run
-does constantly: an object is LOCKED, the ability arrives, and the
-object is UNLOCKED again. In out-dlc-held the abilities are held from
-the start, so nothing ever transitions.
-
-AbilityLocks treats the two directions differently. Freeze records each
-collider and rigidbody before touching it and restores only what it
-recorded, so an object it never froze is left alone. The flag path has
-no such guard: ApplyWanted writes SetInteractable, SetPreventSelection,
-the own-class flags and a tint to EVERY object on every pass. This asks
-the game whether a level survives that round trip.
+Exercises the transition a real run makes constantly: an object is LOCKED,
+the ability arrives, and the object is UNLOCKED again (the unlock path is
+AbilityLocks.ApplyWanted and Freeze). For each slot it boots the level,
+counts the dimmed objects, grants the missing abilities through the
+server's console, waits for nothing to be dimmed, then force-solves the
+level. A slot that needs nothing is the control.
 
     py -3.13 tools/probe-unlock.py [--slots 0,6,7]
 
-Reads testserver/out-dlc - locks ON, one starting ability - so the
-levels really are gated when they open.
+Reads testserver/out-dlc (or $ALTTL_SEED_DIR_NAME) - locks ON, one starting
+ability - so the levels really are gated when they open. Prints one line per
+step and a verdict per slot (beaten, partial, STILL DIMMED, CANNOT FORCE
+AFTER UNLOCK, ...). Deletes the seed's .apsave and every save_ap_* file
+before it starts; runs inside harness_env, which restores the player's
+config and save folder afterwards.
 """
 import os
 import subprocess
@@ -109,12 +98,9 @@ SAMPLE_LOCKS = """\
 def parse_dimmed(text):
     """How many objects are DIMMED, from the game's own lock report.
 
-    The line reads "<dimmed> of <total> object(s) dimmed", and the first
-    version of this took the number AFTER " of " - the total. Every
-    reading was therefore the object count, which never changes, so
-    granting an ability showed "48 -> 48" and looked exactly like a
-    unlock that had failed. Three slots were reported broken on that
-    basis before the format was checked against a real line.
+    The line reads "<dimmed> of <total> object(s) dimmed"; the number
+    BEFORE " of " is the dimmed count (the one after is the total, which
+    never changes). self_test pins this against SAMPLE_LOCKS.
     """
     total = 0
     for line in text.splitlines():
@@ -150,10 +136,9 @@ def dimmed_now(log):
 def wait_unlocked(log, seconds=25):
     """Poll until nothing is dimmed, or give up.
 
-    POLLED, NOT SAMPLED ONCE. AbilityLocks reapplies about once a
-    second and an arriving item has to travel server -> mod -> next
-    pass, so a single read two seconds after the grant cannot tell a
-    slow unlock from a broken one.
+    POLLED, NOT SAMPLED ONCE. An arriving item has to travel server ->
+    mod -> the lock pass it triggers, so a single read two seconds after
+    the grant cannot tell a slow unlock from a broken one.
     """
     deadline = time.time() + seconds
     last = None

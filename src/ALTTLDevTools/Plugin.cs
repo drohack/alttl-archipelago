@@ -51,10 +51,8 @@ public class DevToolsPlugin : BasePlugin
     /// <summary>
     /// Silence the game.
     ///
-    /// A harness run plays real sessions for fifteen minutes with the music
-    /// and the effects going, which is exactly as pleasant as it sounds when
-    /// it happens on the machine someone is working at. droha: "can you set
-    /// the tests to have the music and sf muted?"
+    /// A harness run plays real sessions for minutes at a time, on the machine
+    /// someone is working at.
     ///
     /// AudioListener.volume, NOT the player's own volume settings. Those live
     /// inside the encoded save alongside actual progress, so muting by editing
@@ -72,8 +70,7 @@ public class DevToolsPlugin : BasePlugin
     /// <summary>
     /// Skip the game's own pause when its window loses focus. The game pauses
     /// itself on focus loss and a paused game holds every gameplay event, so
-    /// a scripted run stalled the moment someone clicked another window: the
-    /// 0.4.1 DLC gate rerun lost its arrow session that way (2026-09-25).
+    /// a scripted run stalls the moment someone clicks another window.
     /// Off by default; the harnesses turn it on and harness_env puts it back.
     /// </summary>
     internal static bool KeepRunningUnfocused;
@@ -122,11 +119,9 @@ public class DevToolsPlugin : BasePlugin
         ClassInjector.RegisterTypeInIl2Cpp<DevToolsBehaviour>();
         var harmony = new Harmony(Guid);
         // PatchAll(Type) registers ONE class. A new [HarmonyPatch] class that
-        // nobody adds here is silently never applied - which is not a
-        // hypothetical: RegistrationLog was written, shipped, and reported
-        // "zero registrations across 111 levels", and that was read as
-        // evidence about the game when it was really evidence that the patch
-        // did not exist at runtime.
+        // is not added here is silently never applied, and its silence reads
+        // like a measurement of the game; the `patched` lines below list what
+        // is live.
         harmony.PatchAll(typeof(RegistrationLog));
         harmony.PatchAll(typeof(ZoomFocusGuard));
         harmony.PatchAll(typeof(PauseTrace));
@@ -489,10 +484,8 @@ public partial class DevToolsBehaviour : MonoBehaviour
     /// <summary>
     /// Every command, in the order `help` and docs/dev/devtools.md list them.
     ///
-    /// A TABLE, NOT A LADDER. The if/else chain this replaced matched in
-    /// order, which is how `marksolved:` was once documented as `solve:` and
-    /// could never run - `solve:` matched first. A keyword is now looked up
-    /// whole, so two commands cannot shadow each other, and the usages here
+    /// A table, not an if/else ladder: a keyword is looked up whole, so one
+    /// command cannot shadow another by matching first, and the usages here
     /// are what check-devtools compares with the doc.
     /// </summary>
     private List<Command> Commands()

@@ -37,12 +37,12 @@ public static class SaveNames
     /// in: each run's save, its run file, and the session cache.
     ///
     /// OUT OF THE STEAM CLOUD, which is why it exists. The game's Auto-Cloud
-    /// rule syncs "*.json" in the save folder itself - measured from Steam's
-    /// cloud_log.txt, 2026-09-27: one rule, "Found 4 files that match
-    /// ...\A Little To The Left\*.json" - and the game's cloud quota is FOUR
-    /// files. The campaign save, the session cache and one seed's two files
-    /// already filled it, so every other seed went "over quota. Removing from
-    /// cloud" at every exit. The game's own save is all the cloud should hold.
+    /// rule syncs "*.json" in the save folder itself (Steam's cloud_log.txt:
+    /// one rule, "Found 4 files that match ...\A Little To The Left\*.json"),
+    /// and the game's cloud quota is FOUR files. The campaign save, the
+    /// session cache and one seed's two files would fill it, and every other
+    /// seed would go "over quota. Removing from cloud" at every exit. The
+    /// game's own save is all the cloud should hold.
     /// </summary>
     public const string Folder = "Archipelago";
 
@@ -107,8 +107,8 @@ public static class SaveNames
             else if (builder.Length > 0 && builder[builder.Length - 1] != '-')
             {
                 // Anything else - spaces, punctuation, accents, CJK - collapses
-                // to a single dash, so "Droha's Room!!" does not become
-                // "drohasroom" and collide with a genuinely different name.
+                // to a single dash, so "Sam's Room!!" does not become
+                // "samsroom" and collide with a genuinely different name.
                 builder.Append('-');
             }
         }

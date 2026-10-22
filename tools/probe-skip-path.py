@@ -1,30 +1,19 @@
 """Prove the release harness can get past a level it cannot force-solve.
 
-Two minutes instead of the gate's fifteen, and it answers the one question the
-gate takes fifteen minutes to reach.
+A few minutes instead of a full gate run. Boots the seed's PawPrints, a phased
+level forced solves cannot finish (see the skip block in release_e2e.play),
+sends itself a Skip, force-solves every controller, then spends the Skip and
+checks the mod banks a Beaten token.
 
-WHY THIS EXISTS. `solve:` sets a controller's solved flag and dispatches the
-event. That finishes most levels and does not finish a PHASED one: PawPrints
-registers five controllers, all five solve, all five checks fire, and
-PawPrintsPhaseLevel still never raises LevelComplete, because its phase machine
-wants the real solve path. The mod is right to bank no Beaten token. The
-harness simply cannot finish that puzzle, so it spends a Skip - which since
-0.3.1 finishes the slot and counts toward the credits.
-
-Phased campaign levels became drawable in 0.3.1, so a run that draws one used
-to stall: nineteen rounds, 441 seconds, then stop one puzzle short and fail six
-assertions that had nothing wrong with them.
-
-WHY IT LOADS THE HARNESS INSTEAD OF COPYING IT. The bug being guarded against
-WAS a copy that had drifted: play() searched the returned text for a message
-that only ever went to stdout, so the skip path could not fire and nothing said
-so. This calls e2e.solve_level and reads e2e.EXHAUSTED_MARK, so a future drift
-fails here rather than fifteen minutes into a gate run.
+It calls e2e.solve_level and reads e2e.EXHAUSTED_MARK rather than copying
+them, so a drift between the harness and its skip path fails here.
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-skip-path.py 2>/dev/null
 
-Needs a seed in testserver/out-e2e (the gate leaves one) and the release
-installed. Exits 0 only if the skip both spends and banks a token.
+Needs a seed with PawPrints in testserver/out-e2e (the gate leaves one) and
+the release installed. Deletes that folder's .apsave, serves it on port 38281
+and launches the game; closes both at the end. Exits 0 only if the skip both
+spends and banks a token.
 """
 import glob
 import os
@@ -104,9 +93,8 @@ def main():
                 print("FAIL: never connected", flush=True)
                 return 1
 
-            # Deterministic on purpose. The seed holds two Skips but nothing
-            # says either arrives before this slot, and the probe is about the
-            # skip PATH, not the luck of the placement.
+            # Deterministic on purpose: the probe is about the skip PATH, not
+            # about which Skips the gate's seed hands out or when.
             print("[4/7] sending a Skip so one is definitely held", flush=True)
             log.new()
             send("Skip")
@@ -177,9 +165,6 @@ def main():
     return rc
 
 
-# A GUARD, because these are importable now. Without it, `import
-# probe_dead_controllers` launches the game, starts a MultiServer and plays a
-# level - which is exactly what happened to a smoke test that only meant to
-# check the module parsed.
+# A guard, so importing this module does not launch the game and a server.
 if __name__ == "__main__":
     sys.exit(main())

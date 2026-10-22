@@ -27,7 +27,7 @@ public partial class DevToolsBehaviour
     /// logs Unity's "Releasing render texture that is set as
     /// Camera.targetTexture!" with one that does not. Its notes draw through
     /// cameras of their own into textures from that pool, and its CleanUp
-    /// releases the whole pool (members:, xrefs:, 2026-10-01).
+    /// releases the whole pool (read with members: and xrefs:).
     /// `cameras:all` lists every camera in the scene, drawing or not.
     /// </summary>
     private static void ReportCameras(string arg)
@@ -84,9 +84,7 @@ public partial class DevToolsBehaviour
     /// The save stores the player's choice as an INDEX into this list, and
     /// the list is built from the monitor the game opened on - so the same
     /// number means different things on different displays, and a stale
-    /// index silently changes the window size. droha, who worked this out
-    /// first: "the game changes the resolution list depending on what
-    /// monitor opened it, so a number doesn't help me here."
+    /// index silently changes the window size.
     ///
     /// Printing the list is the only way to turn "index 0" into something a
     /// person can check.
@@ -214,21 +212,17 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Set the resolution BY SIZE, through the game's own setter.
     ///
-    ///     setres 1280 720
+    ///     setres:1280x720
     ///
     /// By size and not by index, because the index is not a stable name for
-    /// anything. droha, after a run of tests that each reported a different
-    /// number for the same window: "the game changes the resolution list
-    /// depending on what monitor opened it, so a number doesn't help me
-    /// here. What did we say about indexes - they change. Don't use that as
-    /// valid information." So the width and height are the input, and the
-    /// index is looked up against the list the game has built right now.
+    /// anything (see DumpResolutions). So the width and height are the input,
+    /// and the index is looked up against the list the game has built right
+    /// now.
     ///
     /// Through SettingsMenu.SetResolution rather than Screen.SetResolution,
     /// so the game persists the choice the same way it does when a person
     /// picks it from the dropdown. Calling Unity directly would move the
-    /// window and leave the game's own idea of the setting untouched, which
-    /// is exactly the split that made this bug hard to see.
+    /// window and leave the game's own idea of the setting untouched.
     /// </summary>
     private static void SetResolution(string arg)
     {
@@ -276,8 +270,8 @@ public partial class DevToolsBehaviour
         // AND THE SAVE, which is a separate store that can disagree.
         // SettingsMenu.SetResolution moves the window and writes Unity's
         // registry; it does not appear to touch Prefs. Setting only one of
-        // the two is how the save came to hold index 0 - native - while the
-        // registry held 1280x720, and the save is the one that wins at boot.
+        // the two can leave the save at index 0 - native - while the registry
+        // holds 1280x720, and the save is the one that wins at boot.
         var persisted = "not saved";
         try
         {
@@ -308,8 +302,8 @@ public partial class DevToolsBehaviour
     /// multiple of the current resolution, so a detailed capture costs
     /// nothing but time - no resolution change, no window rebuild, and
     /// nothing of the player's display touched. Changing the resolution to
-    /// take a picture would move the size the mod remembers, which is the one
-    /// thing this project has been asked repeatedly not to do.
+    /// take a picture would move the size the mod remembers, and that must
+    /// stay the player's.
     /// </summary>
     private static void Screenshot(string arg)
     {

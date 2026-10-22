@@ -3,8 +3,7 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.Core.Tests;
 
 /// <summary>
-/// The Background Reset Token's arithmetic. droha, 2026-09-25: a button that
-/// spends one to put the backdrops back, never automatic.
+/// The Background Reset Token's arithmetic.
 /// </summary>
 public class BackgroundResetsTests
 {

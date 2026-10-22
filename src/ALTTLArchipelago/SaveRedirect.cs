@@ -15,12 +15,14 @@ namespace ALTTLArchipelago;
 /// would write it straight into the campaign. So instead of being careful
 /// about what we write, we change where the game writes: while a session is
 /// active, SaveSystem.GetSavePath returns Archipelago/save_ap_<slot>_<seed>
-/// inside the save folder and the campaign file is never opened at all. The
+/// inside the save folder and the game never opens the campaign file at all.
+/// The one write a run makes to it is the settings copy
+/// (MirrorSettingsToCampaign), done through a temp file (Encode). The
 /// subfolder keeps every file of ours out of the Steam Cloud (SaveNames.Folder).
 ///
 /// That distinction matters. Isolation by construction survives a crash, an
-/// alt-F4 and a power cut, because the campaign file was never open to be
-/// half-written. An archive-and-restore scheme does not.
+/// alt-F4 and a power cut, because the game never has the campaign file open
+/// to half-write it. An archive-and-restore scheme does not.
 ///
 /// The patch is a NO-OP whenever no session is active, so an installed-but-
 /// unconnected mod leaves the game byte-identical to vanilla.
@@ -60,11 +62,11 @@ internal static class SaveRedirect
         Plugin.Logger.LogInfo($"save redirected to {name}");
 
         // A NEW run file starts fresh: the game creates it with no campaign
-        // progress, which is right, and - measured 2026-09-25 - with the
-        // player's settings except `resolution`, which came in as index 0
-        // where the campaign had 19. LoadGame writes that file itself, and the
-        // mirror used to copy its 0 straight into save1. So that save is not
-        // mirrored, and the new file is given the campaign's settings.
+        // progress, which is right, and with the player's settings except
+        // `resolution`, which comes in as index 0. LoadGame writes that file
+        // itself, and mirroring that save would copy its 0 straight into
+        // save1. So that save is not mirrored, and the new file is given the
+        // campaign's settings.
         var fresh = !RunFileExists();
 
         // The other half of the settings sync - campaign into the run, done
@@ -157,7 +159,7 @@ internal static class SaveRedirect
         }
         catch
         {
-            return true;                 // not known: behave as before
+            return true;                 // not known: treat it as existing
         }
     }
 
@@ -167,8 +169,8 @@ internal static class SaveRedirect
     /// Colour assist, the "puzzles have more than one solution" tutorial, and
     /// the daily-tidy ones. The game records each as a bool in the SAVE, which
     /// is fine in vanilla where there is one save - and wrong here, because a
-    /// run gets its own file. Every new run therefore looked like a fresh
-    /// install and asked again.
+    /// run gets its own file: every new run would look like a fresh install
+    /// and ask again.
     /// </summary>
     private readonly struct Prompts
     {
@@ -217,17 +219,14 @@ internal static class SaveRedirect
     /// because a run has its own file; a player who has never seen it still
     /// gets it, once, which is the point of the prompt.
     ///
-    /// Never written back the other way. These are trivial UI flags, but the
-    /// campaign save is not opened by a run for anything, and carving out an
-    /// exception for "harmless" writes is how that guarantee stops meaning
-    /// something.
+    /// Never written back the other way. These are trivial UI flags, but a
+    /// run writes nothing to the campaign save except the settings object
+    /// (MirrorSettingsToCampaign), and carving out a further exception for
+    /// "harmless" writes is how that guarantee stops meaning something.
     ///
-    /// That used to mean answering a prompt inside a run did not stick for the
-    /// NEXT run, recorded here as "a smaller problem than the one being
-    /// solved". It was not small enough: droha's campaign save has every flag
-    /// false, so nothing was ever carried and every new seed asked again. The
-    /// mod now keeps its own note in PromptMemory, which is unioned in below -
-    /// still without writing a byte to the campaign save.
+    /// So a prompt answered inside a run is kept in the mod's own note
+    /// (PromptMemory), unioned in below, and the NEXT run does not ask again
+    /// either - still without writing a byte to the campaign save.
     /// </summary>
     private static void CarryPromptsOver(Prompts p)
     {
@@ -344,9 +343,8 @@ internal static class SaveRedirect
                 return;
             }
 
-            // Once EVER, not once per launch. A per-process flag looked right
-            // and produced a new backup on every start - three of them in one
-            // testing session, all identical, quietly filling the save folder.
+            // Once EVER, not once per launch: a per-process flag alone would
+            // add an identical backup to the save folder on every start.
             var directory = Path.GetDirectoryName(path);
             var pattern = Path.GetFileName(path) + ".backup-*";
             if (directory != null && Directory.GetFiles(directory, pattern).Length > 0)
@@ -373,8 +371,8 @@ internal static class SaveRedirect
     /// The benign "already completed" case.
     ///
     /// Matched on the MESSAGE, not the type: the exception crosses the IL2CPP
-    /// boundary wrapped in an Il2CppException, so catching InvalidOperationException
-    /// never fired and the warning kept appearing for something harmless.
+    /// boundary wrapped in an Il2CppException, so catching
+    /// InvalidOperationException would never fire.
     /// </summary>
     private static bool IsAlreadyCompletedTask(Exception e)
         => e.Message.Contains("final state", StringComparison.Ordinal);
@@ -384,9 +382,7 @@ internal static class SaveRedirect
     ///
     /// Taken from the game's own answer rather than rebuilt from an
     /// AppData guess, so it stays right on whatever platform layout the game
-    /// decides on. Note GetSavePath returns a FULL FILE PATH, not a directory -
-    /// treating it as one produced ".../save1.json/save1.json" and a backup
-    /// that silently wrote nothing.
+    /// decides on. Note GetSavePath returns a FULL FILE PATH, not a directory.
     /// </summary>
     private static string? GameDirectory()
     {
@@ -462,14 +458,11 @@ internal static class SaveRedirect
     /// The full path of the CAMPAIGN save.
     ///
     /// GetSavePath already returns a complete file path, filename and
-    /// extension included - despite the name, it is not a directory. Combining
-    /// it with GetSaveFilename produced ".../save1.json\save1.json", which
-    /// does not exist, so the backup silently did nothing.
+    /// extension included - despite the name, it is not a directory.
     ///
-    /// It also honours the redirect, which is exactly why the redirect works
-    /// at all: patching GetSaveFilename is enough to move every read and write.
-    /// The redirect is therefore turned off around this call so the answer is
-    /// the game's own.
+    /// It also honours the redirect (RedirectSavePath, the postfix on
+    /// GetSavePath that moves every read and write), so the redirect is
+    /// turned off around this call and the answer is the game's own.
     /// </summary>
     private static string? CampaignSavePath()
     {
@@ -492,11 +485,9 @@ internal static class SaveRedirect
     /// <summary>
     /// The redirect, on GetSavePath.
     ///
-    /// THIS is the method that matters. Patching GetSaveFilename alone looked
-    /// right and was not enough: SaveGame() went on writing to save1.json, and
-    /// a test that wrote progress while connected modified the campaign save.
-    /// GetSavePath does not build its answer by calling GetSaveFilename, so
-    /// the filename patch never reached the write path.
+    /// THIS is the method that matters. GetSavePath does not build its answer
+    /// by calling GetSaveFilename, so a patch on the filename alone would
+    /// leave SaveGame() writing to save1.json.
     ///
     /// Rewriting the last path component rather than rebuilding the path keeps
     /// the game's own directory, extension and platform handling intact - we
@@ -573,14 +564,9 @@ internal static class SaveRedirect
     ///
     /// The redirect above moves every write into the run's file, and the
     /// game keeps display and accessibility settings in the same file as
-    /// progress. So changing the resolution during a run wrote it to
+    /// progress. So changing the resolution during a run would write it to
     /// save_ap_&lt;slot&gt;_&lt;seed&gt;.json, and the next launch - which reads
-    /// save1.json, because no run exists yet - came up on the old one.
-    ///
-    /// droha, after three goes at this: "it's not saving my settings. I turn
-    /// full screen off, I set the resolution to 720p, and when I open it it's
-    /// full screen off, 1080p." Fullscreen looked like it stuck only because
-    /// it had been edited into save1.json by hand.
+    /// save1.json, because no run exists yet - would come up on the old one.
     ///
     /// SETTINGS ONLY, and that is the whole design. The rule everywhere else
     /// in this file is that a run never writes the campaign save, because
@@ -631,7 +617,8 @@ internal static class SaveRedirect
     /// <summary>
     /// Copy the campaign save's settings INTO the run's file, before it loads.
     ///
-    /// The mirror below sends settings the other way, after every save. Both
+    /// MirrorSettingsToCampaign (above) sends settings the other way, after
+    /// every save. Both
     /// directions are needed for them to be one setting rather than two that
     /// happen to agree: without this, changing the resolution outside a run
     /// would be undone the moment a run started, because the run file still
@@ -639,9 +626,8 @@ internal static class SaveRedirect
     ///
     /// Does nothing when the run file does not exist yet. The game creates a
     /// new run's file fresh - no campaign progress, and not quite the
-    /// campaign's settings (resolution came in as 0 where the campaign had
-    /// 19, measured 2026-09-25) - so Begin writes it once and calls this
-    /// again (GiveNewRunTheCampaignSettings).
+    /// campaign's settings (resolution comes in as 0) - so Begin writes it
+    /// once and calls this again (GiveNewRunTheCampaignSettings).
     /// </summary>
     private static void SyncSettingsIntoRun()
     {
@@ -722,12 +708,9 @@ internal static class SaveRedirect
     /// <summary>
     /// Write a save so that a crash cannot leave a half-written one.
     ///
-    /// TEMP FILE, READ BACK, THEN MOVE. The old version wrote straight over
-    /// the target with File.WriteAllText, and the target here can be the
-    /// player's CAMPAIGN save - so a crash or a power cut partway through
-    /// took their progress with it. The mod's own scratch files, RunState and
-    /// SlotCache, were already careful in exactly this way; the one write
-    /// that touched something irreplaceable was the one that was not.
+    /// TEMP FILE, READ BACK, THEN MOVE. The target here can be the player's
+    /// CAMPAIGN save, so writing straight over it would let a crash or a power
+    /// cut partway through take their progress with it.
     ///
     /// The read-back is cheap and catches what a move alone cannot: a partial
     /// write that still closed the file, an encoding that did not round-trip,

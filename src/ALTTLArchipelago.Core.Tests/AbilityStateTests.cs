@@ -19,9 +19,8 @@ public class AbilityStateTests
     }
 
     /// <summary>
-    /// DevTools `revoke:` - one seed holding everything stands in for any
-    /// held set in a hand test (droha, 2026-09-26: "can't you just devtools
-    /// it?"). A starting ability can be withheld too.
+    /// DevTools `revoke:` (AbilityState.Withhold). A starting ability can be
+    /// withheld too.
     /// </summary>
     [Fact]
     public void AWithheldAbilityLocksItsClassUntilReleased()
@@ -137,10 +136,8 @@ public class AbilityStateTests
     [Fact]
     public void AStartingAbilitySurvivesTheItemListBeingReplaced()
     {
-        // The bug this split exists for. A starting ability is known from
-        // slot_data the moment the seed is, but it reaches the item stream on
-        // its own schedule - one arrived a step AHEAD of slot_data in testing.
-        // With a single set, the next absolute assignment took it away again.
+        // Why starting abilities are a set of their own (AbilityState): with a
+        // single set, the next absolute assignment would take one away.
         var state = new AbilityState(Seed(true, "Stacking"));
         state.SetHeld(new[] { "Ordering" });
 
@@ -210,9 +207,8 @@ public class AbilityStateTests
     [Fact]
     public void OnlyTheSeedsOwnAbilitiesCountAsAbilities()
     {
-        // The server sends filler, traps and the beaten token down the same
-        // channel. Treating an unrecognised name as an ability put "Daily
-        // Badge" in the held set.
+        // Packs, filler and traps arrive down the same channel, and any name
+        // that is not one of the seed's abilities stays out of the held set.
         var state = new AbilityState(Seed());
 
         Assert.True(state.IsAbility("Stacking"));

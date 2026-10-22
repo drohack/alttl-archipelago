@@ -2,31 +2,29 @@
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-occlusion.py [levelIndex ...]
 
-THE REMAINING BLIND SPOT, and the one that has beaten every instrument so far.
+Boots each level (the given indexes, or every pending row of
+testserver/logs/handtest-queue.json), dumps object bounds with DevTools
+`bounds:`, and writes testserver/logs/occlusion-report.json. Launches the
+game. Feed the report to tools/analyse-occlusion.py.
 
-A group can be fully interactable and still unreachable, because something else
-is on top of it. Measured on 2026-09-22: Paper Plane Supplies' chalk jigsaws
-reported blocked=0 dimmed=0 while droha could not get at them - "the rest of
-the chalk pieces are behind the drawer, so i need to be able to close it to get
-to them". Tupperware Nesting's Lids is the same shape: registered at boot,
-undimmed, and impossible.
+A group can be fully interactable and still unreachable because something
+else is on top of it: Paper Plane Supplies' chalk pieces sit behind the
+drawer and need it closed to be reached, yet read blocked=0 dimmed=0 (hand-
+tested). Tupperware Nesting's Lids are the same shape. `locks` reports
+interactability and `reachable` reports colliders, so neither sees it.
+Occlusion is geometry, and geometry is what `bounds:` dumps - every managed
+object's world bounds, grouped by controller.
 
-So neither of the two censuses this project has can see it. `locks` reports
-interactability. `reachable` reports colliders. Occlusion is geometry, and
-geometry is what `bounds:<index>` dumps - every managed object's world bounds,
-grouped by controller, written for exactly this question.
+For each pair of groups it computes how much of group A's bounding area lies
+inside group B's. A group largely inside a container group's footprint is a
+candidate for being stored in it: a lead worth playing, not proof. Two groups
+can share a tabletop without either gating the other, and a piece can
+overlap a drawer while resting beside it.
 
-WHAT IT COMPUTES. For each pair of groups, how much of group A's bounding area
-lies inside group B's. A group largely inside a container group's footprint is
-a candidate for being stored in it, which is a lead worth playing and is not
-proof: two groups can share a tabletop without either gating the other, and a
-piece can overlap a drawer while resting beside it.
-
-WHY BOUNDS AND NOT THE DRAWER DATA. Drawer.ContainedObjects was tried first and
-checked against the only hand audit available. It was wrong in BOTH directions
-- it missed Bathroom Drawer's Bottle and Indexable, missed Workbench entirely,
-and added five chalk jigsaws the audit had excluded. Bounds are measured from
-the live scene rather than from an authored list, so they fail differently.
+Bounds rather than Drawer.ContainedObjects, because that authored list is
+wrong in both directions against the hand audit (it misses Bathroom Drawer's
+Bottle and Indexable and all of Workbench, and adds chalk jigsaws the audit
+excludes). Bounds are measured from the live scene, so they fail differently.
 Neither is trusted alone.
 """
 import json
@@ -47,14 +45,6 @@ REPORT = os.path.join(LOGS, "occlusion-report.json")
 #: bounds: writes a TSV, it does not print the rows.
 #: controller, type, object, cx, cy, ex, ey - centre and extents.
 BOUNDS_TSV = os.path.join(e2e.GAME, "BepInEx", "alttl-bounds-occl.tsv")
-
-#: A LIMITATION INHERITED, NOT FIXED. DumpBounds walks ManagedObjects only,
-#: which is the same trap that made freeze: disable one collider instead of
-#: fifty-six on 2026-09-22. Containables, Stickables, StackablesY and
-#: Dirtyables each keep objects outside that list, so a group's footprint here
-#: can be a fraction of its real one. Under-reporting an overlap is the safe
-#: direction for a CANDIDATE list - it misses leads, it does not invent them -
-#: but a group that looks small here may not be.
 
 
 def rect_of(boxes):
