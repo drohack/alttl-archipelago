@@ -2568,7 +2568,7 @@ def judge_seed(out_dir, seed_zip, arrow):
     if arrow and not arrow_candidates(plan["slots"], plan,
                                       locations_for_slots(plan)):
         return (False, ["no slot in the opening ends on the arrow (every one "
-                        "is a generator or a level forcing cannot finish), so "
+                        "is a level the arrow session cannot finish), so "
                         "the arrow check would test nothing"], plan)
     plan["order"], unreachable = completion_plan(out_dir, seed_zip, plan)
     n = len(plan["slots"])

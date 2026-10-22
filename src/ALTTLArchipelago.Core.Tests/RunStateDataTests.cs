@@ -322,7 +322,7 @@ public class RunStateDataTests
         Assert.True(state.AddWithheld("Figurines (Seeing Stars) - Sorting Items"));
         Assert.False(state.AddWithheld("Figurines (Seeing Stars) - Sorting Items"));
         Assert.True(state.HasProgress);
-        Assert.EndsWith("0 puzzle(s) beaten, 1 part check(s) waiting on an ability", state.Summary());
+        Assert.EndsWith("0 puzzle(s) beaten, 1 check(s) waiting on an ability", state.Summary());
 
         var reloaded = RunStateData.FromJson(state.ToJson())!;
         Assert.Equal(new[] { "Figurines (Seeing Stars) - Sorting Items" }, reloaded.Withheld);

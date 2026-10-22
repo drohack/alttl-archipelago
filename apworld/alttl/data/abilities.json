@@ -1,5 +1,5 @@
 {
-  "_comment": "Authored, not generated from the game. The ability grouping is a design decision; levels.json is the measured half. Both the Python apworld and the C# mod read this so the two cannot drift - AbilityCatalogTests asserts the C# copy matches. `abilities` is the base game's twelve and its KEY ORDER IS FROZEN: item ids are positional and hang off it. DLC mechanics go in `dlcAbilities`, whose items are appended after every base one, so adding a DLC moves no existing id.",
+  "_comment": "Authored, not generated from the game. The ability grouping is a design decision; levels.json is the measured half. Both the Python apworld and the C# mod read this so the two cannot drift - AbilityCatalogTests asserts the C# copy matches. `abilities` is the base game's twelve, and its key order is their item order: item ids are positional (items._ALL_NAMES), so reordering it moves ids. DLC mechanics go in `dlcAbilities`, whose items follow Hint Page.",
   "baseline": [
     "Draggables",
     "GenericLevelObjects"

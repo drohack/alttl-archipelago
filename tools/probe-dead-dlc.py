@@ -55,10 +55,12 @@ A Little to the Left:
   seeing_stars: true
   cupboards_weight: 50
   stars_weight: 50
-  # Enough generator weight to pull in the four randomizable DLC levels,
-  # and no archive or campaign at all, so the 79 slots are spent on DLC
-  # content. Verified at this seed: all 62 DLC levels are drawn.
-  generator_weight: 25
+  # No generator, archive or campaign weight. Every DLC level, the four
+  # randomizable ones included, draws under its DLC's weight
+  # (Level.draw_source), so the 79 slots take all 62 DLC levels and the
+  # rest fall back to generators. Measured at seed 9000: 62 of 62 (59
+  # with generator_weight 25).
+  generator_weight: 0
   archive_weight: 0
   base_weight: 0
   mechanic_coverage: 0

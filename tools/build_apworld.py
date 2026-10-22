@@ -197,8 +197,7 @@ def build(out_dir: pathlib.Path, ap: pathlib.Path,
     if require_ap and _archipelago_container_versions(ap) is None:
         sys.exit(f"--require-ap was given but {ap} has no readable "
                  f"worlds/Files.py, so the container versions cannot be "
-                 f"confirmed. This flag exists because the check silently "
-                 f"did nothing in CI for three releases.")
+                 f"confirmed.")
 
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / "alttl.apworld"

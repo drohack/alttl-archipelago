@@ -24,8 +24,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import release_e2e as e2e
 
-#: The gate's checks, for "the other N need the game".
-GATE_CHECKS = 28
+#: The full gate's checks (arrow session included), for "the other N need
+#: the game". test_scheduler pins it to release_e2e.main.
+GATE_CHECKS = 30
 
 
 def seed_dir():

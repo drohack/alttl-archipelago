@@ -60,17 +60,17 @@ CONFIGURATIONS = {
     "no starting abilities": {"starting_abilities": 0},
     "many starting abilities": {"starting_abilities": 6},
     "fewest guaranteed open slots": {"guaranteed_open_slots": 4},
-    "max guaranteed open slots": {"guaranteed_open_slots": 10},
+    "guaranteed open slots 10": {"guaranteed_open_slots": 10},
     "pack size 7": {"pack_size": 7},
     "pack size 10": {"pack_size": 10},
     # The option's floor.
     "small run": {"puzzle_count": 10},
     # One block holding the whole run: no Puzzle Pack items at all.
     "small run, pack size 10": {"puzzle_count": 10, "pack_size": 10},
-    "small run, max skips": {"puzzle_count": 10, "skip_count": 20},
+    "small run, 20 skips": {"puzzle_count": 10, "skip_count": 20},
     "short run": {"puzzle_count": 20},
     "no mechanic coverage": {"mechanic_coverage": 0},
-    "max mechanic coverage": {"mechanic_coverage": 6},
+    "mechanic coverage 6": {"mechanic_coverage": 6},
     "repeat limit 2": {"generator_repeat_limit": 2},
     # Achievement checks can hold progression; a campaign-heavy short run is
     # where they are the largest share of the locations, and with no Skips

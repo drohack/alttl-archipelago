@@ -20,7 +20,7 @@ namespace ALTTLDevTools;
 /// docs/dev/devtools.md lists every command.
 ///
 /// IT DOES CHANGE THE GAME, and says so rather than claiming otherwise: it
-/// keeps the game running while unfocused (Application.runInBackground), by
+/// holds Application.runInBackground on (the stock game starts with it on), by
 /// default stops it reading input while unfocused (IgnoreInputWhenUnfocused,
 /// ZoomFocusGuard), can skip the game's focus pause (KeepRunningWhenUnfocused,
 /// PauseTrace) and hold the audio at zero (MuteAudio), and a handful of
@@ -136,6 +136,8 @@ public class DevToolsPlugin : BasePlugin
         UnityEngine.Object.DontDestroyOnLoad(go);
         go.AddComponent<DevToolsBehaviour>();
 
+        // The stock value, before Update below can change it.
+        Log.LogInfo($"runInBackground at load: {Application.runInBackground}");
         Log.LogInfo("ALTTL dev tools loaded");
     }
 }
@@ -184,13 +186,16 @@ public partial class DevToolsBehaviour : MonoBehaviour
     {
         _frames++;
 
-        // Keep ticking while another window has focus.
-        //
-        // Unity stops calling Update on a backgrounded player, which for a
-        // scripted test means the command file is never polled and the game
-        // looks hung: with the window sitting unfocused behind another,
-        // nothing ran at all.
-        if (!Application.runInBackground) Application.runInBackground = true;
+        // Keep ticking while another window has focus. The stock game already
+        // runs in the background (the "runInBackground at load" line); this
+        // is a backstop that logs if anything turns it off. Without it, Unity
+        // stops calling Update on an unfocused player and the command file
+        // is never polled.
+        if (!Application.runInBackground)
+        {
+            DevToolsPlugin.Log.LogInfo($"runInBackground was false at frame {_frames}; set true");
+            Application.runInBackground = true;
+        }
 
         TickWatch();
         TickFlip();
@@ -652,7 +657,7 @@ public partial class DevToolsBehaviour : MonoBehaviour
 
         DevToolsPlugin.Log.LogInfo(
             $"help: {list.Count} commands, each written into BepInEx/alttl-devtools-commands.txt; "
-            + "the argument follows the first ':' (a space for sprites and setres). "
+            + "the argument follows the first ':' (a space works too, and is the usual form for sprites). "
             + "docs/dev/devtools.md explains each one.");
         string? area = null;
         foreach (var command in list)

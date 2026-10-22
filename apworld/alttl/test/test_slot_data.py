@@ -74,7 +74,7 @@ class TestSlotDataExample(unittest.TestCase):
 
         self.assertTrue(
             os.path.isfile(EXAMPLE_PATH),
-            "slot_data_example.json missing. Regenerate with "
+            "slot-data-example.json missing. Regenerate with "
             "ALTTL_WRITE_GOLDEN=1 python -m unittest "
             "worlds.alttl.test.test_slot_data")
         with open(EXAMPLE_PATH, encoding="utf-8") as fh:

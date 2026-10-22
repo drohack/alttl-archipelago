@@ -43,9 +43,9 @@ A Little to the Left:
   puzzle_count: {PUZZLES}
   levels_to_beat: {BEAT}
 
-  # BREADTH. 6 is the maximum: every hand-made mechanic is guaranteed a
-  # presence rather than left to chance, which is the only way stacking,
-  # containers, drawers and jigsaws reliably appear at all.
+  # BREADTH. Six puzzles guaranteed for each scarce mechanic (the option
+  # runs 0 to 10), which is the only way stacking, containers, drawers and
+  # jigsaws reliably appear at all.
   mechanic_coverage: 6
 
   # Generators are the randomized dailies and repeat a narrow set of
@@ -53,9 +53,8 @@ A Little to the Left:
   # where the variety lives - and a playtest wants variety more than a normal
   # run does.
   #
-  # The campaign gets a real share here rather than the default 10: these 69
-  # levels went from unreachable to reachable and are the least-tested content
-  # in the game.
+  # The campaign gets a real share here rather than the default 10: its 69
+  # levels are the least-tested content in the game.
   generator_weight: 20
   archive_weight: 40
   base_weight: 40
@@ -301,7 +300,7 @@ def main():
     print(flush=True)
 
     boundaries = plan["boundaries"]
-    print("  the run, in order (| marks where a pack opens more):", flush=True)
+    print("  the run, in order (a dashed line marks where a pack opens more):", flush=True)
     seen_mechanics = set()
     for i, level_id in enumerate(plan["slots"]):
         if i in boundaries:

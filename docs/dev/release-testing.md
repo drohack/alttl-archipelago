@@ -147,7 +147,7 @@ the game's own route for such a Skip.
 Every counter carries its total. Setup steps are `[setup 2/4 assets]`, the
 test's own `[gate 1/3 arrow]`; during play every line is
 `[gate visit 4/24 | 4/15 beaten]`, the visit counted against the
-paper plan; the verdicts are `[check 12/28] PASS ...`.
+paper plan; the verdicts are `[check 12/30] PASS ...`.
 
 It stops itself, loudly, instead of improvising: a visit that is not the
 planned one, a Skip about to land on a level other than the one it was bought

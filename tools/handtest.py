@@ -73,7 +73,7 @@ CASES = [
         "tooldrawer", "NeatStreak_Tool Drawer", 1021, ["Drawer Controller"],
         "With the drawer frozen, can you place ANY of the 47 draggables or "
         "the 8 containables?",
-        "THE CONTROL. The 0.3.0 hand audit and the 2026-09-22 sweep agree that "
+        "THE CONTROL. The hand audit and the sweep agree that "
         "both groups are inside this drawer, and levels.json already carries "
         "the dependsOn edges. So the answer is known before you start.",
         expected="No. If you can, this method is measuring the wrong thing "
@@ -83,24 +83,19 @@ CASES = [
         "With the drawer frozen, can you complete the BLUE, GREEN, MINT, "
         "YELLOW and PINK chalk jigsaws? And separately, can you complete "
         "PURPLE and RED?",
-        "THE REAL QUESTION. Two sources disagree and both are plausible. "
+        "CONFIRMATION. levels.json gives all seven chalk jigsaws a dependsOn "
+        "edge to the Drawer Controller, and "
         "test_generation.test_a_drawer_cannot_be_emptied_before_it_opens "
-        "deliberately EXCLUDES the chalk jigsaws, its comment saying they are "
-        "'assembled on the desk'. The sweep says five of the seven start "
-        "inside the drawer - and that it is five rather than all seven is "
-        "itself evidence, because a blanket mistake would not split them. "
-        "Each jigsaw declares ['Jigsaw'] only. If the five need the drawer "
-        "open, five part locations understate their requirement."),
+        "pins all seven. If any can be completed with the drawer frozen, "
+        "that edge overstates its requirement."),
     Case(
         "boss", "DLC2 Boss", 1231, [],
         "Play past the gem puzzle to the locks and keys. Can you move the "
         "keys? Then send the `controllers` command and say what it lists.",
-        "NOTHING IS FROZEN HERE, because there is nothing recorded to freeze. "
-        "The level registers a controller called `Locks` that appears in "
-        "NEITHER levels.json NOR docs/reference/controller-classes.tsv - its only "
-        "record anywhere is a CONTROLLER MISMATCH line in a play log. So this "
-        "case is not a test, it is a measurement: what gates that stage, and "
-        "what does the game call it."),
+        "NOTHING IS FROZEN HERE: the level's `Locks` controller is in "
+        "levels.json but registers only once play reaches it, so there is "
+        "nothing to freeze at boot. This case is a measurement: what gates "
+        "that stage, and what does the game call it."),
     Case(
         "bathroom", "NeatStreak_Bathroom Drawer", 1022, ["Drawer Controller"],
         "With the drawer frozen, can you place the bottle?",
@@ -537,13 +532,13 @@ def main():
     show(case)
     print("  The game is left RUNNING. Play it, then say what happened.",
           flush=True)
-    print("  Nothing here writes to your campaign save - boot: loads a level "
-          "directly and no run is active.", flush=True)
+    print("  Nothing here writes to your campaign save - the run's save is "
+          "redirected to save_ap_* (SaveRedirect).", flush=True)
     print("  To undo the freeze without rebooting, send `freeze:off`. Booting "
           "another case reloads the level and clears it anyway.", flush=True)
     print("  If a frozen group still looks movable, check `locks` in the log "
-          "first - Containables, Stickables and StackablesY keep objects "
-          "OUTSIDE ManagedObjects and freeze only walks that list.",
+          "first - freeze walks every object the controller holds "
+          "(ManagedObjects and its class's own lists).",
           flush=True)
     print("", flush=True)
     print(f"Done: {case.key} is set up and waiting", flush=True)

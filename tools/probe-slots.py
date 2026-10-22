@@ -36,13 +36,11 @@ import release_e2e as e2e
 from harness_env import (Environment, close_game, ensure_no_steam_relaunch,
                          mod_files)
 
-#: WHICH SEED: --dlc reads out-dlc, otherwise out-e2e;
-#: ALTTL_SEED_DIR_NAME overrides either.
-#:
-#: out-e2e is the gate's own seed. tools/make-seed.py writes out-base and
-#: out-dlc without needing the game; read its base seed with
-#: ALTTL_SEED_DIR_NAME=out-base.
-SEED_DIRS = {True: "out-dlc", False: "out-e2e"}
+#: WHICH SEED: the gate's seed as tools/make-seed.py writes it, out-dlc with
+#: --dlc and out-base without; ALTTL_SEED_DIR_NAME overrides either. Not
+#: out-e2e: the gate writes that in both modes, so it holds whichever seed
+#: the last gate ran. test_scheduler pins these to make-seed's folders.
+SEED_DIRS = {True: "out-dlc", False: "out-base"}
 DLC = "--dlc" in sys.argv
 OUT = os.path.join(e2e.REPO, "testserver",
                    os.environ.get("ALTTL_SEED_DIR_NAME", SEED_DIRS[DLC]))

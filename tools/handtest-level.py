@@ -293,7 +293,7 @@ def main():
             print(f"  open the game yourself; it connects on its own.",
                   flush=True)
         print(f"  then: tools/handtest-level.py {index} "
-              f"{' '.join(abilities)} --boot  (720p, then the level)",
+              f"{' '.join(abilities)} --boot  (boots the level)",
               flush=True)
         print("", flush=True)
         print("Done: session ready, game NOT launched.", flush=True)

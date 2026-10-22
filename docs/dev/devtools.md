@@ -16,8 +16,9 @@ Curated copies of probe output are in [docs/reference/](../reference/).
 
 It is not read-only, and a session that matters should know how:
 
-- **Runs in the background.** It sets `Application.runInBackground`, so the
-  game keeps ticking while another window has focus.
+- **Runs in the background.** The stock game already has
+  `Application.runInBackground` on (the startup line `runInBackground at
+  load: True`); DevTools holds it on and logs if anything turns it off.
 - **Ignores input while unfocused**, by default (`IgnoreInputWhenUnfocused`):
   Rewired stops reading the keyboard and mouse, and `ZoomFocusGuard` skips the
   camera zoom, while the window is in the background.

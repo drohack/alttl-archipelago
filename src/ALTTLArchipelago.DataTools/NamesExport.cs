@@ -120,8 +120,9 @@ public static class NamesExport
             ["_comment"] = "Generated from the level table by ALTTLArchipelago.DataTools. "
                 + "Do not hand edit. Regenerate with: dotnet run --project "
                 + "src/ALTTLArchipelago.DataTools -- names. "
-                + "These strings are Archipelago location names: changing one breaks "
-                + "seeds already in flight.",
+                + "These strings are Archipelago location names. The apworld reads them "
+                + "from here, and NamesExportTests fails while this file differs from "
+                + "what the generator writes.",
             ["maxGeneratorInstances"] = LocationTable.MaxGeneratorInstances,
             // Pinned against apworld data.FIXED_LAYOUT by test_tables.
             ["fixedLayout"] = LevelTable.FixedLayout.OrderBy(s => s, StringComparer.Ordinal).ToList(),

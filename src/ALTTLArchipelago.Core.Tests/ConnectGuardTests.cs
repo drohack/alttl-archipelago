@@ -68,7 +68,6 @@ public class ConnectGuardTests
         slot.SeeingStars = true;
 
         Assert.Null(ConnectGuard.Evaluate(slot, "0.3.3", null).Refusal);
-        Assert.Null(ConnectGuard.Evaluate(slot, "0.3.3", null).Refusal);
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 {
-  "_comment": "Generated from the level table by ALTTLArchipelago.DataTools. Do not hand edit. Regenerate with: dotnet run --project src/ALTTLArchipelago.DataTools -- names. These strings are Archipelago location names: changing one breaks seeds already in flight.",
+  "_comment": "Generated from the level table by ALTTLArchipelago.DataTools. Do not hand edit. Regenerate with: dotnet run --project src/ALTTLArchipelago.DataTools -- names. These strings are Archipelago location names. The apworld reads them from here, and NamesExportTests fails while this file differs from what the generator writes.",
   "maxGeneratorInstances": 8,
   "fixedLayout": [
     "DLC1 Trophy Cabinet",

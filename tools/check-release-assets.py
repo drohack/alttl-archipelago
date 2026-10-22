@@ -175,8 +175,7 @@ def main():
                     help="the version these assets must be. A folder whose "
                          "files agree with each other can still be the LAST "
                          "release - which is exactly what release-test/ holds "
-                         "between releases, and what the release gate tested "
-                         "twice during 0.3.2 without noticing.")
+                         "between releases.")
     ap.add_argument("--fresh", action="store_true",
                     help="also fail if any shipped source file is NEWER "
                          "than the assets. Catches a rebuild that never "

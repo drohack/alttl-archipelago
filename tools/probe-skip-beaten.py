@@ -355,9 +355,7 @@ def main():
                 return 1
             if not paid:
                 print("FAIL: the Skip was consumed and the owed location never "
-                      "arrived. Note this assertion passes on the pre-fix "
-                      "build too, so a failure here is a NEW regression in "
-                      "the payout path, not the old refusal bug.", flush=True)
+                      "arrived: a regression in the payout path.", flush=True)
                 return 1
 
             print("[8/8] spending a Skip on the same slot, now complete",

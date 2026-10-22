@@ -197,7 +197,7 @@ public sealed class RunStateData
            + $"{HintPages.Count} hint page(s) opened, "
            + $"{Beaten.Count} puzzle(s) beaten"
            // Last, so the harness's parse of the beaten count is unchanged.
-           + (Withheld.Count > 0 ? $", {Withheld.Count} part check(s) waiting on an ability" : "")
+           + (Withheld.Count > 0 ? $", {Withheld.Count} check(s) waiting on an ability" : "")
            + (BackgroundResetsUsed > 0 ? $", {BackgroundResetsUsed} background reset(s) used" : "");
 
     /// <summary>Record that the credits were played. Idempotent.</summary>

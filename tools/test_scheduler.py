@@ -2614,6 +2614,27 @@ class TestTheDocsDoNotLie(unittest.TestCase):
                          f"end-of-run assertions mean")
         self.assertEqual(15, e2e.PUZZLES)
 
+    def test_predict_gate_counts_every_check_the_full_gate_reports(self):
+        """predict_gate says "the other N need the game" out of GATE_CHECKS,
+        which must be the full gate's count: one results.append per check
+        in main()."""
+        import ast
+        import importlib.util
+        main = next(n for n in ast.parse(self.source()).body
+                    if isinstance(n, ast.FunctionDef) and n.name == "main")
+        appends = [n for n in ast.walk(main)
+                   if isinstance(n, ast.Call)
+                   and isinstance(n.func, ast.Attribute)
+                   and n.func.attr == "append"
+                   and isinstance(n.func.value, ast.Name)
+                   and n.func.value.id == "results"]
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "predict_gate.py")
+        spec = importlib.util.spec_from_file_location("predict_gate", path)
+        predict = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(predict)
+        self.assertEqual(len(appends), predict.GATE_CHECKS)
+
     def test_the_quick_flag_admits_it_is_still_a_full_length_run(self):
         """The help is what someone reads before starting a full-length run."""
         self.assertIn("Still fifteen puzzles", self.source())
@@ -2663,6 +2684,29 @@ class TestTheHistoryCheckReadsWholeComments(unittest.TestCase):
     def test_be_used_to_is_allowed_across_a_wrap(self):
         text = "# the list can be\n# used to pick a slot\n"
         self.assertEqual([], self.hits(text, self.docs._shell_comments))
+
+
+class TestProbeSlotsReadsTheSeedMakeSeedWrites(unittest.TestCase):
+    """probe-slots' default seed folders are make-seed's, base and --dlc.
+
+    The gate writes out-e2e in both modes, so out-e2e holds whichever seed
+    the last gate ran; a base probe reading it can be handed a DLC seed.
+    """
+
+    def test_the_defaults_are_make_seeds_folders(self):
+        import ast
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "probe-slots.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        seed_dirs = next(ast.literal_eval(n.value) for n in tree.body
+                         if isinstance(n, ast.Assign)
+                         and any(getattr(t, "id", "") == "SEED_DIRS"
+                                 for t in n.targets))
+        with open(os.path.join(here, "make-seed.py"), encoding="utf-8") as fh:
+            make_seed = fh.read()
+        self.assertIn('tag = tag or ("dlc" if dlc else "base")', make_seed)
+        self.assertIn('f"out-{tag}"', make_seed)
+        self.assertEqual({True: "out-dlc", False: "out-base"}, seed_dirs)
 
 
 class TestTheConfigWritersKeepThePlayersSettings(unittest.TestCase):

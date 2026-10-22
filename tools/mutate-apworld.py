@@ -71,7 +71,7 @@ MUTATIONS = [
      "    return base + [data.CREDITS] + dlc",
      "    return base + dlc + [data.CREDITS]"),
 
-    ("the DLC ability item spliced in among the base twelve",
+    ("the DLC ability item dropped from the item table",
      "items.py",
      "    + DLC_ABILITY_ITEMS",
      "    + []"),

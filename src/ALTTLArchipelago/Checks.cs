@@ -317,13 +317,12 @@ internal static class Checks
             var added = _solutions.Seed(slotIndex, ids);
             if (added > 0)
             {
-                // "will file Solution 4" on a 3-solution level reads like an
-                // off-by-one; say when none are left.
+                // Say when every solution is found, rather than only a count.
                 var have = _solutions.CountFor(slotIndex);
                 var total = _router == null ? 0 : _router.SolutionStars(slotIndex, _ => false).Item2;
                 var next = total > 0 && have >= total
                     ? $"all {total} are found"
-                    : $"the next new arrangement will file Solution {have + 1}";
+                    : $"{have} found so far";
                 Plugin.Logger.LogInfo(during
                     ? $"checks: slot {slotIndex}'s save recorded {added} more solution(s) "
                       + $"during this play; {next}"

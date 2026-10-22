@@ -97,7 +97,7 @@ def selftest(log):
     is a floor rather than an exact count: what is verified is the DIRECTION -
     free levels must read zero, gated levels must read something.
     """
-    print("[selftest] four levels whose answer droha established by playing",
+    print("[selftest] four levels whose answer a hand test established",
           flush=True)
     ok = True
     for index, name, least, most in SELFTEST:

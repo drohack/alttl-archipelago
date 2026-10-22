@@ -138,8 +138,8 @@ def main():
         for line in bad:
             print(f"  MISMATCH {line}", flush=True)
         print("\nSlotData.cs states that every property defaults to its yaml "
-              "option's default. Fix whichever side is wrong - and check the "
-              "test that asserts it, which is how the last drift survived.",
+              "option's default. Fix whichever side is wrong, and the test "
+              "that asserts it.",
               flush=True)
         return 1
 

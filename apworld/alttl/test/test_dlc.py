@@ -174,7 +174,7 @@ class TestTheBypassSubtraction(unittest.TestCase):
     logic overstating what a level needs.
     """
 
-    def test_the_bypass_table_is_exactly_the_hand_tested_eight(self):
+    def test_the_bypass_table_is_exactly_the_hand_tested_set(self):
         got = {l.level_id: set(l.abilities - l.enforced_abilities)
                for l in data.LEVELS
                if l.abilities != l.enforced_abilities}

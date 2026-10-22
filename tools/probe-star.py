@@ -310,7 +310,7 @@ def main():
 
     if not any(s == "generator" for s, _, _ in picks):
         print("Done: no unsolved generator level in this seed, so the case "
-              "droha reported cannot be reproduced here.", flush=True)
+              "of an empty star cannot be reproduced here.", flush=True)
         return 1
     if len(picks) < 2:
         print("Done: no control level to compare against, so nothing is "

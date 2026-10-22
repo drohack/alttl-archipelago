@@ -122,7 +122,8 @@ def main():
     seeds = sorted((f for f in os.listdir(OUT) if f.endswith(".zip")),
                    key=lambda f: os.path.getmtime(os.path.join(OUT, f)))
     if not seeds:
-        sys.exit("no seed in testserver/out-abilitytest; run dragbench first")
+        sys.exit("no seed in testserver/out-abilitytest; generate one there "
+                 "that holds no abilities")
     seed = seeds[-1]
 
     if not e2e.port_open():
@@ -205,7 +206,7 @@ def write_report(toothless, holed, clean, unopened, total):
         "by asking the running game what is dimmed rather than by reading the",
         "tables that are themselves under suspicion.",
         "",
-        "A gated controller with `dimmed=0` has no gate at all: every object it",
+        "A gated controller with `blocked=0` has no gate at all: every object it",
         "manages is freed by some other controller on the level, because the",
         "dimmer merges per object and lets UNLOCKED WIN. The locations behind",
         "that gate are earnable by a player who does not hold the ability.",

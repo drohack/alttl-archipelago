@@ -42,8 +42,8 @@ class TestPlayedRequirementsStayPut(bases.ALTTLTestBase):
         self.assertEqual(
             level.enforced_abilities, level.enforced_part_abilities["Lids"],
             "TupperwareNesting / Lids asks for %s while its level needs %s. "
-            "droha found on 2026-09-23 that the lids only appear after the "
-            "food; do not loosen this without new play."
+            "The lids only appear after the food (proven-requirements.json); "
+            "do not loosen this without new play."
             % (sorted(level.enforced_part_abilities["Lids"]),
                sorted(level.enforced_abilities)))
         self.assertEqual({"Containers", "Grids", "Stacking"},
@@ -63,7 +63,7 @@ class TestPlayedRequirementsStayPut(bases.ALTTLTestBase):
             self.assertEqual(
                 level.enforced_abilities, own,
                 "Fruit Stickers / %s asks for %s; the stickers cannot be "
-                "peeled without Sticking (droha, 2026-09-24)"
+                "peeled without Sticking (proven-requirements.json)"
                 % (part, sorted(own)))
 
 

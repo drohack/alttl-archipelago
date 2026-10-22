@@ -90,8 +90,8 @@ class TestTheIdTablesNeverMoved(unittest.TestCase):
 
     @staticmethod
     def _why(kind, moved):
-        return (f"{len(moved)} {kind} id(s) moved, which silently repoints "
-                f"every seed already in flight:\n" + "\n".join(moved)
+        return (f"{len(moved)} {kind} id(s) moved from the golden "
+                f"(fixtures/id-table-0.3.4.json):\n" + "\n".join(moved)
                 + f"\n\nIds are positional. A new {kind} name must be APPENDED, "
                 "never inserted. If the shift is deliberate (a location "
                 "removed on purpose), re-pin the golden and say why in its "
@@ -108,10 +108,13 @@ RETIRED_BELOW_THE_FLOOR = {"tiny run", "tiny run, pack size 1"}
 RETIRED_OUT_OF_RANGE = {"no guaranteed open slots", "pack size 1", "pack size 2"}
 
 #: Golden configurations under their current name: the star goal counts stars
-#: (collect_stars, stars_to_collect). The goal never reaches the draw, so each
-#: still draws exactly what the golden recorded.
+#: (collect_stars, stars_to_collect), and the two "max" ones state their
+#: value, which is below the option's maximum. Neither change reaches the
+#: draw, so each still draws exactly what the golden recorded.
 RENAMED = {"star levels": "collect stars", "star everything": "every star",
-           "star one": "one star", "star levels, no skips": "collect stars, no skips"}
+           "star one": "one star", "star levels, no skips": "collect stars, no skips",
+           "max guaranteed open slots": "guaranteed open slots 10",
+           "max mechanic coverage": "mechanic coverage 6"}
 
 #: guaranteed_open_slots' default when the golden was recorded.
 GOLDEN_GUARANTEED_OPEN = 4
