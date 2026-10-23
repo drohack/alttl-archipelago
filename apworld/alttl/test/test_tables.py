@@ -24,8 +24,9 @@ class TestTables(unittest.TestCase):
                          & set(locations.LOCATION_NAME_TO_ID.values()))
 
     def test_ids_are_contiguous_from_the_base(self):
-        """Positional ids. A gap would mean something was removed rather than
-        deactivated, which shifts every id after it."""
+        """Positional ids, numbered by enumerating the name lists. A gap would
+        mean a duplicate name overwrote an earlier entry; a removed name
+        leaves no gap, it shifts every id after it."""
         for table in (locations.LOCATION_NAME_TO_ID, items.ITEM_NAME_TO_ID):
             ids = sorted(table.values())
             self.assertEqual(list(range(ids[0], ids[0] + len(ids))), ids)

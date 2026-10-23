@@ -6,7 +6,7 @@ and never run:
 
   1. a class carrying [HarmonyPatch]/[HarmonyPrefix]/[HarmonyPostfix] that
      Plugin never passes to harmony.PatchAll, and
-  2. a Tick-style method that Plugin's frame loop never calls.
+  2. a Tick-style method that nothing in Plugin.cs calls.
 
 Neither needs the game, so it runs in CI beside check-docs.py.
 
@@ -102,14 +102,15 @@ def main():
     for owner, method in ticks:
         if (owner, method) in TICK_EXEMPT:
             continue
-        # Called as Owner.Method( anywhere in the plugin's frame loop.
+        # Called as Owner.Method( anywhere in Plugin.cs: a plain substring
+        # search over the whole file, not only the frame loop.
         if f"{owner}.{method}(" not in plugin:
             uncalled.append(f"{owner}.{method}")
     print(f"  {len(ticks)} tick method(s) defined, "
-          f"{len(ticks) - len(uncalled) - len(TICK_EXEMPT)} called by the loop",
+          f"{len(ticks) - len(uncalled) - len(TICK_EXEMPT)} called from Plugin.cs",
           flush=True)
     for name in uncalled:
-        problems.append(f"{name} is defined but the frame loop never calls it")
+        problems.append(f"{name} is defined but nothing in Plugin.cs calls it")
 
     if problems:
         print(flush=True)

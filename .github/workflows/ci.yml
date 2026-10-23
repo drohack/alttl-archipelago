@@ -3,12 +3,12 @@ name: CI
 # Archipelago updates its own dependencies at import time: ModuleUpdate.update()
 # runs at the top of Generate.py and MultiServer.py, walks every world's
 # requirements file, and when one is unsatisfied it does not fail - it PROMPTS.
-# On a runner with no stdin that prompt is an EOFError and a red build, and the
-# requirement in question belonged to a world we do not ship (factorio-rcon-py).
+# On a runner with no stdin that prompt is an EOFError and a red build, even
+# when the requirement belongs to a world we do not ship.
 #
 # CI installs what it needs itself, so the self-update has nothing to do.
 # Skipping it also stops the unrelated worlds that import MultiServer from
-# failing to load, which is what buried the real error in a screen of noise.
+# failing to load and burying a real error in a screen of noise.
 env:
   SKIP_REQUIREMENTS_UPDATE: "1"
 
@@ -55,9 +55,8 @@ jobs:
       - name: Check the version and the manifest
         run: python tools/check-version.py
       # SlotData.cs promises that every property defaults to its yaml option's
-      # default, and two had drifted - with the only test that looked at them
-      # asserting the drifted values. A rule stated in prose and contradicted
-      # in code needs something that actually reads both sides.
+      # default. A rule stated in prose needs something that actually reads
+      # both sides, or it drifts unseen.
       - name: Check SlotData's defaults against the options
         run: python tools/check-slot-defaults.py
       # check-docs.py: links, doubled <summary> elements, file:line
@@ -129,8 +128,7 @@ jobs:
     # TWO, and they are usually the same one:
     #
     #   minimum  archipelago.json's minimum_ap_version. The version we CLAIM
-    #            to support. Testing only main and shipping a claim about the
-    #            minimum is how cw4 left breakage for its players to find.
+    #            to support, so it is tested rather than taken on trust.
     #   latest   the newest GitHub RELEASE. What a player actually installs.
     #
     # When the minimum is also the latest release this runs one leg and says
@@ -213,8 +211,8 @@ jobs:
         #
         # TWO COPIES, deliberately. One proves it generates; two prove the
         # name still carries a {number} placeholder, because two slots that
-        # resolve to the same name refuse to generate at all. That is a real
-        # bug this repo shipped - `name: Player1`, hardcoded.
+        # resolve to the same name refuse to generate at all (a hardcoded
+        # `name: Player1` would).
         run: |
           mkdir -p players out
           cp "../apworld/alttl/player.yaml" "players/p1.yaml"
@@ -263,8 +261,8 @@ jobs:
         # some of them.
         #
         # Safe here and ONLY here: a throwaway checkout in its own job, which
-        # is why the suite was moved out of the apworld job rather than pruned
-        # in place.
+        # is why the suite runs in a job of its own rather than in the apworld
+        # job.
         #
         # generic and apquest are the fixture worlds 0.6.8 names in
         # _SUITE_FIXTURE_WORLDS - the suite needs them and does not test them.
@@ -292,8 +290,8 @@ jobs:
     # Tests the ARTIFACT, not the folder. A world runs from inside a zip once
     # packaged, where nothing has a path on disk, so a world that reads its own
     # data with open() works all through development and fails the instant a
-    # player installs the release. That shipped here once. This job removes the
-    # loose copy, installs only the .apworld, and generates a real seed - the
+    # player installs the release. This job runs with no loose copy (it asserts
+    # none exists), installs only the .apworld, and generates a real seed - the
     # only arrangement in which that class of bug is visible.
     #
     # Deliberately NOT matrixed over Archipelago versions like apworld and

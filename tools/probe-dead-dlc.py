@@ -41,7 +41,9 @@ YAML_DIR = os.path.join(e2e.REPO, "testserver", "yaml-deaddlc")
 REPORT = os.path.join(e2e.REPO, "testserver", "logs", "dead-controllers.tsv")
 
 #: Every DLC puzzle, in one run. 62 of them and this run asks for 79, so they
-#: all fit - locks off and no packs, so every slot is playable immediately.
+#: all fit. Locks are off; packs of 10 leave 69 slots locked at the start,
+#: but each slot is opened with DevTools boot:, which the pack lock (a refused
+#: card click) does not stop.
 YAML = """name: {slot}
 game: A Little to the Left
 requires:

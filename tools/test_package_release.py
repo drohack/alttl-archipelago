@@ -4,7 +4,9 @@
 
 package-release.py refuses to write a Thunderstore zip that Thunderstore
 would refuse (wiki: creating a package). These pin that check: the real
-manifest and icon pass, and each rule fails when broken.
+manifest and icon pass, and four rules fail when broken (description
+length, icon size, a missing README, text length). The name, version,
+dependency, ASCII and is-a-PNG rules are not broken here.
 """
 import importlib.util
 import os

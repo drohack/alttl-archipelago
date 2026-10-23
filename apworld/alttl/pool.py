@@ -135,9 +135,7 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
 
     ability_locks = bool(o.ability_locks.value)
 
-    # An ability is in the pool if and only if some drawn level needs it. A
-    # Jigsaw level with no Jigsaw item would be unsolvable; a Jigsaw item with
-    # no Jigsaw level is a dead item taking a slot from something useful.
+    # Exactly the abilities some drawn level needs (see slots.abilities_in).
     live = slots.abilities_in(world.plan) if ability_locks else set()
     # ALL_ABILITIES, so a DLC mechanic can become an item. Filtering through
     # data.ABILITIES alone would drop Distributing from the pool while
@@ -414,8 +412,9 @@ def slot_data(world) -> Mapping[str, Any]:
             for level_id in sorted({slot.level.level_id for slot in world.plan})
         },
         # Each drawn level's endings, so the mod files a completion by its
-        # solution id (Core CheckRouter.ForEnding). Absent for a generated
-        # puzzle, which the mod numbers in the order found.
+        # solution id (Core CheckRouter.ForEnding). Absent for a level whose
+        # endings are only numbered (not fixed_endings), which the mod numbers
+        # in the order found.
         "endings": {
             level_id: [{"id": ending_id, "location": suffix}
                        for ending_id, suffix, _group in data.BY_ID[level_id].endings]

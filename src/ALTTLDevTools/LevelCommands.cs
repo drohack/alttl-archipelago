@@ -277,9 +277,9 @@ public partial class DevToolsBehaviour
 
         // THE STAR GATE, lifted in memory the way the mod's Track does for a
         // run's own slots. Five Seeing Stars levels need 50-90 solution stars,
-        // and StartLevel on a locked one silently falls back to index 0 - a
-        // chapter header. Nothing is written to disk and the real star count
-        // is untouched.
+        // and StartLevel on a locked one loads nothing and sends the game to
+        // the DLC level select. Nothing is written to disk and the real star
+        // count is untouched.
         try
         {
             var gated = gm.levelManager.GetLevelInterface(index);

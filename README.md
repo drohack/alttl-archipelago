@@ -68,10 +68,11 @@ take the release with the same version as your mod (a mod manager shows the
 version it installed). The host puts `alttl.apworld` into Archipelago's
 `custom_worlds/` folder and the yaml into `Players/`.
 
-The three release files ship together and carry the same version number. A mod
-and an apworld that disagree about the version disagree about the item table,
-so the mod refuses such a pair when it connects rather than playing a subtly
-wrong run.
+The three release files ship together. The mod zip and the apworld carry the
+release's version number; the yaml names only the oldest Archipelago it needs.
+A mod and an apworld that disagree about the version disagree about the item
+table, so the mod refuses such a pair when it connects rather than playing a
+subtly wrong run.
 
 Details, the yaml options and troubleshooting:
 [docs/installation.md](docs/installation.md).
@@ -83,7 +84,9 @@ fields: **Server** (`host:port`, as the room page gives it), **Slot name**, and
 **Password**. The run appears on the level select once you are connected. With
 **Auto-connect** on, the game rejoins your multiworld every launch.
 
-A randomized run keeps its own save: your campaign save is never written to.
+A randomized run keeps its own save: your campaign progress is never touched.
+Only the game settings you change during a run are copied back to your
+campaign save.
 
 A run also survives the server going away. If nothing answers at launch, the
 mod resumes the last run from a cache of the slot data and the received items,

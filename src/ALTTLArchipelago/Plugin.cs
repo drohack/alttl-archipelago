@@ -338,8 +338,10 @@ public sealed class Plugin : BasePlugin
     ///
     /// Starting the game with no server running is the ordinary case - the
     /// player may not be in a multiworld today at all. Retrying it on a
-    /// backoff (RetryPolicy) would treat that as a fault. If it does not
-    /// connect the pane simply says Not connected, and Connect is there.
+    /// backoff (RetryPolicy) would treat that as a fault. If no server answers,
+    /// the cached run for this slot starts offline a moment later
+    /// (ArmOfflineStart), or with none the pane says Not connected and Connect
+    /// is there. A refusal retrying cannot fix is shown as a toast instead.
     /// </summary>
     private static void AutoConnect()
     {
@@ -746,9 +748,9 @@ public sealed class Plugin : BasePlugin
     /// <summary>
     /// The names behind the count, because the count on its own reads wrong.
     ///
-    /// "Restored 1 item(s) from the server" on a brand new run looks like
-    /// leftover state from a previous game, when it is one starting ability
-    /// replayed on connect. A player cannot tell those apart from a number.
+    /// A bare "1 item" on a brand new run could be leftover state from a
+    /// previous game or one starting ability replayed on connect. A player
+    /// cannot tell those apart from a number.
     /// </summary>
     private static readonly List<string> _replayedNames = new();
 

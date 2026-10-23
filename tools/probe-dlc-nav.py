@@ -12,9 +12,8 @@ mod then paints the run's cards onto a track it does not own and logs "track:
 card at position N but the plan covers 0"; this probe requires that warning
 to be absent.
 
-Two sessions: one press of the replay Next arrow breaks every launch after it
-in the same game (see release_e2e.check_arrow), so the arrow gets a
-throwaway game of its own and the menu routes get a clean one.
+Two sessions, as the gate keeps them (release_e2e.check_arrow): the arrow
+gets a throwaway game of its own and the menu routes get another.
 
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-dlc-nav.py 2>/dev/null
 
@@ -42,9 +41,11 @@ YAML = os.path.join(e2e.REPO, "testserver", "yaml-dlcnav")
 SHOTS = os.path.join(e2e.REPO, "testserver", "logs", "dlcnav-frames")
 
 #: Seeing Stars only, so every slot is a DLC puzzle and no route can pass by
-#: landing on base-game content. Everything open from the start: this probe is
-#: about navigation, and a locked slot would make "the arrow went nowhere" an
-#: ambiguous result.
+#: landing on base-game content. Ability locks off, and the probe clicks only
+#: cards 0-3, inside the free opening of 8 (the probe sends no pack; the 7
+#: slots behind it open only if a check it files holds the pack): this probe
+#: is about navigation, and a locked slot would make "the arrow went
+#: nowhere" an ambiguous result.
 YML = """name: {slot}
 game: A Little to the Left
 requires:
@@ -409,8 +410,8 @@ def main():
 
             print("[5/6] session two: the replay Next arrow, in a game of its "
                   "own", flush=True)
-            # Never in the same session as the run above: see the module
-            # docstring.
+            # A game of its own, as the gate gives the arrow
+            # (release_e2e.check_arrow).
             log, text, server = start("second", seed)
             if log is None:
                 print("FAIL: the second session never connected", flush=True)

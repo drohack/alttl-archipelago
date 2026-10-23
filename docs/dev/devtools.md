@@ -66,7 +66,7 @@ runs at the next launch, so empty it after a freeze. While a sweep runs, only
 | Setting | Default | Effect |
 |---|---|---|
 | `[Window] IgnoreInputWhenUnfocused` | true | Stop the game reading keyboard and mouse while unfocused (it keeps running) |
-| `[Window] KeepRunningWhenUnfocused` | false | Skip the game's own pause when its window loses focus; a paused game holds every solve. The harnesses set it and put it back |
+| `[Window] KeepRunningWhenUnfocused` | false | Skip the game's own pause when its window loses focus; a paused game holds every solve. `release_e2e.write_devtools_config` sets it, and only a caller inside a `harness_env` snapshot puts it back: the hand-test tools, `probe-star.py` and `probe-blocked.py` leave it on |
 | `[Debug] MuteAudio` | false | Hold `AudioListener.volume` at zero. The automated harnesses set it for their run and put it back; the hand-test tools write it false, but `release_e2e.launch_game` still sends the session `mute`, so a hand test needs DevTools `unmute` for sound |
 | `[Debug] WatchEvents` | false | Write every ObjectControllerSolved, SolutionChanged, LevelComplete and ObjectPlaced event to `alttl-watch.log`. ObjectPlaced fires hundreds of times per load |
 
@@ -100,11 +100,11 @@ Files it writes, all in `<game>/BepInEx/`:
 | `alttl-levels.json` | `levelsweep` | `tools/levelsweep.py`, then `tools/merge-levels.py` into `apworld/alttl/data/levels.json` |
 | `alttl-solutions.tsv` | `solutions` | `tools/levelsweep.py`; curated as `fixtures/controller-survey.tsv` |
 | `alttl-generators.tsv` | `gensweep:` | by hand; curated as `docs/reference/generator-sweep.tsv` |
-| `alttl-unlocks.tsv`, `alttl-chapters.txt` | `unlocks` | `tools/probe-star.py` |
+| `alttl-unlocks.tsv`, `alttl-chapters.txt` | `unlocks` | `tools/probe-star.py` (the TSV); the chapters file by hand |
 | `alttl-registrations.tsv` | `registrations:off` | `tools/levelsweep.py` |
 | `alttl-bounds-<tag>.tsv` | `bounds:` | `tools/probe-occlusion.py`, `tools/blocking.py` |
 | `alttl-sharing.tsv` | `sharing:` | `tools/probe-object-sharing.py` |
-| `alttl-layout-<tag>.tsv` | `layout:` | by hand, to diff |
+| `alttl-layout-<tag>.tsv` | `layout:` | `tools/probe-trap-window.py` (deletes it after reading); by hand, to diff |
 | `<file>` (any path) | `objects:` | `tools/probe-lock-roundtrip.py` |
 | `alttl-watch.log` | `WatchEvents` | by hand |
 
@@ -118,8 +118,8 @@ Files it writes, all in `<game>/BepInEx/`:
 
 | Command | Effect |
 |---|---|
-| `boot:<index>[:<seed>]` | Launch any level by index with an optional forced procedural seed. Tears down every live level first, including a `Level` left in the scene after an exit to the title, and refuses to start if any survive. For three seconds after the start it also destroys any live level that is not the active one: booting a level again after leaving it for the level select brought the old copy back on top. Lifts a Seeing Stars star gate in memory (a locked level otherwise loads a chapter header), undoes the game's own pause (`GameManager.Pause`, which holds every gameplay event) and resets a stopped `Time.timeScale` |
-| `loadlevel:<index>` | `StartLevel` with a forced reload and a fixed seed, 12345, for putting a level load in flight deliberately. **Run it with no run active**: with a run, the mod's `Track` rewrites the index to the slot the run intends |
+| `boot:<index>[:<seed>]` | Launch any level by index with an optional forced procedural seed. Tears down every live level first, including a `Level` left in the scene after an exit to the title, and refuses to start if any survive. For three seconds after the start it also destroys any live level that is not the active one: booting a level again after leaving it for the level select brought the old copy back on top. Lifts a Seeing Stars star gate in memory (a locked level otherwise loads nothing and sends the game to the DLC level select), undoes the game's own pause (`GameManager.Pause`, which holds every gameplay event) and resets a stopped `Time.timeScale` |
+| `loadlevel:<index>` | `StartLevel` with a forced reload and a fixed seed, 12345, for putting a level load in flight deliberately. **Run it with no run active**: with a run, the mod's `Track` enters the level's slot and replaces the seed with the run's own, so the asked level loads with the run's layout instead of seed 12345 |
 | `complete` | The game's own `CompleteLevel` on the active level |
 | `skip` | Press the game's own `SkipLevel` - the path the randomizer's skip gate hooks. Logs the loaded level's `skippable`, `allowPause` and `randomizable` first, then `skip: calling MainMenu.SkipLevel` and `skip: SkipLevel returned`: what the game logs between those two it did inside the call |
 | `solve:<index or name>` | Force one controller of the RUNNING level to solved, by its place in `controllers` or by name, and raise the game's own `ObjectControllerSolved`. Proves the event-to-check path, not that the puzzle can be solved |

@@ -19,7 +19,8 @@ Usage - the whole harness body goes inside the `with`:
 
 Restore runs on a normal exit, on an exception, and on Ctrl-C, because all
 three unwind the `with`. It does NOT run if the process is killed outright,
-which is why every snapshot stays on disk and
+which is why a snapshot stays on disk after its restore (only the newest
+KEEP_SNAPSHOTS are kept; take_snapshot prunes the rest) and
 
     py -3.13 tools/harness_env.py --restore-latest
 

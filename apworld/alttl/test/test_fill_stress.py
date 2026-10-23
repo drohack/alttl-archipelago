@@ -133,8 +133,9 @@ CONFIGURATIONS = {
     # arrive through the mechanic-coverage reserve, which is source-blind.
     "dlc on, no weight": {"cupboards_and_drawers": True, "seeing_stars": True,
                           "cupboards_weight": 0, "stars_weight": 0},
-    # A small run drawn from DLC only - the shape most likely to run out of
-    # eligible content partway through the draw.
+    # A small run whose weighted roll draws from Seeing Stars only. Mechanic
+    # coverage keeps its default, so the source-blind reserve can still fill
+    # up to half the run with base-game puzzles.
     "small run, dlc only": {"puzzle_count": 10, "seeing_stars": True,
                            "stars_weight": 100, "generator_weight": 0,
                            "archive_weight": 0, "base_weight": 0,

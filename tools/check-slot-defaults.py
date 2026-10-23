@@ -8,13 +8,19 @@ exactly that case.
 
 WHAT IT COMPARES, and what it deliberately does not. Only properties whose C#
 default is a simple literal AND whose snake_case JSON name maps to an option
-class of the same name in PascalCase. Collections, strings with no option, and
-anything it cannot read confidently are REPORTED AS SKIPPED rather than passed
-over in silence, so a checker that quietly compares nothing shows up.
+class of the same name in PascalCase. A matched property with no option
+behind it (NO_OPTION, or no option class of that name) is REPORTED AS SKIPPED.
+Anything else - collections, properties with no initializer, types other
+than int/bool/string, and camelCase or same-line attributes (most fields
+of the nested entry classes; SlotEntry's `instance` does match, and is
+reported as skipped) - never matches the parser and is passed over
+without a line; a run that compares nothing at all FAILs, so a parser
+that stops matching still shows up.
 
     py -3.13 tools/check-slot-defaults.py
 
-Prints an ok/skipped line per property and PASS, or each MISMATCH and FAIL.
+Prints an ok/skipped line per matched property and PASS, or each MISMATCH
+and exits 1.
 """
 import pathlib
 import re

@@ -1398,9 +1398,11 @@ internal static class Track
     /// Refuse to launch a puzzle the player has not been given yet, and
     /// remember which slot is being launched.
     ///
-    /// DoStartLevel is the choke point every launch path funnels into. The
-    /// refusal is made at the click (BeforeIconClicked); this is the backstop
-    /// for routes that never click.
+    /// DoStartLevel is where every CARD launch funnels in: a click, a
+    /// controller, DevTools clickcard. The refusal is made at the click
+    /// (BeforeIconClicked); this is the backstop for card routes that never
+    /// click. Launches without a card (the arrow, retry) call
+    /// LevelManager.StartLevel directly and never pass through here.
     /// </summary>
     [HarmonyPatch(typeof(LevelIcon), nameof(LevelIcon.DoStartLevel))]
     [HarmonyPrefix]

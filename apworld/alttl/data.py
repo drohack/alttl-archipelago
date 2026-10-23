@@ -239,7 +239,8 @@ class Level:
         # up to five.
         #
         # The maximum of two sources. LevelInterface.HintImages reports zero
-        # for the generator puzzles, whose LevelRandomizer keeps its own pages
+        # for six generator puzzles (Procedural Grid Puzzle and the five
+        # "(Randomized)" levels), whose LevelRandomizer keeps its own pages
         # and answers GetRandomizerHints() instead (levels.json
         # randomizerHints). randomizerHints is what the generated layout
         # shows; randomizerHintPool is the larger authored list it draws from

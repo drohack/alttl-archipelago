@@ -430,10 +430,10 @@ internal static partial class Badges
     }
 
     /// <summary>
-    /// The container holding one dot per card, found by name because its type
-    /// could not be pinned offline. Searched depth-first from the scene root
-    /// above the track, since the strip is a sibling of the track rather than
-    /// a child.
+    /// The container holding one dot per card, found by name (TickOverviewDots
+    /// says why a search rather than the typed route). Searched depth-first
+    /// from the scene root above the track, since the strip is a sibling of
+    /// the track rather than a child.
     /// </summary>
     private static Transform? FindOverviewStrip(Transform from)
     {

@@ -18,10 +18,11 @@ namespace ALTTLArchipelago;
 /// So the mod keeps its own note as well. Answering a prompt in ANY run is
 /// remembered here and applied to every run after it.
 ///
-/// WHY NOT JUST WRITE THE CAMPAIGN SAVE. Because a run must never open the
-/// player's own save for writing. That guarantee is the whole point of the save
-/// redirect, and "these flags are harmless" is exactly the argument that would
-/// erode it. A file the mod owns costs one small class and keeps the rule
+/// WHY NOT JUST WRITE THE CAMPAIGN SAVE. Because a run writes nothing to the
+/// player's own save except the settings object
+/// (SaveRedirect.MirrorSettingsToCampaign). That rule is the whole point of the
+/// save redirect, and "these flags are harmless" is exactly the argument that
+/// would erode it. A file the mod owns costs one small class and keeps the rule
 /// intact.
 /// </summary>
 internal static class PromptMemory

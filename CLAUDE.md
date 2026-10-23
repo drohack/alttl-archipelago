@@ -79,8 +79,8 @@ Keep it short: add a rule here as one line, never as a story.
 | One seed's levels alone | `tools/probe-forceable.py [--dlc]` (after make-seed) | ~1 min/level |
 | A lock fix, every level it touches | `tools/probe-lock-roundtrip.py <index ...>` or `--all [--resume]` (hand-test server up) | ~1 min/level; all 132 ~2.5 h, 2026-09-30 (results.jsonl) |
 | Gate steps 1-5 alone | `tools/release_e2e.py --only-arrow` | ~3 min |
-| Did I break a run | `tools/release_e2e.py --quick` | ~7 min (15 puzzles, 2026-09-27; was 13) |
-| Release sign-off | `tools/release_e2e.py` (full) | ~10 min (15 puzzles, 2026-09-27; was 18.9) |
+| Did I break a run | `tools/release_e2e.py --quick` | ~7 min (15 puzzles, 2026-09-27) |
+| Release sign-off | `tools/release_e2e.py` (full) | ~10 min (15 puzzles, 2026-09-27) |
 
 - Before any `release_e2e.py` run: `tools/package-release.py --out release-test`
   (or pass `--assets dist`); the gate refuses assets older than the source.

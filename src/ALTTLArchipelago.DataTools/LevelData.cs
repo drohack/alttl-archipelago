@@ -48,7 +48,8 @@ public sealed class LevelInfo
     /// disagree are the reason. DLC1 Trophy Cabinet, DLC2 Water Glasses,
     /// Figurines and Bread Crusts all carry the game's randomizer flag, so
     /// their source is "generator". Source alone would therefore say nothing
-    /// about whether a player needs to own Seeing Stars to play them, and a
+    /// about whether a player needs to own Cupboards and Drawers or Seeing
+    /// Stars to play them, and a
     /// seed built on that would hand someone a level that cannot load. (They
     /// do NOT repeat: see <see cref="LevelTable.FixedLayout"/>.)
     ///

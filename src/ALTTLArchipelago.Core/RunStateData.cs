@@ -69,14 +69,9 @@ public sealed class RunStateData
     /// <summary>
     /// Event locations we have collected - the Beaten tokens.
     ///
-    /// The only checks nothing else can restore. They have no address, so the
-    /// server never lists them back at login, and they are never owed because
-    /// sending one can only ever be rejected. Both of the things that rebuild
-    /// a ledger therefore miss them.
-    ///
-    /// Without this the beaten count would return to zero on every login, so
-    /// the credits goal could only be reached inside one unbroken session -
-    /// and the track's badges would forget which puzzles were finished.
+    /// The only checks nothing else can restore; CheckLedger._local says why
+    /// and what is lost without them. Saved here so the track's badges also
+    /// remember which puzzles were finished.
     /// </summary>
     [JsonPropertyName("beaten")]
     public List<string> Beaten { get; set; } = new();

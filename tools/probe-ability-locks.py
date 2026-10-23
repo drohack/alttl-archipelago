@@ -62,7 +62,7 @@ SHOTS = os.path.join(e2e.REPO, "testserver", "logs", "ability-lock-frames")
 DATA = os.path.join(e2e.REPO, "apworld", "alttl", "data")
 
 #: What the mod says it granted, e.g.
-#: "ability locks on, 13 abilities, starting with Grids, Ordering"
+#: "ability locks on, 13 abilities, starting with [Grids, Ordering]"
 HELD = re.compile(r"ability locks (on|off), (\d+) abilities?"
                   r"(?:, starting with (.*))?$")
 
@@ -231,8 +231,8 @@ def read_locks(log):
         signature = [(r["index"], r["dimmed"], r["objects"]) for r in rows]
         history.append(signature)
         # THREE in a row, not two. An animated level can hold the same wrong
-        # answer across two reads; three spaced over four seconds has not been
-        # seen to.
+        # answer across two reads; three reads, each about four seconds after
+        # the last, has not been seen to.
         if len(history) >= 3 and history[-1] == history[-2] == history[-3]:
             return rows, out
         time.sleep(1.4)

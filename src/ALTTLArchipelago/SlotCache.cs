@@ -53,8 +53,9 @@ internal static class SlotCache
     internal static void MarkDirty() => _dirty = true;
 
     /// <summary>
-    /// Write now, ignoring the debounce. For the moments that are worth a
-    /// write on their own - a run starting, a session ending.
+    /// Write now, ignoring the debounce. For the moment worth a write on its
+    /// own: a run starting (Plugin.OnReady). A session ending writes nothing;
+    /// End drops any pending write.
     /// </summary>
     internal static void Flush()
     {

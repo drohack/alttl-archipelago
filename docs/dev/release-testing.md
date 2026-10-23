@@ -10,7 +10,16 @@ working tree; this is the only one that tests the artifacts.
 
 **This is a release gate, not an iteration loop.** A real game, a real
 MultiServer, fifteen puzzles played to the credits: about 10 minutes (see
-"Where the time went" below).
+"Where the time goes" below).
+
+Most questions are only "did this small change break progression or add an
+error", which needs none of the fifteen puzzles, the throwaway arrow session,
+or the goal report. The full run also reads badly at that size: cat traps and
+a live server make every run vary, so noise is easily mistaken for signal.
+
+What to reach for instead is the smallest rung of the test ladder in
+`CLAUDE.md` that can see the bug: Core tests, the apworld suite, the fill
+stress sweep, a probe on one level, then `--quick`, then this in full.
 
 ### What each mode covers
 
@@ -30,25 +39,23 @@ missed by it.
 noise. For a release, or after any change to the locks or traps, run the
 full gate.
 
-### Where the time went
+### Where the time goes
 
-Timed line by line on 2026-09-27 (18.9 minutes, 24 visits). Most of it was
-fixed pauses and waits that could not end early:
+Most of a run is waiting on the game, so the waits end as early as they can:
 
-- **Waits that watched only for NEW log lines, for a line already read.** The
-  mod files a level's checks and Beaten token as it completes, so the solve
-  had read them, and the wait after it sat out its full 10 s on 20 of 24
-  visits. The goal report waited 60 s for a line the credits click had read.
-  Both now look in what was read first.
-- **Fixed settles.** 6 s after every boot (now: poll until the level runs and
-  the lock's passes go quiet), 1.5 s after every controller or lock listing
-  (now: until the header's rows have all landed), 0.9 s after every forced
-  solve (0.5), polls every 0.25 to 0.5 s (0.05 to 0.1).
+- **A wait looks in what was already read first.** The mod files a level's
+  checks and Beaten token as it completes, so the solve has usually read
+  them; the wait after it, and the goal report after the credits click, look
+  there before waiting for new log lines.
+- **Settles poll rather than sleep where they can.** After a boot, until the
+  level runs and the lock's passes go quiet; after a controller or lock
+  listing, until the header's rows have all landed. Log, command-file and
+  listing waits poll every 0.05 to 0.1 s; a forced solve still settles for a
+  fixed 0.5 s.
 - **A progressive level needs the next listing to see its next phase.**
-  TupperwareNesting registers one controller per phase; with listings no
-  longer 2.5 s apart the harness read "6 of 6 solved" before the seventh
-  registered, so the completion wait now re-lists every 3 s and goes back to
-  solving when a phase appears.
+  TupperwareNesting registers one controller per phase and can show "6 of 6
+  solved" before the seventh registers, so the completion wait re-lists every
+  3 s and goes back to solving when a phase appears.
 
 ## It moves only the way a player can
 
@@ -63,23 +70,10 @@ buttons, never a DevTools shortcut (`boot:`, `menu:title`, `replayselect`):
   gate waits for it, and plays on in the level the mod opened if it is the
   planned one.
 
-The old route (post-level Level Select, Close, a forced `menu:title`, then
-`boot:`) also pressed the post-level Level Select on a level the mod had
-already moved on from - a button no player can reach. It built the track
-twice and left it drawn over the title. A test
-of a route no player takes is not a test of the mod. `boot_level` and
+A test of a route no player takes is not a test of the mod. `boot_level` and
 `to_title` stay in `tools/release_e2e.py` for the probes, which measure one
 level; the gate's own functions (`play`, `check_arrow`, `to_track`,
 `open_slot`) are pinned by `test_scheduler.py` to use none of them.
-
-Most questions are only "did this small change break progression or add an
-error", which needs none of the fifteen puzzles, the throwaway arrow session,
-or the goal report. The full run also reads badly at that size: cat traps and
-a live server make every run vary, so noise is easily mistaken for signal.
-
-What to reach for instead is the smallest rung of the test ladder in
-`CLAUDE.md` that can see the bug: Core tests, the apworld suite, the fill
-stress sweep, a probe on one level, then `--quick`, then this in full.
 
 ## Before it launches: the seed is checked on paper
 
@@ -99,11 +93,13 @@ says why it passed over any other, for example:
 With the arrow check in the run (not `--quick`), a seed must also open with a
 slot that ends on the panel's arrow: one the session can finish. Generators
 count: every run level ends the same way, by the panel's route, and the
-forced finish does not relaunch a generator. A seed
-whose opening holds only levels forcing cannot finish is skipped:
+forced finish does not relaunch a generator. A seed whose opening has no
+such slot is skipped: every opening slot is a level forcing cannot finish, a
+level that finishes on one group, one whose Beaten token needs an ability the
+session lacks, or one with no work (`arrow_candidates`):
 
     seed N: no slot in the opening ends on the arrow (every one is a level
-       forcing cannot finish), so the arrow check would test nothing
+       the arrow session cannot finish), so the arrow check would test nothing
 
 `tools/make-seed.py` uses the same walk and writes `testserver/out-base`
 (`out-dlc` with `--dlc`); pointed at it (`ALTTL_SEED_DIR=testserver/out-base`),
@@ -183,13 +179,9 @@ produce the post-level state a real solve does, so `replayselect` does not
 land where it lands in a real run, and a reproducer built on `complete` comes
 back clean while the bug reproduces in the full e2e.
 
-`--quick` answers "did this edit break anything" instead: the same fifteen puzzles, no
-throwaway arrow session, ability locks and cat traps off, every correctness
-check kept - the error census, the
-mod-versus-harness reconciliation, the campaign-save isolation. What it gives
-up is coverage of the arrow, the pause-menu Exit and the launch count, which
-are the parts that need a second session. Use it for "did this edit break
-anything"; use the full gate to sign off a release.
+`--quick` (see "What each mode covers" above) keeps every correctness check
+outside the arrow session, the locks and the traps - the error census, the
+mod-versus-harness reconciliation, the campaign-save isolation:
 
 ```
 PYTHONUNBUFFERED=1 py -3.13 -u tools/release_e2e.py --quick 2>/dev/null
@@ -243,7 +235,9 @@ The gate now says so rather than leaving it in the transcript. It keeps a
 ledger of every Skip it spent and asserts two things about it:
 
 - **a Skip was spent only where one is known to be needed.** The allowlist is
-  `KNOWN_UNFORCEABLE` in `release_e2e.py`. A new name failing this check is
+  `UNFORCEABLE` in `release_e2e.py`: the hand-kept `KNOWN_UNFORCEABLE` plus
+  the scenery-only levels and the levels the forceability fixture measured as
+  never finishing when forced. A new name failing this check is
   far more likely to be a regression in solve routing or in the controller
   table than a genuinely unforceable level - measure before allowlisting.
 - **no Skip covered for a level the mod was still gating.** This is the one
@@ -271,9 +265,7 @@ being strict about. Granting everything answers "does the level work", which
 is not the risk. The risk is a table that UNDERSTATES what a level needs -
 then objects stay dimmed for a player holding exactly what it asks for, and
 the puzzle cannot be finished at all. A solve performed while holding extra
-abilities cannot see that. It is why an earlier TupperwareTower playthrough
-did not settle the question: it was done when that level's abilities were
-overstated.
+abilities cannot see that.
 
 **Result.** Both levels beaten by hand holding the declared set, both with `0 locked`:
 
@@ -384,9 +376,10 @@ The yaml asks for `pack_size: 5`, the option's floor; the generator decides
 how many packs that buys (the cap is 3 at 15 puzzles): 5 open free and two
 packs of 5 (boundaries `[5, 10, 15]`).
 
-The whole run happens in **one game launch**, and that is asserted rather than
-hoped for - it took two fixes to get there and both are easy to undo by
-accident.
+The played run happens in **one game launch**, and that is asserted rather
+than hoped for (the full gate asserts two launches, the arrow session's and
+the run's; `--quick` asserts one) - it took two fixes to get there and both
+are easy to undo by accident.
 
 It **cleans first, not after**, so re-running is always valid whatever the
 last run left behind, and it leaves a working install to poke at.
@@ -545,15 +538,18 @@ mod. The ones worth knowing about, all recorded in comments at the site:
   Harmony class is never registered or a `Tick` is never called (it cannot
   see runtime), and `release_e2e.patch_problem()` reads the launch and fails
   on `PATCH FAILED` / `FEATURES DISABLED` or a missing feature (a class can be
-  registered, carry attributes, and still be refused at runtime). Every probe
-  calls the second one before it measures anything.
-- **A green build does not mean the game is running your code.** The deploy
-  step cannot overwrite a loaded DLL, so building while the game is open
-  leaves a fresh `bin/Debug/ALTTLArchipelago.dll` (deploying builds are Debug)
-  and a STALE one in
-  `BepInEx/plugins/`, and the build still prints "Build succeeded". Any test
-  launched afterwards measures the old mod and reports a clean, plausible,
-  wrong answer. When a measurement
+  registered, carry attributes, and still be refused at runtime). The gate
+  asserts the second one, and `probe-ability-locks`, `probe-dlc-nav`,
+  `probe-instance-checks`, `probe-level-requirements` and `probe-skip-beaten`
+  call it before they measure anything; the other probes do not.
+- **A compiled change does not mean the game is running your code.** The
+  deploy step cannot overwrite a loaded DLL, so building while the game is
+  open leaves a fresh `bin/Debug/ALTTLArchipelago.dll` (deploying builds are
+  Debug) and a STALE one in `BepInEx/plugins/`: the copy retries, then the
+  build ends "Build FAILED" with MSB3021/MSB3027 (exit 1). That failure is
+  easy to miss in a hidden or filtered build log, and any test launched
+  afterwards measures the old mod and reports a clean, plausible, wrong
+  answer. When a measurement
   disagrees with a change you just made, compare the mtime and size of the
   deployed DLL against `bin/Debug/` BEFORE debugging the change.
 - **A log line you care about can be consumed by an unrelated wait.** The pack
@@ -592,5 +588,4 @@ mod. The ones worth knowing about, all recorded in comments at the site:
   Do not widen the filter further: the scene holds 186 level prefabs and 107
   pooled `<level> Interface(Clone)` objects, all inactive, and destroying those
   breaks the levels they belong to. Filtering on `scene.IsValid()` destroys all
-  293 and filtering out only the prefabs still destroys the 107 - both were
-  tried, and the second one WAS the third-level failure for a while.
+  293 and filtering out only the prefabs still destroys the 107.

@@ -92,9 +92,10 @@ internal static class Credits
     /// <summary>
     /// Watch for the run being won.
     ///
-    /// A poll rather than a hook on the beaten token arriving, because the goal
-    /// also becomes true on a reconnect that replays the whole item list, which
-    /// a hook that only reacts to new arrivals would miss.
+    /// A poll rather than a hook, because there is no single arrival to hook:
+    /// the goal is a count of collected locations plus the Credits item, and
+    /// the item also arrives on a reconnect that replays the whole item list,
+    /// which a hook that only reacts to new arrivals would miss.
     /// </summary>
     internal static void Tick(float dt, SlotData? slot, Connection? session)
     {

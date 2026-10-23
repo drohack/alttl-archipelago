@@ -5,8 +5,9 @@ the game freezes or ends up with two levels loaded.
 
 Serves the seed (newest zip in Archipelago/output by default) on port 38281,
 launches the game, sends a Background Change Trap, then for each attempt
-solves every controller group but the last with `solve:` (a real
-LevelComplete; DevTools `complete` does not produce one, see
+solves every controller group but the last with `solve:` (a forced
+controller solve the game's own win check turns into a real LevelComplete;
+DevTools `complete` does not leave the post-level state a real solve does, see
 docs/dev/release-testing.md, "A short reproducer must do REAL solves"),
 solves the last, sends a Cat Trap the moment the level reports beaten,
 settles pieces with `jiggle` and clicks across the window. `--no-trap` runs

@@ -37,7 +37,9 @@ before launching. A run that does change `save1.json` outside a Steam launch
 still makes Steam report a conflict; unticking "Keep game saves in the Steam
 Cloud" in the game's Steam properties while testing stops it.
 
-A killed process unwinds nothing. Every snapshot stays on disk:
+A killed process unwinds nothing, but its snapshot stays on disk until later
+runs push it out: each new snapshot deletes all but the newest
+`harness_env.KEEP_SNAPSHOTS` (eight).
 
     py -3.13 tools/harness_env.py --list
     py -3.13 tools/harness_env.py --restore-latest
@@ -110,11 +112,10 @@ and never deploys - the check to use while someone is playing. A plain
 
 ### A harness measures nothing until it has been seen to fail
 
-Three harnesses here have reported clean results while unable to report a dirty
-one: `emptysoak.py` left each level before the watchdog's six-second window,
-a compliance filter silently skipped the tests that loop over worlds, and
-`offline-reconnect-test.py` read the log after the line it was looking for.
-Put the bug back and run the harness once before trusting it.
+A harness can report clean results while unable to report a dirty one: it
+stops looking before the failure could show, a filter silently skips the
+tests, or it reads the log after the line it is looking for. Put the bug back and run the
+harness once before trusting it.
 
 Two traps that make a harness look broken when it is not:
 
@@ -175,8 +176,7 @@ It needs the hand-test server with a seed holding every ability, and starts the
 game itself. Results: `testserver/logs/lock-roundtrip/results.jsonl`. Every fix
 below was seen to fail the probe when undone (17 of 17 that it can see).
 
-The whole sweep before fix 22: 115 configs passed, 12 to review, 9 failed,
-1 skipped (TrickOrTidy_Bones' control).
+What a whole sweep reports that is already understood:
 - Known: Mirror's candle, Ghost Cat's cats, Tupperware Tower's colliders
   (hand tests say its flags hold), Robots' two containers inside robots.
   Seed Pods and Clover's intro tint passes since fix 22.

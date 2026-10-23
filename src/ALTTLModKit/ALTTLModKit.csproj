@@ -4,8 +4,8 @@
 
        Nothing in here knows what Archipelago is, what a randomizer is, or what
        A Little To The Left is. Each file takes its logger as a delegate rather
-       than reaching for a plugin's static, which is the whole of what kept them
-       coupled before.
+       than reaching for a plugin's static, so nothing couples them to a
+       plugin.
 
        WHY IT IS A PROJECT AND NOT A FOLDER: the boundary is the point. A
        reference back into the mod will not compile, so "just read it from

@@ -235,8 +235,8 @@ class TestAStubbornLevelDoesNotStarveTheRun(unittest.TestCase):
     """The Skip trigger is lack of progress, not "no candidates left".
 
     A level can have work the seed's table says is earnable and the harness
-    can never collect - it forces controller flags and cannot pull a drawer
-    (DLC1 Clock Cupboard). That level stays a candidate every round, so a
+    can never collect, because it only forces controller flags. That level
+    stays a candidate every round, so a
     Skip path gated on "no candidates left" never fires.
     """
 
@@ -1253,7 +1253,7 @@ class TestItDoesNotChaseASkipItCannotBuy(unittest.TestCase):
     """The recovery must know whether a Skip can actually be spent.
 
     It picks a beaten slot so solve_level will buy one. With the supply
-    exhausted the mod answers "there is no Skip to spend yet", nothing
+    exhausted the mod refuses ("skip: refused, none held"), nothing
     happens, and the slot is never marked skipped - so it is chosen again
     every round.
     """
@@ -1548,8 +1548,9 @@ class TestThePaperRunIsTheGatesPlan(unittest.TestCase):
                              unreachable=set(unreachable))
 
     def test_an_unforceable_level_gives_up_its_item_to_a_skip(self):
-        """TupperwareTower and Desktop Computer: forcing collects nothing,
-        and the Stacking on the tower only ever comes out by a Skip."""
+        """TupperwareTower and Desktop Computer: forcing never brings their
+        completion, so the Stacking on the tower's Solution only ever comes
+        out by a Skip."""
         reqs = {"U - S": [], "U - Beaten": [],
                 "B - S": ["Stacking"], "B - Beaten": ["Stacking"]}
         beaten, _a, spent, visits = self.run_it(
@@ -2635,6 +2636,27 @@ class TestTheDocsDoNotLie(unittest.TestCase):
         spec.loader.exec_module(predict)
         self.assertEqual(len(appends), predict.GATE_CHECKS)
 
+    def test_predict_gate_lists_every_check_it_cannot_predict(self):
+        """predict()'s gate rows plus UNPREDICTED are every gate check, so
+        "the other N need the game" is the real N."""
+        import ast
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "predict_gate.py")
+        spec = importlib.util.spec_from_file_location("predict_gate", path)
+        predict = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(predict)
+        with open(path, encoding="utf-8") as f:
+            fn = next(n for n in ast.parse(f.read()).body
+                      if isinstance(n, ast.FunctionDef) and n.name == "predict")
+        rows = next(n for n in ast.walk(fn) if isinstance(n, ast.Return)).value.elts[1].elts
+        gate_rows = [r for r in rows
+                     if not (isinstance(r.elts[0], ast.Name)
+                             and r.elts[0].id == "NOT_A_GATE_CHECK")]
+        self.assertEqual(len(rows) - 1, len(gate_rows))
+        self.assertEqual(predict.GATE_CHECKS,
+                         len(gate_rows) + len(predict.UNPREDICTED))
+
     def test_the_quick_flag_admits_it_is_still_a_full_length_run(self):
         """The help is what someone reads before starting a full-length run."""
         self.assertIn("Still fifteen puzzles", self.source())
@@ -3108,8 +3130,8 @@ class TestThePlanFilesTheEndingForcingMakes(unittest.TestCase):
         self.assertEqual("Solution: Shuffle 1", e2e.forced_ending_all_open("Books (Randomized)"))
 
     def test_an_ending_can_answer_to_either_of_two_ids(self):
-        """Books' second solution is Draggables_0 on a symmetric seed and
-        Shuffle_1 on the rest (gensweep:40:995)."""
+        """Books (Randomized)'s second solution is Draggables_0 on a
+        symmetric seed and Shuffle_1 on the rest (gensweep:40:995)."""
         self.assertEqual(["Shuffle_1", "Draggables_0"], e2e.ending_ids("Shuffle_1|Draggables_0"))
         self.assertEqual(["Stacked_0"], e2e.ending_ids("Stacked_0"))
         self.assertEqual([], e2e.ending_ids(None))

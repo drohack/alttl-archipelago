@@ -9,10 +9,12 @@ know which Solution location forcing files on a level with fixed endings
 paper plan collects the same location the run will.
 
 Sources: testserver/logs/e2e-*.log, the game logs every gate keeps. A level
-the gate has never forced is absent, and the harness then predicts what the
-mod does with an id it does not know: the first unseen ending, else the first
-ending. Re-run after a gate that reports "the run left its paper plan" on a
-level missing here.
+the gate has never forced is absent, and the harness then predicts the
+finishing group's first ending, or the level's first ending when no group is
+given; only a finishing group that owns no ending gets what the mod does with
+an id it does not know, the first unseen ending, else the first
+(release_e2e.forced_ending). Re-run after a gate that reports "the run left
+its paper plan" on a level missing here.
 """
 import collections
 import glob

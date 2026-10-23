@@ -1,6 +1,7 @@
 # Installing
 
-A release is three files, and they carry the same version number on purpose.
+A release is three files. The mod zip and the apworld carry the release's
+version number on purpose; the yaml names only the oldest Archipelago it needs.
 Not everybody needs all three.
 
 | File | Who needs it |
@@ -110,9 +111,9 @@ connection is made.
 To play the ordinary game instead, turn **Auto-connect** off in the Archipelago
 dialog and relaunch. While a slot name is saved the menu still hides Archive,
 Daily Tidy, Shuffle and the DLC entries; to get them back, clear **Slot name**
-and press **Connect** (or clear `SlotName` in the config file). The campaign
-save itself is untouched throughout, because a randomized run never writes to
-it.
+and press **Connect** (or clear `SlotName` in the config file). Your campaign
+progress is untouched throughout: a randomized run only copies the game's
+settings you change back to the campaign save.
 
 ## Generating a seed (the host only)
 
@@ -132,8 +133,9 @@ tested against in CI, and the version the template declares.
 
 With a mod manager, uninstall the mod from its **Installed** tab, or start the
 game from Steam, which runs it unmodded. By hand, delete
-`BepInEx/plugins/ALTTLArchipelago/`. The campaign save was never
-modified, so the ordinary game is exactly where you left it. Randomized runs
+`BepInEx/plugins/ALTTLArchipelago/`. Your campaign progress was never
+touched, so the ordinary game is exactly where you left it (any game
+settings changed during a run carry over). Randomized runs
 live in an `Archipelago` folder inside the game's save folder
 (`%USERPROFILE%/AppData/LocalLow/maxinferno/A Little To The Left/Archipelago`),
 which can be deleted too, or kept in case you rejoin. It sits outside what

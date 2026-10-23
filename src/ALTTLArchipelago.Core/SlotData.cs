@@ -18,8 +18,9 @@ namespace ALTTLArchipelago.Core;
 ///
 /// DEFAULTS MATTER. A server that predates a field, or a hand-edited payload,
 /// leaves it missing rather than wrong - so every property defaults to the
-/// same value the corresponding yaml option defaults to, and the mod behaves
-/// sanely instead of dividing by a zero pack size.
+/// same value the corresponding yaml option defaults to, so a field the
+/// payload leaves out reads as the option's default rather than as zero (a
+/// pack_size of 0 would fail Problems() and the seed would be refused).
 /// </summary>
 public sealed class SlotData
 {
@@ -46,12 +47,16 @@ public sealed class SlotData
     [JsonPropertyName("slots")]
     public List<SlotEntry> Slots { get; set; } = new();
 
-    /// <summary>Puzzles each pack opens. Every pack opens the same number.</summary>
+    /// <summary>
+    /// The requested pack size, clamped to the run's puzzle count. What each
+    /// pack really opens is PackBoundaries: it can be wider, and the last
+    /// block is the remainder.
+    /// </summary>
     /// <remarks>
-    /// 5, matching PackSize.default in options.py; items.MIN_OPENING floors a
-    /// real payload at 5. This default only applies when the key is MISSING,
-    /// which is exactly the
-    /// degraded case the class exists to survive, and it feeds TrackState's
+    /// 5, matching PackSize.default in options.py; PackSize.range_start keeps
+    /// a real payload at 5 or more. This default only applies when the key is
+    /// MISSING, which is exactly the degraded case the class exists to
+    /// survive, and it feeds TrackState's
     /// no-boundaries fallback - so it decides how much of the track opens in
     /// the one situation where nothing else can.
     /// </remarks>
@@ -317,7 +322,8 @@ public sealed class SlotData
     ///
     /// Deliberately narrow: it catches a payload that would make the mod
     /// misbehave silently, not one that is merely unusual. A run with no slots
-    /// has nothing to show; a pack size of zero divides by zero; a level that
+    /// has nothing to show; a pack size of zero leaves TrackState's
+    /// no-boundaries fallback opening nothing; a level that
     /// needs more packs than the seed contains can never be reached.
     /// </summary>
     public IReadOnlyList<string> Problems()

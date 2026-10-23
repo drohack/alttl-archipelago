@@ -378,10 +378,11 @@ internal static class Navigation
     /// show for a frame and then vanish.
     ///
     /// ConnectionPane destroys the localiser (ConnectionPane.SetLabel). That
-    /// works there and is wrong here: its label is
-    /// written once and never revisited, whereas these three are permanent
-    /// objects under Menus/Main Menu, so destroying their localiser would
-    /// freeze all three entries in whatever language was loaded at the time, for
+    /// works there and is wrong here: its entry is the mod's own clone with a
+    /// fixed caption, whereas Skip and Hint are the game's own permanent
+    /// entries under Menus/Main Menu (the Reset Background clone already has
+    /// its localiser removed by EnsureResetEntry), so destroying theirs would
+    /// freeze both entries in whatever language was loaded at the time, for
     /// the rest of the session, including after the run ends.
     ///
     /// Re-applying instead lets the localiser win a frame and win it back the
@@ -561,8 +562,8 @@ internal static class Navigation
     ///
     /// It makes the same call as the title's Levels button,
     /// SetGameState&lt;Levels_GameState&gt; (the interop's xref cache: both
-    /// methods reach it through one generic instance), and it is how the
-    /// release harness leaves every beaten puzzle (DevTools replayselect).
+    /// methods reach it through one generic instance), and it is what DevTools
+    /// replayselect presses.
     /// GoToLevelSelectForLevel is NOT the same thing from here: it builds the
     /// half-made menu BeforeReplayLevelSelect describes.
     ///
@@ -794,9 +795,10 @@ internal static class Navigation
     /// handing it a campaign level so it picks the campaign track. The only
     /// thing we supply is which track we want.
     ///
-    /// Exhaustive rather than piecemeal: exactly three classes in the game have
-    /// a LevelSelect method - MainMenu, ReplayMenu and TitleMenu - and
-    /// TitleMenu already goes to the campaign track.
+    /// Of the three classes in the game with a LevelSelect method, only
+    /// MainMenu's (the pause menu's Levels) is taken over here. ReplayMenu's
+    /// lets the game open the menu (BeforeReplayLevelSelect says why), and
+    /// TitleMenu's already goes to the campaign track.
     /// </summary>
     internal static bool GoToTrack(string which)
     {

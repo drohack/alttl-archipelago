@@ -200,9 +200,8 @@ def await_skip_target(log, index, tries=10):
             break
     return text
 
-#: The game's credits "level". Found by IsCredits at runtime rather than by
-#: this number anywhere in the mod - it is only here because clickcard: takes
-#: a level index, and the one the mod reports is stable across the build.
+#: The game's credits "level". The mod finds the credits by IsCredits at
+#: runtime, not by this number, and nothing in this file reads it.
 #: The seed's own finale once play() has its plan (slot_data "credits"): with a
 #: DLC on, the generator may end the run on that DLC's credits.
 CREDITS_LEVEL_INDEX = 84
@@ -1045,7 +1044,8 @@ def forced_ending(level_id, group=None):
 
 def ending_ids(entry_id):
     """The ids one table entry answers to: "Shuffle_1|Draggables_0" is either
-    (Core's Endings.Alternatives; Books' second solution). Pure."""
+    (Core's Endings.Alternatives; Books (Randomized)'s second solution).
+    Pure."""
     return entry_id.split("|") if entry_id else []
 
 
@@ -1433,13 +1433,10 @@ def yaml_text(quick, steady, dlc_on):
            "  mechanic_coverage: 0\n"
            "  archive_packs: []\n"
            # FOUR SKIPS IN HAND, for the harness rather than the
-           # content. Drawer and cupboard levels are common in
-           # Cupboards and Drawers, and the harness cannot pull a
-           # drawer open - it sets a controller's solved flag, and a
-           # drawer is an interaction, not an arrangement. So a level
-           # can be beaten with one of its locations unearned, and an
-           # item placed there strands the run. A player does not hit
-           # this (hand-tested on Game Pieces, Tea Cabinet and Robots).
+           # content. The harness sets controllers' solved flags, so
+           # it never earns an alternate solution or the completion
+           # of an UNFORCEABLE level; only a Skip releases those
+           # (harness_cannot_force).
            #
            # GRANTED UP FRONT rather than raising skip_count, because
            # a Skip placed behind a closed slot is no use to a run that
@@ -1905,7 +1902,7 @@ def choose_slot(slots, plan, where, open_slots, beaten, attempts, barren,
     #
     # AND ONLY IF A SKIP CAN ACTUALLY BE SPENT. The recovery picks a slot
     # so solve_level will buy one; with the supply exhausted the mod
-    # answers "there is no Skip to spend yet", nothing happens, and the
+    # refuses ("skip: refused, none held"), nothing happens, and the
     # slot is never marked skipped - so it would be chosen again forever.
     if idle >= STUCK_AFTER and len(beaten) < len(slots) and not skips_out:
         # A PREFERENCE, NOT A FILTER. The stall Skip exists FOR beaten slots
@@ -1937,8 +1934,9 @@ def choose_slot(slots, plan, where, open_slots, beaten, attempts, barren,
         return min(live, key=rank), "playable", False
 
     # NOTHING EARNABLE ANYWHERE. Either the run is finished, or an item is
-    # stranded on a location the harness cannot reach - a drawer it cannot
-    # pull, a switch it cannot flip. A Skip grants a puzzle's remaining
+    # stranded on a location the harness cannot reach - an alternate
+    # solution, an UNFORCEABLE level's completion (harness_cannot_force).
+    # A Skip grants a puzzle's remaining
     # locations outright, which is the only way to shake one loose.
     #
     # Stuck is "not every puzzle beaten", not "slots still closed": all
@@ -2231,8 +2229,8 @@ def paper_run(slots, plan, where, placements, starting=(), unreachable=(),
 
     `production` copies play()'s visit rules exactly: a revisit forces
     nothing and parks after one empty
-    visit; an attempt stops at a locked part with no Skip; only a
-    KNOWN_UNFORCEABLE level with nothing locked left is exhausted into a
+    visit; an attempt stops at a locked part with no Skip; only an
+    UNFORCEABLE level with nothing locked left is exhausted into a
     Skip; a bought Skip grants everything left on the card. Off, it is the
     abstract model test_scheduler's whole-run tests were written against.
 
@@ -2376,7 +2374,7 @@ def paper_run(slots, plan, where, placements, starting=(), unreachable=(),
 
             # play(): `(forced and not done) or (not done and exhausted and
             # current not in skipped)`. Exhausted - every controller solved,
-            # no completion - is a KNOWN_UNFORCEABLE level with nothing left
+            # no completion - is an UNFORCEABLE level with nothing left
             # locked; any other level completes when forced.
             exhausted = (not done and not locked_part
                          and level_id in UNFORCEABLE)
@@ -2782,8 +2780,10 @@ def only_a_skip_can_finish(slot, where, collected):
         produces one arrangement, one ending; every other ending is a
         different arrangement and the harness cannot make it. 121
         locations in the table are these, 70 of them DLC.
-      * a CONTAINER the yaml already excludes - a drawer it cannot
-        pull, a cupboard door it cannot swing.
+      * a location in CONTAINER_EXCLUDES or KNOWN_EARLY_COMPLETE. Both
+        are empty: the yaml excludes no location (drawer and cupboard
+        locations are notALocation in levels.json) and no early-completing
+        part is listed, so this test only matters for a future entry.
 
     Derived from the seed rather than from a hand-kept list like
     KNOWN_UNFORCEABLE (two base-game levels), so it is right for DLC and
@@ -3936,14 +3936,14 @@ def running_index(log):
 def check_arrow(log, plan):
     """Verify the next-level arrow in a session of its own, then throw it away.
 
-    ONE arrow press poisons the rest of a session (measured: the same run with
-    one press finishes far fewer levels and throws repeatedly). The arrow
-    launches through the mod's GoToNext, which calls StartLevel without
-    releasing the level just finished; boot: then cannot clean up after it,
-    because leaving through the menus deactivates that level and boot:'s
-    teardown only sees active ones.
+    A press is the game's own NextLevel transition: the mod's
+    LetTheGameAdvance lets it through, and AfterGetNextLevelIndex answers
+    which slot comes next.
 
-    So the arrow gets its own game, and the run gets a clean one. Two launches
+    The arrow gets a game of its own, which also checks a fresh launch's
+    pause-menu Exit (check_pause_exit). Playing the run on in the arrow's
+    game passes the gate too, so the split only keeps a failure in one from
+    being blamed on the other. Two launches
     instead of one, about ninety seconds, and worth it: the arrow is the route
     a player actually uses after finishing a puzzle, and the mod patches it to
     stop the game sending a daily-pool level to the Daily Tidy page. Asserting
@@ -4111,14 +4111,17 @@ def play(log, plan, earlier=""):
     #: See the stall handler below for when this is populated.
     skip_anyway = set()
     #: [(level_id, was_still_ability_gated, reason)] for every Skip spent.
-    #: reason is "unforceable" - the level could not be beaten - or
-    #: "unreachable-check" - it was beaten and an item sat on one of its
-    #: locations the harness cannot work. Only the first kind is judged
-    #: against KNOWN_UNFORCEABLE.
+    #: reason is "last-resort" - every candidate was gated and the only
+    #: alternative was a deadlock (LAST_RESORT) - "unforceable" - the level
+    #: could not be beaten - or "unreachable-check" - it was beaten and an
+    #: item sat on one of its locations the harness cannot work. Only
+    #: "unforceable" is judged against UNFORCEABLE.
     #: The gate asserts against this rather than letting a skipped level read
     #: as an ordinary win.
     spent = []
-    #: Levels that reached the skip path without being on KNOWN_UNFORCEABLE.
+    #: Levels that reached the skip path on a visit with no bought Skip
+    #: (skip_anyway), while not in UNFORCEABLE and holding nothing only a
+    #: Skip can release (only_a_skip_can_finish).
     #: The Skip is REFUSED rather than spent, so these are the run's real
     #: defects instead of an aggregate discovered after the supply is gone.
     surprises = []
@@ -4318,15 +4321,16 @@ def play(log, plan, earlier=""):
         # before its ability arrived was withheld, and Checks.FileWithheld
         # files it once the item arrives. Forcing them again is
         # not just redundant, it actively breaks the run - the game raises
-        # "already solved as far as the level is concerned" for every one,
-        # which trips "no solve threw inside the game", and the harness reads
-        # the throw as "cannot be force-solved" and spends a Skip on a level
-        # that never needed one.
+        # "already solved as far as the level is concerned" for every one
+        # (DevTools logs it at info level), no completion comes, the harness
+        # reads the level as exhausted, and the Skip path either refuses it
+        # as a surprise (failing the gate) or, where the card still holds an
+        # alternate solution, spends a Skip on a level that never needed one.
         # UNLESS IT WAS PICKED TO HAVE A SKIP SPENT ON IT. The stuck path
         # above deliberately chooses an already-beaten slot so a Skip
         # releases an item stranded on a location the harness cannot force -
-        # a pack behind a drawer, typically - so skip_anyway slots go on to
-        # the spend below.
+        # an alternate solution, say (harness_cannot_force) - so skip_anyway
+        # slots go on to the spend below.
         if current in beaten and current not in skip_anyway:
             say(6, f"revisiting {level_id} for checks that "
                    f"are reachable now - not re-solving it")
@@ -4925,8 +4929,7 @@ def main():
                         launches == (1 if QUICK else 2)))
         # The arrow is the route a player uses after a puzzle, so it is
         # asserted: the arrow opened another puzzle of this run. Pressed once,
-        # in its own session - see check_arrow for why it is not how the
-        # harness advances.
+        # in its own session (check_arrow says why).
         # Both live in the arrow session. In quick mode they are OMITTED, not
         # passed - a skipped check must not look like a green one.
         if not QUICK:

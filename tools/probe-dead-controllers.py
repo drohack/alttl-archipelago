@@ -125,8 +125,10 @@ def probe_level(log, index, only=None):
         print(f"  FAIL: level {index} did not open", flush=True)
         return None
 
-    # What the ability system did to it. The mod logs this on every level
-    # start; it is the only statement of how many objects are gated.
+    # What the ability system did to it, from the mod's `abilities:` line. The
+    # mod logs that line only when its summary changes, and never with locks
+    # off, so "?" means no new line rather than nothing gated. DevTools
+    # `locks` gives the per-controller figures.
     dim = "?"
     for line in out.splitlines():
         m = re.search(r"abilities: (\d+) locked, (\d+) open, (\d+) objects", line)

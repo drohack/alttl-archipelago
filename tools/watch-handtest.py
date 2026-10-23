@@ -17,8 +17,8 @@ and so wakes the session, on the first of:
     2 s after it, so the other solves of that moment print too (a level's last
     part and its completion land in the same second),
   - --minutes passing.
-Every kept line is `[watch HH:MM:SS] mod|dev|game: text`; the last line starts
-with `Done:` and says why it stopped.
+Every kept line is `[watch HH:MM:SS] mod|dev|game|unity: text`; the last
+line starts with `Done:` and says why it stopped.
 """
 import argparse
 import os

@@ -228,7 +228,7 @@ public class LevelTableTests
         Assert.Single(ControllerGroups.For(spice));
         Assert.Equal(2, spice.SolutionCount);
 
-        // The richest partial-progress level in the base game.
+        // The most controllers of any level, in more than five groups.
         Assert.True(ControllerGroups.For(t.ById("MedicineCabinet")!).Count > 5);
     }
 }

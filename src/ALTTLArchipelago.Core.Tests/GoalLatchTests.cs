@@ -182,8 +182,8 @@ public class GoalLatchTests
     [Fact]
     public void MoreBeatenThanNeededStillCounts()
     {
-        // Remaining is a subtraction and can go negative if the goal shrinks or
-        // extra Beaten tokens arrive. That is still won.
+        // Credits.Remaining clamps at zero, so the mod never passes a negative;
+        // the latch still treats one as won.
         var latch = Finished();
 
         Assert.True(latch.ShouldReport(remaining: -2, hasCreditsItem: true));

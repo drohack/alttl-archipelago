@@ -12,8 +12,9 @@ namespace ALTTLArchipelago;
 /// underneath, and a divider's pack number.
 ///
 /// One feature, not three - Refresh paints all of them in a single pass over
-/// the track, gated by the same _shown cache, so a card either repaints or it
-/// does not. Splitting them would mean three passes and three caches that could
+/// the track. A puzzle card's badge and name sit behind the same _shown cache,
+/// so they repaint together or not at all; a divider's number is set on every
+/// pass. Splitting them would mean three passes and caches that could
 /// disagree about what a card is currently showing.
 ///
 /// NO VEIL: a locked card and a beaten one with nothing reachable are both
@@ -325,8 +326,8 @@ internal static partial class Badges
     }
 
     /// <summary>
-    /// The game's own star, so "done" looks like the game's idea of done rather
-    /// than a fifth invented colour.
+    /// The game's own star shape, tinted the mod's FallbackStar gold, so "done"
+    /// looks like the game's earned star rather than one more coloured square.
     /// </summary>
     private static void AddStar(GameObject parent, LevelIcon icon)
     {

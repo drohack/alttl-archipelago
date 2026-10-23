@@ -4,7 +4,8 @@
 
 The game must be open (DevTools loaded). With no index it walks the levels
 with more than one part (names.json) - a single-part level has no part check
-to send - and skips any already in the results file. Each level is booted from the title with DevTools, then the
+to send - and skips any already measured in the results file (one that
+errored is probed again). Each level is booted from the title with DevTools, then the
 `locks` command prints every controller with solved=True/False.
 
 A group solved at load is sent by the mod the moment the level opens, which

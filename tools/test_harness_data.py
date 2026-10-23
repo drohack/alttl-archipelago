@@ -134,8 +134,9 @@ class TestReadingTheSpoiler(unittest.TestCase):
         cls.plan = e2e.read_plan(OUT, cls.seed)
         cls.starting, cls.placements = e2e.read_spoiler(OUT, cls.seed)
 
-    #: Locations that are not "<level> - <part>". Credits is the goal
-    #: event; it belongs to the run rather than to any one puzzle.
+    #: Locations that are not "<level> - <part>". Credits is a real location
+    #: (a level the player plays, not an id-less event); it belongs to the run
+    #: rather than to any one puzzle.
     EVENTS = {"Credits"}
 
     def test_it_finds_placements(self):

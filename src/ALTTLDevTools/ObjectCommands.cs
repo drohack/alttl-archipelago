@@ -1237,7 +1237,7 @@ public partial class DevToolsBehaviour
     private static readonly Dictionary<string, (Type?, PropertyInfo[])> _extraLists = new();
 
     /// <summary>
-    /// Pick pieces up and drop them, for real, one after another.
+    /// Run the game's drop settle (DragObject.Snap()) on pieces, all in one frame.
     ///
     /// FOR A RACE WITH QUARTER-SECOND TIMING. Dropping a piece starts a
     /// LeanTween settle animation, and a cat trap that lands while one is

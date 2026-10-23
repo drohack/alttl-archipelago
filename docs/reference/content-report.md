@@ -277,7 +277,7 @@ they are not slots. With both on the table is **173 levels and 294 solutions**,
 against 111 and 162 without.
 
 Four DLC levels carry the game's own randomizer flag and are therefore
-generators, repeating with a fresh seed like any other: DLC1 Trophy Cabinet,
+generators, launched with a seed like any other: DLC1 Trophy Cabinet,
 DLC2 Water Glasses, DLC2 Figurines and DLC2 Bread Crusts. Their `source` is
 `generator` rather than `dlc1`/`dlc2`, which is why a level also records which
 DLC it needs in a separate `dlc` field - source cannot answer that for these
@@ -307,12 +307,11 @@ setter and `IsUnlocked` derives from it, so zeroing it in memory is the whole
 unlock. Nothing is written to disk and the player's real star count is neither
 read nor changed.
 
-**A locked level does not fail loudly.** Measured 2026-09-17: asking for one
-does not throw or return false - `LevelManager.SetActiveLevel` redirects to the
-DLC level select (`GoToLevelSelectForLevel` -> `DLCLevels_GameState`) and
-returns. The first DLC sweep recorded five rows of fallback values for exactly
-this and they looked like data. Anything driving a locked level has to check
-that it arrived, not that the call returned.
+**A locked level does not fail loudly.** Asking for one does not throw or
+return false - `LevelManager.SetActiveLevel` redirects to the DLC level select
+(`GoToLevelSelectForLevel` -> `DLCLevels_GameState`) and returns, so a sweep
+records fallback values that look like data. Anything driving a locked level
+has to check that it arrived, not that the call returned.
 
 Loading a level from a DLC that is not INSTALLED throws `Il2CppException`
 instead, so availability is checked via `DLCManager.DLCInfo[].Installed`: the

@@ -19,7 +19,8 @@ level, alone, with DevTools and no server:
 
 It prints each place the level disagrees with the paper plan's model:
 forcing should complete it unless it is UNFORCEABLE or KNOWN_NOTHING_TO_FORCE,
-within COMPLETION_WAIT; no single group should complete it unless
+within its completion wait (release_e2e.completion_wait: COMPLETION_WAIT, or
+longer for a level measured slower); no single group should complete it unless
 KNOWN_COMPLETES_ON says so; fewer controllers than the table at load should
 be a KNOWN_TABLE_GAPS level.
 

@@ -23,8 +23,9 @@ namespace ALTTLArchipelago;
 /// a level costs a second.
 ///
 /// Nearly every level has at least one (DLC2 Ghost Cat has none), generator
-/// puzzles included, although LevelInterface.HintImages reports zero for
-/// them - they answer GetRandomizerHints() instead. See PagesHere.
+/// puzzles included, although LevelInterface.HintImages reports zero for six
+/// of them (Procedural Grid Puzzle and the five "(Randomized)" levels) - those
+/// answer GetRandomizerHints() instead. See PagesHere.
 /// </summary>
 internal static class Hints
 {
@@ -171,10 +172,11 @@ internal static class Hints
     [HarmonyPostfix]
     private static void AfterHintManagerStart(HintManager __instance)
     {
-        // Only remembered here, never changed here. Start runs once as the
-        // scene loads, which is BEFORE the client has connected, so no run is
-        // known yet. The value is applied from LevelStarted instead, which
-        // runs per level with a run known to be on.
+        // Only remembered here, never changed here. Start runs once, when the
+        // manager first goes active (it sits inactive until a notepad wants
+        // it), and nothing ties that to a run being on. The value is applied
+        // from LevelStarted instead, which runs per level with a run known to
+        // be on.
         _manager = __instance;
     }
 

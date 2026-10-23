@@ -42,13 +42,15 @@ Two kinds, and the distinction matters:
   are the frames, `Badge1-BG` the backing, `Badge1-Banner` the ribbon -
   and none of those are used, so badges stay free for whatever they may
   become in the randomizer.
-- **Puzzle objects** are lifted out of a puzzle that uses that mechanic
-  and **nothing else**, generator puzzles preferred over campaign ones,
-  so the picture and the lock mean the same thing.
+- **Puzzle objects** are lifted out of a puzzle that uses that mechanic,
+  one that uses **nothing else** where the art allows and generator
+  puzzles preferred over campaign ones, so the picture and the lock mean
+  the same thing. The exception is Drawer: Tool Drawer also needs
+  Containers for its Containables part.
 
 ## Why they ship as files rather than being found at runtime
 
-The six puzzle objects are **Addressable assets**. The game loads a
+The seven puzzle objects are **Addressable assets**. The game loads a
 level's art when the level opens and releases it when it closes
 (`ReleaseAddressable`, `ClearLoadedAddressables`, `UnloadAssets`), so
 they are not in memory on the level select - which is the only screen
@@ -74,8 +76,10 @@ Dispatched in `src/ALTTLDevTools/Plugin.cs`, implemented in `SpriteCommands.cs` 
   twenty pixels, and this file's history contains two wrong guesses at a
   sprite name.
 - `loadlevel:<index>` - opens any level by index. **Run it with no run
-  active**: `Track`'s `StartLevel` prefix rewrites the index to whatever
-  slot the run intends, and returns early only when there is no run.
+  active**: with one, `Track`'s `StartLevel` prefix records the level's
+  slot as the one being played and replaces the seed with the slot's baked
+  seed when it has one (or a fallback seed for a generator the run does
+  not hold).
 - `newsprites` - what has appeared since the last call. Loading a level
   adds its objects, so the difference is exactly that level's art.
 - `spriteexport:<names>|<dir>` - writes them out as PNG.
@@ -93,9 +97,9 @@ Recorded so nobody spends the time again.
 
 - **The Calendar stickers, the Shells shells, and the dirty paw prints
   all export blank.** They are white masks the game tints at runtime, so
-  there is no colour in the sprite to take. Breadtags cover Tidying and
-  Buttons cover Sticking instead - both still generator puzzles that use
-  only that mechanic.
+  there is no colour in the sprite to take. Breadtags cover Tidying
+  instead - still a generator puzzle that uses only that mechanic - and
+  Sticking uses the `Badge1-Stickers` badge element.
 - **The Microscope has no microscope.** Its puzzle pieces are crystal
   rings (`Inner-N`, `Mid-N`, `Outer-N`), shards, and a transparent
   `lens`; the instrument itself is scenery, not a puzzle object.
@@ -104,7 +108,8 @@ Recorded so nobody spends the time again.
   parts only read as a clock assembled.
 - **`badge7-spider` is not the symmetry puzzle.** Symmetry is `Shells`,
   `Clover`, `Seed Pods` and `Wreath (Good Tidings)`.
-- **`Gems (Jigsaw)` is a Grids puzzle**, despite the name.
+- **`Gems (Jigsaw)` is not a Jigsaw puzzle**, despite the name: its one
+  controller is plain Draggables, so it needs no ability.
 - **The pizza TOPPINGS, all forty-eight of them.** Pepperoni, jalapeno,
   mushroom, olive, basil and bacon are what Distributing actually moves, and
   every one is a small disc - at icon size they are dots, indistinguishable
@@ -137,5 +142,7 @@ fewest doors is the one whose icon was hardest to find.
 | Symmetry | Shells | Clover, Seed Pods | Wreath |
 | Jigsaw | - | - | Cookies Jigsaw, Bones |
 
-Containers and Drawer have exactly one each, and Jigsaw has none
-outside the event packs - which is why those three took the longest.
+The table is the base game's. In it Containers and Drawer have exactly
+one each, and Jigsaw has none outside the event packs - which is why
+those three took the longest. The DLC adds eight Drawer puzzles in DLC1
+and a Jigsaw generator, DLC2 Bread Crusts.

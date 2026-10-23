@@ -296,8 +296,11 @@ class GuaranteedOpenSlots(Range):
     have yet. The default, 5, is the whole opening at the default pack size.
 
     At least 4: below that there is too little to do for a seed to be built.
-    At most the size of the opening, which is Puzzles Per Pack - a higher
-    number means all of it. Ignored when Ability Locks is off.
+    At most the size of the opening, which is Puzzles Per Pack, or more in a
+    long run where the packs grow - a higher number means all of it. With
+    Ability Locks off nothing is locked, but it still makes sure that many
+    of the opening's puzzles need no mechanic, swapping them in from later
+    in the run.
     """
     display_name = "Guaranteed Open Puzzles"
     range_start = 4

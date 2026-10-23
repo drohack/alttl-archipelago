@@ -2,9 +2,11 @@
 
 A single-solution generator drawn twice should file "<Level> - Solution 1"
 for one instance and "<Level> #2 - Solution 1" for the other. A run with
-generator_weight 0 (testserver/yaml-e2e/e2e.yaml) never repeats a level, so
-it cannot show this either way; this probe generates a generator-only seed
-where one is drawn twice.
+generator_weight 0 (the --dlc gate's testserver/yaml-e2e/e2e.yaml) never
+repeats a level, so it cannot show this either way, and the base gate's yaml
+leaves generator_weight at its default, so whether it draws one twice depends
+on its seed. This probe generates a generator-only seed where one is drawn
+twice.
 
 Checks.SeedSolutionsFromSave logs "already had N solution(s)" when it adopts
 solutionIds from the game's save, which is keyed by level id; for generator

@@ -4,9 +4,10 @@
 
 WHAT NOTHING ELSE COVERS. The level sweep shows DLC levels LOAD, and the unit
 suites cover the draw and the tables. Neither touches the path a player takes:
-the mod connected, the run's own track built from slot_data, and a DLC card
-launched from it. That is different code - Track.BeforeStartLevel resolves a
-slot and passes a seed, where the sweep calls SetActiveLevel directly.
+the mod connected, the run's own track built from slot_data, and a DLC level
+started through the mod's StartLevel hook. That is different code -
+Track.BeforeStartLevel resolves a slot and passes a seed, where the sweep
+calls SetActiveLevel directly.
 
 Generates a Seeing Stars seed into testserver/out-dlcprobe, serves it on
 38281, launches the game, and closes the game and stops the server at the
@@ -15,7 +16,9 @@ end. Exits 0 on PASS.
 Three things it settles, each of which would otherwise surface first in a
 full gate run or in somebody's game:
 
-  1. A DLC level launches from the run's track and registers its controllers,
+  1. A DLC level booted by index (DevTools boot:, through the same StartLevel
+     hook; no card is clicked, so the card refusal is not exercised)
+     registers its controllers,
      WITHOUT the game being put into DLC mode. The game treats DLC as a mode
      elsewhere - SetCurrentDLC, IsDLCGamePlay, a separate DLCLevelSelect - so
      a level resolving its assets outside that mode needs checking.

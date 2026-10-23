@@ -181,8 +181,9 @@ internal static class Backgrounds
     ///
     /// Rather than invent a colour, this walks the palette from the entry the
     /// count picked and takes the first that clears every piece on screen. A
-    /// full lap without a winner keeps the original: a legible-but-wrong colour
-    /// beats no background item working at all, and that case is worth a log
+    /// full lap without a winner keeps the original: the count's own colour,
+    /// though a piece may vanish into it, beats no background item working at
+    /// all, and that case is worth a log
     /// line because it means the palette and the level really do clash.
     /// </summary>
     private static Color Legible(Color wanted, LevelInterface li, int count)

@@ -136,26 +136,8 @@ internal static partial class Badges
     /// would fill the strip in only as the player happened to visit the right
     /// puzzles.
     ///
-    /// WHERE EACH ONE CAME FROM (docs/reference/ability-icons.md). Six are
-    /// badge elements, which are the small item pictures that sit on a badge
-    /// rather than an assembled badge, so the badges themselves stay free for
-    /// whatever they might become. Seven are objects lifted out of a puzzle
-    /// built around that mechanic, so the picture and the lock mean the same
-    /// thing:
-    ///
-    ///   Books        Badge1-Books2        badge element
-    ///   Cartridges   Badge2-NES           badge element
-    ///   Pencils      Badge1-Pencils       badge element
-    ///   Lightbulb    badge3-lightbulb     badge element
-    ///   Record       Badge1-Record        badge element
-    ///   Stickers     Badge1-Stickers      badge element
-    ///   GridTile     1x1-1                Procedural Grid Puzzle
-    ///   Breadtag     Breadtag-red         Breadtags
-    ///   EggCarton    Carton-front copy    Fridge (Something Eggstra)
-    ///   Drawer       Drawer-Top+Bottom    Tool Drawer (Drawer Chores)
-    ///   Wreath       Wreath               Wreath (Good Tidings)
-    ///   Gingerbread  GingerbreadMan       Cookies Jigsaw (Good Tidings)
-    ///   Pizza        Pizza                Pizza (Seeing Stars)
+    /// Where each one came from, and which are badge elements rather than
+    /// puzzle objects: docs/reference/ability-icons.md.
     /// </summary>
     private static void LoadPillArt()
     {
@@ -213,7 +195,7 @@ internal static partial class Badges
     }
 
     // Sized against a 1280x720 window, which is where this was judged by
-    // eye. The overlay scales a 1920 reference down by two thirds, so 54
+    // eye. The overlay scales a 1920 reference down to two thirds, so 54
     // here is about 36 real pixels; much smaller and the art stops reading.
     private const float PillWidth = 58f;
 

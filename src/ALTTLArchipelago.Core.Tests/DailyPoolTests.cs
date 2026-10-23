@@ -21,9 +21,9 @@ public class DailyPoolTests
     /// <summary>
     /// The counts as levels.json records them, from two flags: isDailyTidy,
     /// the levelsweep's per-level flag (it boots each level), and
-    /// isHolidayDaily, derived from dailyDateCount > 0 (a level pinned to
-    /// calendar dates). tools/check-game-facts.py re-checks the second against
-    /// a game dump.
+    /// isHolidayDaily, the same sweep's reading of the game's own flag (a level
+    /// pinned to calendar dates). tools/check-game-facts.py re-checks the
+    /// second's count against a game dump's dailyDateCount.
     ///
     /// DailyTidyManager.GetDailyTidyLevels(true) measures neither: it reports
     /// what is in rotation TODAY, which moves with the date and the save

@@ -3,9 +3,11 @@ using ALTTLArchipelago.Core;
 namespace ALTTLArchipelago.DataTools;
 
 /// <summary>
-/// Every location name the game can have, built from the level table into
-/// names.json. The single names (LocationNames) live in Core because the mod
-/// files checks by them; the table of all of them is only ever built here.
+/// Every location name the game can have, built from the level table for the
+/// tests. The single names (LocationNames) live in Core because the mod files
+/// checks by them; the apworld builds its own full table (locations.py
+/// ALL_NAMES), and names.json carries only MaxGeneratorInstances and Credits
+/// from here.
 /// </summary>
 public static class LocationTable
 {

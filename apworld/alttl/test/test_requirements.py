@@ -18,7 +18,8 @@ from . import bases
 from .. import data
 
 
-#: The hand-test record: level id -> dated evidence. Read by the tests only.
+#: The hand-test record: level id -> dated evidence. The world never loads it;
+#: the tests and tools read it.
 PROVEN = data._load("proven-requirements.json").get("proven", {})
 
 

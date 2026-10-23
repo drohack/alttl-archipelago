@@ -39,9 +39,11 @@ arrangement over, costing you time but never progress.
 pause screen and the level select track - drawing from the ten background
 colours the game itself uses. It is one of the run's filler items, and it
 does something you can see the moment it arrives. It is called a trap because
-the colour it lands on is chosen by how many you hold rather than by what is on
-screen, so a puzzle can end up with pieces that are hard to pick out against
-their own background.
+the colour it lands on is set by how many you have been sent since your last
+Background Reset Token, not by the game's own colour scheme for the puzzle. The
+mod skips colours too close to the pieces on screen, but when none in the
+palette clears them a puzzle can still end up with pieces that are hard to pick
+out against their own background.
 
 A **Background Reset Token** undoes that, when you choose: the pause menu's
 **Reset Background** entry spends one and puts every backdrop back to the
@@ -109,9 +111,9 @@ again for nothing. You are only charged once you actually erase the scribble,
 and a page you have paid for stays free for the rest of the run.
 
 A Background Change Trap repaints straight away, and the colour you end up
-with depends only on how many you have been sent since your last Background
-Reset Token - so it survives a reconnect rather than jumping to a new one every
-time you log in. Tokens wait in the pause menu, beside **Reset Background**,
+with is set by how many you have been sent since your last Background Reset
+Token (moved on only when it is too close to the pieces) - so it survives a
+reconnect rather than jumping to a new one every time you log in. Tokens wait in the pause menu, beside **Reset Background**,
 until you spend them.
 
 ## What is the victory condition?

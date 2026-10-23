@@ -38,7 +38,9 @@ from the room page), your slot name exactly as in your yaml, and the password
 if the room has one, then press **Connect**. With Auto-connect on, the game
 rejoins your multiworld every launch.
 
-A randomized run keeps its own save: your campaign save is never written to.
+A randomized run keeps its own save: your campaign progress is never touched.
+Only the game settings you change during a run are copied back to your
+campaign save.
 
 ## More
 

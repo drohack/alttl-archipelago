@@ -4,15 +4,9 @@ using System.Text;
 namespace ALTTLArchipelago.Core;
 
 /// <summary>
-/// What an Archipelago run's save file is called.
-///
-/// The game keeps one save, "save1", and SaveData.levelCompletionData is a
-/// flat list with no scoping - only lastPlayedLevels is keyed. So a randomized
-/// run recording progress through the normal path would write it straight into
-/// the player's campaign. The mod redirects the filename instead, which means
-/// the campaign file is never opened at all: isolation by construction rather
-/// than by remembering to be careful, and a crash mid-run cannot corrupt
-/// something that was never open.
+/// What an Archipelago run's save file is called. Why a run gets its own
+/// file, and the one thing it still writes to the campaign save, are on the
+/// plugin's SaveRedirect.
 ///
 /// The name must be:
 ///
@@ -26,7 +20,7 @@ namespace ALTTLArchipelago.Core;
 /// </summary>
 public static class SaveNames
 {
-    /// <summary>The game's own save, which the mod must never write to.</summary>
+    /// <summary>The game's own save. A run writes only its settings back to it (SaveRedirect).</summary>
     public const string Vanilla = "save1";
 
     /// <summary>Marks our files so they are obvious in the save folder.</summary>

@@ -27,7 +27,7 @@ namespace ALTTLArchipelago.DataTools;
 /// </summary>
 public static class PartNames
 {
-    // Longest first, so "DraggablesOrdered" is not half-eaten by "Draggables".
+    // Longest first, so "SymmetricalPlaceables" is not half-eaten by "Placeables".
     private static readonly string[] TypeWords =
     {
         "DraggablesOrdered", "DraggablesStacked", "DraggablesJigsaw",
@@ -74,8 +74,9 @@ public static class PartNames
         {
             // No leading \b on purpose: the type word is often glued straight
             // onto the name in camelCase ("CandleStateController"), where a
-            // word boundary would never match. Longest-first ordering above is
-            // what stops "Draggables" being half-eaten by "Draggable".
+            // word boundary would never match. The trailing \b keeps
+            // "Draggable" out of "Draggables"; longest-first ordering above
+            // stops "Placeables" eating the end of "SymmetricalPlaceables".
             s = Regex.Replace(s, @"[\s_-]*" + w + @"\b", "", RegexOptions.IgnoreCase);
         }
         // Some authors put the type INSIDE brackets - "Height (Draggables)" -

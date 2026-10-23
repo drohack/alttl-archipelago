@@ -1,8 +1,9 @@
 """A Little to the Left - Archipelago world.
 
-This module holds the World and WebWorld classes and nothing else. Every hook
-is a one-line delegation into a sibling module, so behaviour is always found
-where it belongs rather than accreting here.
+This module holds the World and WebWorld classes and the Item and Location
+subclasses they create. Generation hooks delegate in one line to a sibling
+module, so behaviour is found where it belongs rather than accreting here;
+only the small item, event, location and spoiler-header hooks work in place.
 """
 
 from typing import Any, Dict, List, Mapping

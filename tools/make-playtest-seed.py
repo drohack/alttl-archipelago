@@ -103,8 +103,8 @@ def types_of(level_ids):
 
     A "puzzle type" is the controller class, not the ability. There are far
     more classes than abilities, so scoring on abilities would count
-    Stackables and StackableGrid and TupperwareTower as one thing when to a
-    player they are three different puzzles.
+    DraggablesStacked and StackablesY and TupperwareTower (all Stacking) as
+    one thing when to a player they are three different puzzles.
     """
     levels = json.load(open(os.path.join(REPO, "apworld", "alttl", "data",
                                          "levels.json"), encoding="utf-8"))

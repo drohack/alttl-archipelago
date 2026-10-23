@@ -7,8 +7,9 @@ the reason this script exists rather than a one-line `zip -r`:
 **A packaged world runs from inside a zip, where nothing has a path on disk.**
 Anything reading its own data with open() works perfectly in a development
 checkout and fails the moment a player installs the release, so the CI job
-that calls this script goes on to generate a real seed from the ZIP with the
-loose copy removed. Testing the folder proves nothing about the artifact.
+that calls this script goes on to generate a real seed from the ZIP, with no
+loose copy present (it asserts none exists). Testing the folder proves
+nothing about the artifact.
 
 It also adds the container keys to the packaged manifest (see
 CONTAINER_VERSION), leaves out what .apignore names, and builds byte-identical
@@ -143,9 +144,8 @@ def _archipelago_container_versions(ap: pathlib.Path):
 def _manifest_bytes(source_manifest: bytes, ap: pathlib.Path) -> bytes:
     """The source manifest plus the two container keys.
 
-    Key order follows the apworld specification's worked example - the world's
-    own fields, then version and compatible_version - so a diff against the
-    spec reads straight across.
+    Key order is the source manifest's own fields, in their order, then
+    version and compatible_version appended after them.
     """
     manifest = json.loads(source_manifest)
 

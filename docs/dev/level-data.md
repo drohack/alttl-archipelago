@@ -127,8 +127,9 @@ is true of this level", and must not be turned into constants:
 - `isUnlocked`, `numSolutionsFound` and a cold read of `isDailyTidy` depend on
   which save is loaded.
 
-`dailyDateCount` does not move, so that is what `isHolidayDaily` is derived
-from.
+`dailyDateCount` does not move, so `tools/check-game-facts.py` checks the
+table's `isHolidayDaily` count against it. The flag itself is the booted
+level's own `IsHolidayDaily`, copied by the sweep.
 
 ## The sweep is LOSSY on phased levels
 
@@ -145,8 +146,8 @@ TupperwareNesting (6), Radial Dance Party (10) and DLC2 Ghost Cat (9).
 
 That turned the phased-versus-ghost question from a judgement call into a
 deduction: anything in the prefab, absent at boot, and named in no phase list
-is a ghost. Eleven controllers were restored on that basis and only three true
-ghosts remain.
+is a ghost. The ghosts are pinned, each with its reason, in
+`SurveyCrossCheckTests.KnownGaps`.
 
 So when regenerating, do NOT assume a fresh sweep is complete - it still records
 only phase one. Run the C# test suite: `SurveyCrossCheckTests` holds the new

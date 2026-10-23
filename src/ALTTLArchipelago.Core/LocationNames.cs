@@ -22,7 +22,7 @@ namespace ALTTLArchipelago.Core;
 /// those are genuinely different puzzles, so repeats are numbered: the first
 /// instance is unsuffixed, later ones get " #2", " #3". That caps how often a
 /// generator may repeat - see DataTools' LocationTable.MaxGeneratorInstances,
-/// which builds the full name table into names.json.
+/// which names.json carries to the apworld as maxGeneratorInstances.
 ///
 /// The game shows no level name anywhere, so the mod adds a label under each
 /// card using the same DisplayNames strings. Without that these names would be

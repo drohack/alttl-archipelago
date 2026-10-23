@@ -26,8 +26,8 @@ public static class Refusals
     /// UnknownError is absent too, and for the opposite reason: the library
     /// returns it for a code it does not recognise, which is a reason to be
     /// cautious rather than a reason to conclude anything. Retrying an unknown
-    /// refusal a few times costs seconds; refusing to retry a transient one
-    /// strands the player offline.
+    /// refusal costs only the normal backoff (one try a minute once it
+    /// settles); refusing to retry a transient one strands the player offline.
     /// </summary>
     public static bool IsTerminal(IEnumerable<ConnectionRefusedError>? codes)
     {

@@ -9,8 +9,10 @@ namespace ALTTLArchipelago;
 /// The game's daily pool is large: every holiday set (MerryMess,
 /// TrickOrTidy, GoodTidings, SomethingEggstra) plus SpiderWeb, Buttons,
 /// Shells, Telescope, Clock, Calendar and more. They are recorded per level in
-/// levels.json, straight out of the game's own DailyTidyManager, and pinned by
-/// DailyPoolTests. So this is the common case, not an edge.
+/// levels.json from each level's own LevelInterface (IsDailyTidy,
+/// IsHolidayDaily), not from DailyTidyManager, which gives only today's
+/// rotation, and pinned by DailyPoolTests. So this is the common case, not an
+/// edge.
 ///
 /// Vanilla treats finishing one as finishing today's daily, and that is two
 /// separate problems:
@@ -40,7 +42,8 @@ namespace ALTTLArchipelago;
 ///
 /// The first is prevention: while a run owns the game, no level answers yes to
 /// IsDailyTidy or IsHolidayDaily, for the callers that ask them (the next
-/// level's kind, HintMenu, GameManager.LevelComplete). It does NOT reach the
+/// level's kind, GameManager.LevelComplete); HintMenu.SetHints alone sees the
+/// true IsDailyTidy (_hintsFromTheLevel). It does NOT reach the
 /// completion itself: LevelManager.OnLevelCompleteTweenOutComplete runs
 /// IsDailyTidy's body inline (DailyDecision).
 ///
@@ -68,7 +71,8 @@ internal static class DailyGuard
     /// for which levels and why).
     ///
     /// This and AfterIsHolidayDaily answer the callers that ask (the next
-    /// level's kind, HintMenu, GameManager.LevelComplete); the completion's own
+    /// level's kind, GameManager.LevelComplete), except that HintMenu.SetHints
+    /// gets the true IsDailyTidy (_hintsFromTheLevel); the completion's own
     /// check is inline and answered by DailyDecision. Both are read-only:
     /// nothing is written, and vanilla is untouched the moment the run ends.
     /// </summary>

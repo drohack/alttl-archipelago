@@ -1,9 +1,12 @@
 # tools/
 
 Every script here, by what it is for. Look here before writing a new one.
-"Game" says whether it launches or drives A Little To The Left. Anything that
-does wraps the player's saves and configs in `harness_env` (snapshot, then
-restore), and never runs while a player is mid-game on the same install.
+"Game" says whether it launches or drives A Little To The Left. One that runs
+inside `harness_env.Environment` (or, in `release_e2e.py`, its snapshot) puts
+the player's saves and configs back afterwards; the hand-test tools,
+`record-unlocks.py` and several probes do not, and some delete mod saves
+(their docstrings say so), so take a `harness_env` snapshot before running
+one. Never run one while a player is mid-game on the same install.
 
 The cost of each rung, and which question each answers first, is the test
 ladder in the repo's `CLAUDE.md`.

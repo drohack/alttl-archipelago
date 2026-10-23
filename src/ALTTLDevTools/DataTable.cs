@@ -430,10 +430,10 @@ internal sealed class DataTable
                 // Recorded so the classifier can see when two controllers own
                 // the SAME object. Coins 1 (Shape) has an Ordered group of 6
                 // and a Stacked group of 6 over what looks like one set of six
-                // coins, and the mod's ability lock writes each controller's
-                // objects in turn - so a locked group re-locks what an
-                // unlocked one just freed and the level goes dead. Counts
-                // cannot show that; identities can.
+                // coins. A lock that wrote each controller's objects in turn
+                // would let a locked group re-lock what an unlocked one just
+                // freed, so AbilityLocks.ApplyOnce votes per object instead.
+                // Counts cannot show the overlap; identities can.
                 row.Append(", \"objectIds\": [");
                 try
                 {

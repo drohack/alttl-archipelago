@@ -21,11 +21,12 @@ namespace ALTTLArchipelago;
 /// pass without needing to know what changed - and running twice cannot leave
 /// something half-locked.
 ///
-/// It FAILS OPEN throughout. A class the catalogue does not recognise is left
-/// alone, and any error abandons the pass with everything movable. Locking too
-/// little means a player can move something logic assumed they could not, which
-/// is untidy. Locking too much means a puzzle cannot be finished, and there is
-/// nothing on screen to explain why.
+/// It FAILS OPEN where it can. A class the catalogue does not recognise is left
+/// alone, and an error on one object skips that object. An error that ends the
+/// pass is only logged: it unlocks nothing, so locks already applied stay.
+/// Locking too little means a player can move something logic assumed they
+/// could not, which is untidy. Locking too much means a puzzle cannot be
+/// finished, and there is nothing on screen to explain why.
 ///
 /// NOT CALLED Abilities: that name is ALTTLArchipelago.Core.Abilities, the
 /// ability CATALOGUE, and this file imports that namespace, so a local class
@@ -453,7 +454,7 @@ internal static class AbilityLocks
         }
         catch (Exception e)
         {
-            Plugin.Logger.LogWarning($"abilities: pass failed, leaving everything movable: {e.Message}");
+            Plugin.Logger.LogWarning($"abilities: pass failed, locks already applied stay: {e.Message}");
         }
     }
 
@@ -1465,11 +1466,7 @@ internal static class AbilityLocks
                 // The flags only on an object WE lock, and back once when it
                 // unlocks - the rule the tint and the freeze already follow.
                 // Writing "interactable" to every free object on every pass
-                // overrides flags the game drives itself, and was one of two
-                // suspects in a stack overflow on Fruit Stickers while stickers
-                // were dragged with nothing locked; the other, re-dimming on
-                // ControllerChanged, is not subscribed either (see
-                // AttachGameEvents).
+                // would override flags the game drives itself.
                 if (isLocked)
                 {
                     // THE GAME'S OWN INTERACTABLE is kept while we hold the
@@ -1645,11 +1642,11 @@ internal static class AbilityLocks
         // EVERY SPRITE THE OBJECT SHOWS, at any depth, not only renderer and
         // subrenderers: its own SpriteRenderer when renderer is another one
         // (Eggs), and every sprite under it that is no other object's.
-        // Drawers first: Bathroom Drawer's own renderer is off while it is
-        // shut and its Floor child draws it, and Craft Supplies draws a knob
-        // on a grandchild. Then everything: Candles' candles are drawn by
-        // Body, Holder and Tip children, as are Spice Jars' lids and Pencils'
-        // wood and lead (tools/probe-lock-roundtrip.py). Not another object's
+        // For example, Bathroom Drawer's own renderer is off while it is
+        // shut and its Floor child draws it, Craft Supplies draws a knob on
+        // a grandchild, and Candles' candles are drawn by Body, Holder and
+        // Tip children, as are Spice Jars' lids and Pencils' wood and lead
+        // (tools/probe-lock-roundtrip.py). Not another object's
         // sprites, not shadows, and not a sprite that is not drawing (target
         // outlines).
         Paint(obj.GetComponent<SpriteRenderer>(), isLocked);

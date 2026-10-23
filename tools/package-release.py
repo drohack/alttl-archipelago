@@ -189,7 +189,8 @@ def thunderstore_problems(manifest: dict, icon: bytes, names: list[str],
                           texts: dict[str, str] | None = None) -> list[str]:
     """What Thunderstore would refuse (wiki: creating a package; the upload
     form's length limit), as messages. `texts` is the README and changelog
-    as text. Pure, so tools/test_package_release.py holds it to each rule."""
+    as text. Pure, so tools/test_package_release.py tests it without a
+    package (it breaks some of the rules on purpose, not all)."""
     problems = []
     for name, text in (texts or {}).items():
         if len(text) > TS_TEXT_LIMIT:

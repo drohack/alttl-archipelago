@@ -4,9 +4,9 @@
 
 Separate from merge-levels.py, which appends whole rows and refuses to touch
 a levelId it already has, because a fresh sweep is a worse copy of the
-hand-audited rows (it cannot see Radial Dance Party's or TupperwareNesting's
-phases). This tool has a much narrower contract, and the narrowness is the
-safety:
+hand-audited rows (it misses controllers that register only in a later
+phase, e.g. Radial Dance Party, TupperwareNesting). This tool has a much
+narrower contract, and the narrowness is the safety:
 
   * it writes exactly ONE key, `drawers`, and only where the row does not
     already have it

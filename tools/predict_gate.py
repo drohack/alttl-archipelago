@@ -13,10 +13,8 @@ release_e2e.judge_seed - the production paper run the gate refuses a seed
 on and then follows visit for visit - and preflight_skips. A separate model
 of the same run could only ever disagree with the gate.
 
-WHAT IT CANNOT PREDICT, listed rather than silently skipped: the
-connection, the arrow, the pause exit, solve exceptions, the error census,
-the controller table, save isolation, the patch census, and which slot a
-Skip is spent on in the real run (the gate checks those live).
+WHAT IT CANNOT PREDICT is UNPREDICTED, printed with the result; the gate
+checks those live.
 """
 import os
 import sys
@@ -27,6 +25,24 @@ import release_e2e as e2e
 #: The full gate's checks (arrow session included), for "the other N need
 #: the game". test_scheduler pins it to release_e2e.main.
 GATE_CHECKS = 30
+
+#: The gate checks that need the game, one entry per check. Together with
+#: predict()'s gate rows they make GATE_CHECKS (test_scheduler pins that).
+UNPREDICTED = (
+    "the connection", "the launch count", "the pause-menu Exit",
+    "the next-level arrow", "solve exceptions", "the error census",
+    "the Daily Tidy page", "the post-level panel", "the controller table",
+    "where each Skip was spent", "where each Skip landed",
+    "that each Skip did something", "that no Skip covered a gated level",
+    "following the paper plan", "checks reaching the server",
+    "the campaign progress", "no real daily credited",
+    "no DLC puzzle in the campaign save", "the patch census",
+    "the run's own save",
+)
+
+#: predict()'s one row that is not a gate check: the gate needs enough
+#: Skips, but asserts only what they did.
+NOT_A_GATE_CHECK = "the Skip supply covers every level only a Skip finishes"
 
 
 def seed_dir():
@@ -62,7 +78,7 @@ def predict(out_dir, seed_zip):
         ("the credits unlocked", clears, ""),
         ("the mod reported the goal", clears, ""),
         ("the server agrees the goal is met", clears, ""),
-        ("the Skip supply covers every level only a Skip finishes",
+        (NOT_A_GATE_CHECK,
          demand <= supply,
          f"{demand} level(s) need a Skip, {supply} Skip(s) reachable"),
     ]
@@ -95,10 +111,8 @@ def main():
     predicted = len(predictions) - bad
     print(f"\nPredicted: {predicted}/{len(predictions)} of the assertions "
           f"that follow from the run", flush=True)
-    print(f"  the other {GATE_CHECKS - len(predictions)} need the game: the "
-          f"connection, the arrow, the pause exit, solve exceptions, the "
-          f"error census, the controller table, where each Skip lands, save "
-          f"isolation, the patch census", flush=True)
+    print(f"  the other {len(UNPREDICTED)} need the game: "
+          f"{', '.join(UNPREDICTED)}", flush=True)
     print(f"Done: {bad} predicted failure(s); "
           f"{'run the gate' if not bad else 'FIX THESE BEFORE RUNNING THE GATE'}",
           flush=True)

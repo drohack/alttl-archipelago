@@ -92,7 +92,7 @@ TINT_PER_LOAD = {"Seed Pods", "Clover"}
 
 # Hand-tested answers: (level, pick, ability withheld, locked, solid, source).
 # pick is an object name, "class:<holder class>" for every object it holds, or
-# "handles" for every peel handle and rag (DevTools state: `handleOf`).
+# "handles" for every peel handle, rag and match (DevTools state: `handleOf`).
 EXPECT = [
     ("DLC1 Sewing Box", "Box", "Drawer", False, None,
      "droha 2026-09-26: the box cannot move; locking it greyed everything in it"),

@@ -66,11 +66,11 @@ def check(name, ok):
 
 
 def write_yaml():
-    """One puzzle to beat, everything open, nothing that can interfere.
+    """One puzzle to beat, and nothing that can interfere.
 
     ability_locks off so a forced completion is not fighting dimmed objects,
-    skip_count 0 so nothing else can finish a puzzle, and no traps so a cat
-    cannot reset one mid-probe.
+    skip_count 0 so nothing else can finish a puzzle, and no cat traps so a
+    cat cannot reset one mid-probe.
     """
     os.makedirs(YAML, exist_ok=True)
     with open(os.path.join(YAML, "goalprobe.yaml"), "w",

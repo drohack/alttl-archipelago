@@ -55,7 +55,8 @@ class Slot(NamedTuple):
     level: data.Level
     #: 1-based; only generators ever exceed 1.
     instance: int
-    #: Procedural seed for a generator slot, -1 for a fixed level.
+    #: Procedural seed for a generator slot (FIXED_LAYOUT ones included), -1
+    #: for a hand-made level.
     seed: int
 
 

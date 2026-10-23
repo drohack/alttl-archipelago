@@ -95,8 +95,10 @@ internal static class SteamAchievements
     /// its check depend on the player's profile. (Keep Away stays silent with
     /// the flag cleared too, and is left out of the checks for it.)
     ///
-    /// Only the in-memory flag: SetAchievementMet is stopped above, so nothing
-    /// sets it back or reaches Steam. Cleared at every slot entry, restarts
+    /// Only the in-memory flag. With achievements blocked (the default),
+    /// SetAchievementMet is stopped above, so nothing sets it back or reaches
+    /// Steam; with [Steam] AllowAchievements on, SetAchievementMet runs as
+    /// usual. Cleared at every slot entry, restarts
     /// included, in case the game reads the profile again mid-session.
     /// </summary>
     internal static void ForgetUnlocks()

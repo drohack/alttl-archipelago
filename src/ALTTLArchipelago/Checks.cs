@@ -1121,8 +1121,8 @@ internal static class Checks
     /// and the dimmer merges per object with unlocked winning, so the baseline
     /// group frees every object the gated one was meant to hold: holding ZERO
     /// abilities, nothing on that level is dimmed and completing it would file
-    /// `Books 3 - Design (Shuffle)`. A player can do that by hand, so it is a
-    /// logic leak, and this closes it.
+    /// `Books 3 - Solution: Design (Shuffle)`. A player can do that by hand, so
+    /// it is a logic leak, and this closes it.
     ///
     /// WITHHOLDING IS SAFE FOR THE LOCATIONS THIS GUARDS, and that is the
     /// whole reason it guards only those. A withheld location is kept in the

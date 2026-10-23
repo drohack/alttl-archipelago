@@ -200,7 +200,9 @@ MUTATIONS = [
      '        if done and "beaten:" not in (chunk + tail) and current not in restored:',
      "        if False:"),
 
-    # Each row below is one fact the paper plan or the Skip path depends on.
+    # Each row below is one fact the run depends on: the paper plan, the
+    # round loop, the Skip path, the table audit, the forcing budget, the
+    # arrow check and its session, and the paused-solve warning.
     ("paper run: an unforceable level never gives up its item to a Skip",
      "        unforced = (not buy and not got and slot not in beaten\n"
      "                    and spent < stock[\"supply\"])",

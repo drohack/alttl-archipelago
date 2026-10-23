@@ -184,8 +184,8 @@ public partial class DevToolsBehaviour
             var child = t.GetChild(i);
             if (child == null) continue;
 
-            // Component type names rather than typed lookups: the dev tools
-            // deliberately reference as little of Unity's UI as possible.
+            // Component type names rather than typed lookups: one pass over
+            // the components reports every kind of interest by name.
             var kinds = "";
             foreach (var component in child.GetComponents<Component>())
             {
@@ -452,16 +452,17 @@ public partial class DevToolsBehaviour
     }
 
     /// <summary>
-    /// Drag the notepad's eraser across the current hint page, for real.
+    /// Drag the notepad's eraser across the current hint page with synthetic
+    /// pointer events.
     ///
-    /// Why this exists rather than a cheaper probe: the randomizer's hint gate
-    /// hangs off CleanableSurface.CanBeWiped and its charge off
-    /// LevelInterface.HintTaken, and reading state cannot say whether the game
-    /// reaches either while a wipe is actually in progress. Reading
-    /// CanBeWiped from a probe exercises the getter with no wipe underway.
-    ///
-    /// So this drives the eraser through the UI drag handlers the player's
-    /// mouse would, and lets the game do the rest.
+    /// The randomizer's hint gate hangs off CleanableSurface.CanBeWiped and
+    /// its charge off LevelInterface.HintTaken. This sends the eraser the
+    /// pointer and drag events the player's mouse would and logs beingWiped
+    /// after. The synthetic drag never puts the surface into a wiping state,
+    /// so the game never calls HintTaken: no charge here is not evidence the
+    /// hook is broken. CanBeWiped is polled whenever the notepad is open, so
+    /// this cannot show the gate during a real wipe either. hinttaken
+    /// (RaiseHintTaken) exercises the charge; a human scrub covers the rest.
     /// </summary>
     private static void DragTheEraser()
     {
@@ -500,8 +501,9 @@ public partial class DevToolsBehaviour
             return;
         }
 
-        // Sweep across the page in screen space. The camera is null for an
-        // overlay canvas, which WorldToScreenPoint handles.
+        // Sweep across the page in screen space, always projected through
+        // Camera.main. An overlay canvas would need a null camera instead;
+        // the canvas render mode is not checked.
         var cam = Camera.main;
         var centre = RectTransformUtility.WorldToScreenPoint(
             cam, page.transform.position);

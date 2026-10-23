@@ -128,7 +128,8 @@ public static class Toasts
     {
         if (string.IsNullOrEmpty(text)) return;
 
-        // No overlay yet, or no room on it. Both wait; neither discards.
+        // No overlay yet, or no room on it. Both queue, until the queue is
+        // full (MaxPending) and the toast is dropped.
         if (_stack == null || _lines.Count >= MaxVisible)
         {
             var why = _stack == null ? "the overlay is not up" : "the screen is full";
