@@ -29,10 +29,9 @@ def pick_finale(world) -> str:
 
 #: Checks the free opening should offer before the run is handed to the fill.
 #:
-#: Not a difficulty knob - it is the room the fill needs to place its first
-#: progression items. Below this the placement cascade cannot start, and on a
-#: small run it stalls outright. Six was the lowest value that cleared every
-#: measured configuration.
+#: Not a difficulty knob - it is room for the fill to place its first
+#: progression items: _draw grants abilities until the free opening holds this
+#: many checks. It is a margin, not a measured minimum; no test pins the value.
 OPENING_FLOOR = 6
 
 
@@ -389,9 +388,8 @@ def slot_data(world) -> Mapping[str, Any]:
         "requirements": world.requirements,
         # Which DLCs this seed was built for. The mod checks these against
         # what the player actually has installed and refuses to connect on a
-        # mismatch, because a DLC level that is not installed does not throw -
-        # it silently redirects to the DLC level select, which would look like
-        # the mod failing to launch the puzzle.
+        # mismatch, because a level from a DLC that is not installed cannot
+        # open: loading it throws.
         "cupboards_and_drawers": bool(world.options.cupboards_and_drawers.value),
         "seeing_stars": bool(world.options.seeing_stars.value),
         # The finale the run ends on (FINALES), launched by the mod in place of

@@ -141,9 +141,9 @@ class TestDefaults(bases.ALTTLTestBase):
     def test_a_drawer_cannot_be_emptied_before_it_opens(self):
         """Contents of a drawer must inherit the drawer's ability.
 
-        The game keeps the DrawerController disabled until Drawer arrives, so
-        nothing inside can be reached without it, but the sweep records
-        dependsOn: [] for these groups: the edges are added by hand.
+        The mod's ability lock holds the DrawerController greyed and unmovable
+        until Drawer arrives, so these groups are treated as needing Drawer, but
+        the sweep records dependsOn: [] for them: the edges are added by hand.
 
         Asserted on the derived requirements rather than on levels.json, because
         the edge only matters once it has propagated through names.json into the

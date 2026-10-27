@@ -9,10 +9,11 @@ namespace ALTTLArchipelago;
 /// WHY. The game stores the display choice as Prefs.resolution, an index into
 /// SettingsMenu.resolutions - a list it rebuilds from the monitor the game
 /// happened to open on. Sorted largest first, so index 0 is that monitor's
-/// native resolution, whatever monitor that is. The index is applied at
-/// startup and OVERRIDES Unity's own stored width and height: with the
-/// registry holding 1280x720 and "use native" off, the game still opens at
-/// the monitor's native size.
+/// native resolution, whatever monitor that is. The window first opens at
+/// Unity's own stored width and height, but the game applies the index later
+/// in the boot and it OVERRIDES them: with the registry holding 1280x720,
+/// "use native" off and index 0, the game still ends up at the monitor's
+/// native size.
 ///
 /// So an index that stops meaning what it meant (out of range, or from a
 /// different display) silently becomes "native", and in windowed mode a

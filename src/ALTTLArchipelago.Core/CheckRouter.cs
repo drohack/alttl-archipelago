@@ -414,7 +414,7 @@ public sealed class CheckRouter
         // Built once per slot. Which locations a slot CAN produce is fixed by
         // the seed; only whether they are collected changes, and that is the
         // caller's question, not this one's. Building allocates a list, runs a
-        // LINQ Distinct and builds several names through a regex, so it is not
+        // LINQ Distinct and formats several location names, so it is not
         // repeated for every card on every refresh.
         if (_forSlot.TryGetValue(slotIndex, out var known)) return known;
 

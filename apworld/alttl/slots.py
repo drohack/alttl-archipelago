@@ -38,11 +38,9 @@ from . import data, items
 
 
 #: Solvable puzzles the opening must contain, whatever guaranteed_open_slots
-#: says. This is a floor rather than a preference, which is why a player cannot
-#: set it lower: below it there is not enough reachable at the start for the
-#: generator to place anything, and the seed fails to build rather than merely
-#: opening awkwardly. 4 is the lowest floor that built every measured
-#: configuration.
+#: says. This is a floor rather than a preference, so a player cannot set it
+#: lower. It is a margin that gives the fill room for its first items, not a
+#: measured minimum: no test pins 4 as the lowest value that builds.
 #:
 #: guaranteed_open_slots still does its job above this line: it is what a player
 #: raises to be handed a wider opening than generation strictly needs.

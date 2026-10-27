@@ -70,7 +70,7 @@ drawn from files.
 
 Dispatched in `src/ALTTLDevTools/Plugin.cs`, implemented in `SpriteCommands.cs` and `LevelCommands.cs`:
 
-- `sprites <filter>` - every loaded sprite name. 998 at the title screen.
+- `sprites <filter>` - every loaded sprite name.
 - `spritegrid:<names>` - draws a batch on screen at full size AND at icon
   size. A name says nothing about silhouette or how something reads at
   twenty pixels, and this file's history contains two wrong guesses at a
@@ -96,13 +96,16 @@ sprite - asking for stacked books and getting a bottle opener.
 Recorded so nobody spends the time again.
 
 - **The Calendar stickers, the Shells shells, and the dirty paw prints
-  all export blank.** They are white masks the game tints at runtime, so
-  there is no colour in the sprite to take. Breadtags cover Tidying
+  all export blank.** Not for want of colour: the Calendar sticker
+  renderers are untinted, the Shells ones at most greyed to 0.9, and each
+  sticker colour is its own sprite, so the colour is in the art. Why the
+  export comes out blank is not established. Breadtags cover Tidying
   instead - still a generator puzzle that uses only that mechanic - and
   Sticking uses the `Badge1-Stickers` badge element.
 - **The Microscope has no microscope.** Its puzzle pieces are crystal
-  rings (`Inner-N`, `Mid-N`, `Outer-N`), shards, and a transparent
-  `lens`; the instrument itself is scenery, not a puzzle object.
+  rings (`Inner-N`, `Mid-N`, `Outer-N`) and shards, seen through a round
+  `lens` mask with a turning `LensEdge` rim; no microscope is drawn in the
+  level, only in the hint pictures.
 - **The clock cannot be used.** `bighand_straight`, `littlehand_straight`
   and `Pin` are the separate hands - there is no clock face, and the
   parts only read as a clock assembled.

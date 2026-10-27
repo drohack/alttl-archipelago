@@ -15,7 +15,7 @@ namespace ALTTLArchipelago;
 /// (Connection.InstalledDlcOrNull).
 ///
 /// POLLED RATHER THAN READ ONCE, because the manager is not ready at startup:
-/// AuthenticateAllDLCs is a coroutine, and with AutoConnect the login begins
+/// AuthenticateAllDLCs is async (async void), and with AutoConnect the login begins
 /// while the title screen is still coming up, so the answer can arrive after
 /// the connect asks for it. Polling stops as soon as it gets an answer, so the
 /// steady-state cost is one null check per frame.

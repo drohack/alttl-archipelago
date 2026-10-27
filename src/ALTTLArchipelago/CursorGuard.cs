@@ -8,12 +8,12 @@ namespace ALTTLArchipelago;
 ///
 /// Going straight on from Tupperware Tower into the next puzzle can leave the
 /// cursor gone there - fine in the pause menu, back after Restart. Tupperware
-/// Tower hides the cursor the moment its Tower group is solved (DevTools
-/// `cursor`), and in the campaign the credits come next, which play with no
-/// cursor anyway. A level booted straight after that hidden state comes in
-/// WITH its cursor, so what hides it in the next puzzle is not known; the
-/// harness cannot finish Tupperware Tower (release_e2e KNOWN_UNFORCEABLE), so
-/// it waits for a hand test.
+/// Tower hides the cursor shortly after its Tower group is solved, before the
+/// level is finished (DevTools `cursor`), and in the campaign the credits come
+/// next, which play with no cursor anyway. A level booted straight after that
+/// hidden state comes in WITH its cursor, so what hides it in the next puzzle
+/// is not known; the harness cannot finish Tupperware Tower (release_e2e
+/// KNOWN_UNFORCEABLE), so it waits for a hand test.
 ///
 /// So this is a safety net, not a cause: a hide that lands while a run puzzle
 /// is loaded, unsolved, not transitioning and not in an interlude is undone on

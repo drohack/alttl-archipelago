@@ -239,9 +239,10 @@ public sealed class SlotData
     /// <summary>
     /// A short, stable identifier for THIS seed, derived from its contents.
     ///
-    /// The server's own seed string cannot be relied on:
-    /// ArchipelagoSession.RoomState.Seed comes back empty, which would leave
-    /// every multiworld played under one slot name sharing a single save file.
+    /// The server's own seed string can be empty when read:
+    /// ArchipelagoSession.RoomState.Seed is filled from the RoomInfo packet,
+    /// and with no fallback an empty one would leave every multiworld played
+    /// under one slot name sharing a single save file. This is that fallback.
     /// The draw is unique per seed - which puzzles, in which order, with which
     /// procedural seeds - so hashing it identifies the run just as well and
     /// needs nothing from the server.

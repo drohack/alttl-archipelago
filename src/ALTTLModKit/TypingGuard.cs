@@ -160,10 +160,9 @@ public static class TypingGuard
     /// ReInput.players.GetPlayer(n).controllers.maps.SetAllMapsEnabled, per
     /// player (see ResolveMapHelper), reached by reflection.
     ///
-    /// Il2CppInterop renames members unpredictably - the assembly exports
-    /// get_controllers, get_Controllers and get_maps, so the generated
-    /// property names cannot be relied on at compile time and binding to the
-    /// wrong one is a build error rather than something that degrades.
+    /// Player.controllers and ControllerHelper.Controllers differ only in
+    /// case and sit on different types, so the lookup goes by name on the
+    /// player and then by type and shape on its controller helper.
     ///
     /// Resolved lazily and retried until it works: Rewired is not initialised
     /// at plugin load, so caching a miss would disable the fix for the whole

@@ -126,8 +126,8 @@ def layout(log, tag):
 
 def settled_layout(log, tag, seconds=12.0):
     """The layout once it stops changing: read every second until two readings
-    agree. Shells' leaves are still flying into their rows 2.5 s after a
-    reset."""
+    agree. Shells' leaf layout keeps moving pieces into place for a while
+    after a reset, so one early read can count them as not put back."""
     last = layout(log, f"{tag}-0")
     end = time.time() + seconds
     n = 0

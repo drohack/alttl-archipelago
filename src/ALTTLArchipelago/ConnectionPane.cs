@@ -55,8 +55,8 @@ internal static class ConnectionPane
     /// other modal in the game. ShowAndWire replaces that shared confirm
     /// button's whole ButtonClickedEvent, disables its LocalizeStringEvent and
     /// overwrites its caption, recording here how to undo each; Closed() runs
-    /// them. Without that, every later modal's Confirm (the pause menu's Exit
-    /// among them) would run OnConfirm - an Archipelago connect - instead of
+    /// them. Without that, every later modal's Confirm (the Daily Tidy streak
+    /// tutorial's among them) would run OnConfirm - an Archipelago connect - instead of
     /// UIModal.Confirm, for the rest of the session.
     /// </summary>
     private static readonly List<Action> _undo = new();

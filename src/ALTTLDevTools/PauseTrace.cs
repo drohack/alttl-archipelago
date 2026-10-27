@@ -7,9 +7,9 @@ namespace ALTTLDevTools;
 /// <summary>
 /// Log every call to GameManager.Pause and every focus change the game is
 /// told about. A paused game holds every gameplay event, with the clock at 0
-/// and nothing else in the log to say why. It cannot name the caller:
-/// Il2CppSystem.Diagnostics.StackTrace returns 0 frames here, even for the
-/// game's own Pause(false) at a level start.
+/// and nothing else in the log to say why. It cannot name the caller: a
+/// managed trace in a patch on a game method stops at the il2cpp -> managed
+/// boundary, so the game's own Pause(false) at a level start goes unnamed.
 /// </summary>
 [HarmonyPatch]
 internal static class PauseTrace

@@ -26,8 +26,10 @@ namespace ALTTLArchipelago;
 ///     ReplayMenu.LevelSelect. That method does read IsDLCLevel (DevTools
 ///     xrefs), yet neither keeps the DLC menu from being built. A
 ///     GoToLevelSelectForLevel prefix and a Gameplay_GameState.ContextualState
-///     postfix never run on the route. The xref scan stops at the method's
-///     eighth call, so where the game decides is still unread.
+///     postfix never run on the route. An xref scan before the method has
+///     run this launch dies after the seventh entry; after it has run, the
+///     calls are get_IsTransitioning, get_IsDLCLevel and the generic
+///     SetGameState, which does not show where the DLC menu is chosen.
 ///
 /// WHAT WORKS IS WATCHING THE STATE, as DailyGuard's TickRescue does for the
 /// Daily Tidy page. Tick sees the game arrive in the DLC's level select and

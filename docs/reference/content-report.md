@@ -99,7 +99,7 @@ Verified by resetting the save and watching the state change.
   `LevelCompletionData` entry in the save."** Nothing else feeds it.
 - A fresh save has **one** entry (the chapter 0 marker). Opening the level
   select creates the entry for the first puzzle. So a new player starts with
-  exactly one playable card and 84 silhouettes.
+  exactly one playable card; the other 83 track entries are locked.
 - Calling `SaveData.SaveLevelData(level, solutionId, ...)` on a level with
   **no** entry creates the entry and records no solution. Calling it on a level
   that **already has** an entry appends the solution. That two-step behaviour is
@@ -138,30 +138,27 @@ Two natural completion bars, both already computed by the game:
 
 ## Can we put an arbitrary level in an arbitrary slot?
 
-**Yes, verified.** The screenshot test built a ten-card track containing a
-Halloween archive level, a campaign puzzle from chapter 3, a Christmas archive
-level, a daily-only procedural generator, a chapter-2 puzzle, a Snack Pack
-level, and so on - an order and a mixture the game never produces.
+**Yes, verified.** A screenshot test filled the track with a custom list of
+levels from different chapters and modes - an order and a mixture the game
+never produces.
 
-Everything downstream adapted with no extra work: the section title read
-"Randomized", the star counter recomputed to `0/22` (the total solutions of
-the custom set), the bottom scrollbar shrank to exactly ten dots, and locked
-entries rendered as silhouettes exactly as they do in the campaign.
+Everything downstream adapted with no extra work: the section got its own
+title, the star counter recomputed for the custom set, the bottom scrollbar
+matched the list, and locked entries rendered as silhouettes exactly as they
+do in the campaign. The shipped `Track` relies on the same mechanism.
 
 The hook is `LevelSelect.SetLevels()` and `LevelSelect.SetupSections()`, both
 `virtual`. This is not a hack: the game's own `ArchiveMenu` is a `LevelSelect`
-subclass that overrides exactly these two methods to show a different level
-set in the same track. A Harmony postfix on them is doing what the game
+subclass that overrides these two methods (among others) to show a different
+level set in the same track. A Harmony postfix on them is doing what the game
 already does.
 
 Two practical notes:
 
-- The menu object is **built once and cached**. Reopening it does not re-run
-  `Setup`, so the override has to be in place before the menu is first created,
-  or `SetLevels()`/`SetupSections()`/`LevelsTrack.Init()` must be called
-  explicitly to force a rebuild.
+- The menu object is reused, but opening it runs `Setup` again each time.
 - The literal word `CHAPTER n` in the header comes from `SetMenuHeader` /
-  `SetMenuTitle`, which are also virtual and also patchable.
+  `SetMenuTitle`. `SetMenuTitle` is virtual and patchable; `SetMenuHeader` is
+  a private, non-virtual method.
 
 ---
 

@@ -1,4 +1,4 @@
-"""Boot every slot back-to-back in ONE session, the way the gate does.
+"""Play every slot back-to-back in ONE launch, as the gate plays its run.
 
 tools/probe-slots.py gives each level its own fresh game session, on
 purpose: a level booted over another one inherits its leftovers. That
@@ -7,8 +7,8 @@ cannot see anything that only goes wrong after a session has been used.
 
 This changes exactly one variable against probe-slots: same seed, same
 solve path, same verdicts, ONE launch. If a level solves in probe-slots and
-fails here, the session is the variable. Prints one verdict per slot and a
-`Done:` summary.
+fails here, the session is the variable. It reaches each slot with boot:,
+which the gate never uses. Prints one verdict per slot and a `Done:` summary.
 
     ALTTL_SEED_DIR_NAME=out-dlc-open py -3.13 tools/probe-session.py
 
@@ -135,8 +135,8 @@ def main():
     last_done = False
     for n, (index, name) in enumerate(slots, 1):
         # UNWIND ONLY AFTER A SUCCESS (to_title). Taking a
-        # FAILED level back to the title deactivates it and leaks a
-        # subscribed CheckWinCondition; unwinding unconditionally here would
+        # FAILED level back to the title leaves it loaded, so a later start
+        # can stack a second one; unwinding unconditionally here would
         # make this probe tidier than the session it reproduces.
         if n > 1 and last_done:
             e2e.to_title(log)

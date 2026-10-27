@@ -25,10 +25,10 @@ namespace ALTTLArchipelago.Core;
 /// WHAT GOES WRONG WITHOUT IT. The mod reports a CONTROLLER MISMATCH on every
 /// level holding one, which reads as "the logic and the game disagree about
 /// what is solvable" - for a type that was never meant to be solvable. And the
-/// release harness tries to force-solve it: SetSolved succeeds, dispatching
-/// the solved event through the game's own handler throws ArgumentOutOfRange,
-/// the controller stays unsolved, and the level burns every retry and is
-/// declared unfinishable (Desktop Computer, for one).
+/// release harness tries to force-solve it: SetSolved takes, but dispatching
+/// the solved event through the game's own handler throws (the interop
+/// wrapper hides the inner type), the level never finishes, and it burns
+/// every retry and is declared unfinishable (Desktop Computer, for one).
 /// </summary>
 public static class ControllerTypes
 {

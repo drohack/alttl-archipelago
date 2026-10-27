@@ -191,11 +191,10 @@ def _ask_locks(log):
 def wait_settled(log, seconds=25):
     """Wait until the level has stopped moving.
 
-    Some levels open with an animation (TupperwareTower). While it plays,
-    objects are still arriving and being positioned, so a lock report taken
-    then describes a level that does not exist yet. Worse, it can be STABLE while wrong: two identical readings
-    a second apart are easy to get in the middle of a slow animation, which is
-    exactly what the settle loop below would accept.
+    Some levels open with an animation, and a lock report taken while it
+    plays can be STABLE while wrong: two identical readings a second apart
+    can come from the middle of a slow animation, which is exactly what the
+    settle loop below would accept.
 
     So ask the game whether it is still transitioning first, and only then
     start looking for a stable answer.

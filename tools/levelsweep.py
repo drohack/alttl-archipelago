@@ -19,8 +19,8 @@ subdirectory of plugins/ for DLLs whatever the folder is called - so this
 MOVES the folder to BepInEx/_parked, and afterwards fails the run if the log
 holds any line tagged with the mod's name. The mod is moved back at the end.
 
-DLC. Levels belonging to a DLC the player does not own throw Il2CppException
-on load, so the sweep skips them - but it sweeps the ones they do own. Which
+DLC. Levels belonging to a DLC the player does not own cannot be loaded, so
+the sweep skips them - but it sweeps the ones they do own. Which
 DLCs were seen is printed, because a sweep that silently found none would
 produce a base-game table that looks complete.
 

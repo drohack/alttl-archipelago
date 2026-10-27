@@ -68,10 +68,10 @@ public sealed class ObjectLock
     /// game did not allow it" on these three and on Wilting Flowers' Dirt,
     /// which cannot be dragged anyway.
     ///
-    /// Seed Pods and Clover for their colour: the game tints their pieces to
-    /// 0.9 once, after the intro, and only the ones not locked then, so a
-    /// piece unlocked in place comes back at 1.0, brighter than the rest
-    /// (probe-lock-roundtrip.py). The reload replays the intro.
+    /// Seed Pods and Clover for their colour: the game tints their pieces
+    /// 0.9 or 1.0 on each load, and a piece unlocked in place comes back at
+    /// 1.0, not the game's tint (probe-lock-roundtrip.py). The reload
+    /// replays the intro and the tint.
     /// Their one group is Symmetry's, so it too loses nothing.
     /// </summary>
     public static readonly IReadOnlySet<string> ResetOnUnlockLevels =
@@ -145,7 +145,7 @@ public sealed class ObjectLock
     /// controller GameObject name) to the class it locks as.
     ///
     /// Books (Randomized): a seed with a *_SYMMETRIC rule adds a second
-    /// controller, Draggables, over the same 11 books Shuffle holds
+    /// controller, Draggables, over the same books Shuffle holds
     /// (21 of 40 seeds, DevTools gensweep). The lock goes by class, and
     /// Draggables needs nothing, so by class it would free every book and a
     /// player without Swapping could finish the puzzle. Its ending is one of
@@ -222,7 +222,7 @@ public sealed class ObjectLock
     /// <summary>
     /// True for the cover itself - the drawer, its handle, the door - and not
     /// for what it holds: every holder is a cover class. A drawer controller
-    /// also holds its contents (all 40 of Jewelry Box's pieces, DevTools
+    /// also holds its contents (all of Jewelry Box's pieces, DevTools
     /// sharing:), and those must go on locking like any other object.
     /// </summary>
     public bool IsCover => _heldByCover && !_heldByOther;

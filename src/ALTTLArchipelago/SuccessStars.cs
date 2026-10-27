@@ -16,7 +16,8 @@ namespace ALTTLArchipelago;
 /// completion's Solution. So they are set as they pop from what is already in,
 /// and set again the moment Checks has filed the check (Refresh) - still
 /// within the first moments of the pop. SetupCompletionStars is no use: it
-/// runs when the NEXT level loads, with no stars built.
+/// runs as each level loads, before it is played, and only lays out the
+/// unpopped stars (one per solution); it never runs at the completion.
 /// </summary>
 [HarmonyPatch]
 internal static class SuccessStars

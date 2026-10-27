@@ -207,9 +207,9 @@ public partial class DevToolsBehaviour
                 }
                 else if (x.Type == Il2CppInterop.Common.XrefScans.XrefType.Method)
                 {
-                    // Logged BEFORE resolving. Resolving a call can freeze the
-                    // game for good (ReplayMenu.LevelSelect's eighth does), and a
-                    // freeze leaves no line to say which pointer did it.
+                    // Logged BEFORE resolving, so if a scan kills the game
+                    // midway the last [n] line in the log names the entry it
+                    // had reached.
                     DevToolsPlugin.Log.LogInfo($"  [{n}] resolving 0x{x.Pointer:X}");
                     MethodBase? callee = null;
                     try { callee = Il2CppInterop.Runtime.XrefScans.XrefInstanceExtensions.TryResolve(x); }

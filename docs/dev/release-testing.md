@@ -415,9 +415,11 @@ That also writes an `.apworld` - overwriting a downloaded one. If you want to
 test the CI artifact specifically, copy it back over afterwards.
 
 **The two builds are not byte-identical**, and that is worth knowing before it
-surprises you. Three JSON files differ by exactly their line count: git checks
-out CRLF on Windows and LF on the Linux runner, so the Windows build embeds
-CRLF. The parsed content is identical and both load fine. It does mean
+surprises you. The data JSON files are packed as they sit in the working
+tree, so each one git checked out CRLF on Windows (`* text=auto` with
+`core.autocrlf=true`) differs from the Linux runner's LF copy by exactly its
+line count. `archipelago.json` is regenerated with LF and never differs.
+The parsed content is identical and both load fine. It does mean
 `build_apworld.py`'s "byte-identical output" only holds per-platform.
 
 ### Thunderstore
@@ -439,7 +441,8 @@ whole changelog is over 200000). It is not a GitHub asset.
   The package name cannot change.
 - r2modman lists a new version once Thunderstore rebuilds the community's
   listing index (`/c/a-little-to-the-left/api/v1/package-listing-index/`;
-  about 30 minutes) and the manager's own copy is refreshed
+  rebuilt hourly, so up to about an hour, plus a few minutes of CDN cache)
+  and the manager's own copy is refreshed
   (Settings, Refresh online mod list).
 - Then install and launch it once through r2modman. The game starts with
   r2modman's doorstop arguments (title screen, no dialog), unlike the Unity
@@ -543,13 +546,13 @@ mod. The ones worth knowing about, all recorded in comments at the site:
   `probe-instance-checks`, `probe-level-requirements` and `probe-skip-beaten`
   call it before they measure anything; the other probes do not.
 - **A compiled change does not mean the game is running your code.** The
-  deploy step cannot overwrite a loaded DLL, so building while the game is
+  deploy step copies over a DLL the game holds, so building while the game is
   open leaves a fresh `bin/Debug/ALTTLArchipelago.dll` (deploying builds are
-  Debug) and a STALE one in `BepInEx/plugins/`: the copy retries, then the
-  build ends "Build FAILED" with MSB3021/MSB3027 (exit 1). That failure is
-  easy to miss in a hidden or filtered build log, and any test launched
-  afterwards measures the old mod and reports a clean, plausible, wrong
-  answer. When a measurement
+  Debug) and a game still on the old code: the copy either fails after its
+  retries (MSB3021/MSB3027) or replaces the file under the running game.
+  Which one happens has not been measured. Either is easy to miss in a
+  hidden or filtered build log, and a test that measures the old mod
+  reports a clean, plausible, wrong answer. When a measurement
   disagrees with a change you just made, compare the mtime and size of the
   deployed DLL against `bin/Debug/` BEFORE debugging the change.
 - **A log line you care about can be consumed by an unrelated wait.** The pack

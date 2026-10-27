@@ -15,8 +15,8 @@ Run this after a harness change; run the full gate only when every slot
 behaves and you want to test the two halves TOGETHER.
 
 Each slot gets a fresh session, because a level booted over another one
-inherits its leftovers (two levels stacked). That costs about a minute a slot
-and buys results that mean something.
+inherits its leftovers (two levels stacked). Each slot pays for a game launch
+and a reconnect, and that buys results that mean something.
 
     py -3.13 tools/probe-slots.py [--dlc] [--slots 0,3,5]
 

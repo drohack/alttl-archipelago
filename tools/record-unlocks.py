@@ -94,12 +94,12 @@ LOCK_ROW = re.compile(r"\]\s+\[\d+\] (.+?) type=\S+ objects=(\d+) blocked=\d+ "
 def boot(log, index):
     """Title first, then the level. Returns how many levels are loaded.
 
-    FROM THE TITLE, because booting while the game still shows a FINISHED
-    level loads it twice: switching back to gameplay from the completion
-    screen acts as a retry. Booting from the title or from a level in
-    progress loads one. `dedupe` can get the count to one but leaves a level
-    whose objects cannot be dragged, so it is not used here: a count that is
-    not 1 stops the sweep instead.
+    FROM THE TITLE, because booting while a completion screen or an in-level
+    modal is up loads the new level twice. Booting from the title, or from a
+    level being played with no modal up, loads one. `boot:` destroys a second
+    live level by itself; a level whose load brings up a modal (Colour Assist)
+    does not drag until the modal is dismissed. A count that is not 1 still
+    stops the sweep.
     """
     log.new()
     e2e.dev("menu:title", settle=3.0)

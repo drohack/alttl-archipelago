@@ -85,9 +85,9 @@ DOOR_LEVELS = {"DLC1 Clock Cupboard", "DLC1 Tea Cabinet", "DLC1 Trophy Cabinet"}
 # (Randomized)'s symmetric seeds add Draggables over Shuffle's books.
 LOCKED_AS = {("Books (Randomized)", "Draggables"): "Shuffleables"}
 
-# Levels whose pieces the game tints 0.9 or 1.0 afresh on every load (over six
-# plain loads, 9 of Seed Pods' 24 and 10 of Clover's 19 changed). They reload on unlock (ObjectLock.ResetOnUnlockLevels), so
-# after the round trip their renderer colour is the new load's, not ours.
+# Levels whose pieces the game tints 0.9 or 1.0 afresh on every load. They
+# reload on unlock (ObjectLock.ResetOnUnlockLevels), so after the round trip
+# their renderer colour is the new load's, not ours.
 TINT_PER_LOAD = {"Seed Pods", "Clover"}
 
 # Hand-tested answers: (level, pick, ability withheld, locked, solid, source).

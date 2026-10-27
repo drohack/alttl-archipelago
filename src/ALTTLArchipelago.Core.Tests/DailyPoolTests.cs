@@ -44,10 +44,11 @@ public class DailyPoolTests
         Assert.Equal(0, both);      // the game keeps the two kinds disjoint
         Assert.Equal(36, pool);
 
-        // Unchanged by the DLCs. A COLD dump reports dailyDateCount > 0 for
-        // four DLC levels, which reads as "the DLCs add holiday dailies"; the
-        // sweep, which boots each level (tools/check-game-facts.py says why
-        // that matters), reports neither daily flag on any DLC level.
+        // Unchanged by the DLCs. A COLD dump reports isDailyTidy True for
+        // four DLC levels (the randomizable ones), which reads as "the DLCs
+        // add dailies"; the sweep, which boots each level
+        // (tools/check-game-facts.py says why that matters), reports neither
+        // daily flag on any DLC level.
         Assert.Equal(0, levels.Count(l => !string.IsNullOrEmpty(l.Dlc) && l.InDailyPool));
 
         Assert.Equal(173, levels.Count);

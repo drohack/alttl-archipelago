@@ -69,10 +69,10 @@ Keep it short: add a rule here as one line, never as a story.
 | Question | Command | Cost |
 |---|---|---|
 | Core logic | `dotnet test src/ALTTLArchipelago.Core.Tests` | ~1 s |
-| apworld / generation | `powershell tools/ap-sync.ps1` then in `Archipelago/`: `py -3.13 -m unittest discover -s worlds/alttl/test -t .` | ~7 s |
-| Fill still works | `ALTTL_STRESS_SEEDS=25 py -3.13 -m unittest worlds.alttl.test.test_fill_stress` (in `Archipelago/`) | ~30 s |
-| Harness logic | `py -3.13 tools/test_scheduler.py`, `tools/test_harness_data.py` | ms |
-| One level in game | `tools/handtest-level.py`, `tools/probe-slots.py` | ~2 min |
+| apworld / generation | `powershell tools/ap-sync.ps1` then in `Archipelago/`: `py -3.13 -m unittest discover -s worlds/alttl/test -t .` | ~15 s + ap-sync |
+| Fill still works | `ALTTL_STRESS_SEEDS=25 py -3.13 -m unittest worlds.alttl.test.test_fill_stress` (in `Archipelago/`) | ~1 min |
+| Harness logic | `py -3.13 tools/test_scheduler.py`, `tools/test_harness_data.py` | <1 s / ~3 s |
+| One level in game | `tools/handtest-level.py`, `tools/probe-slots.py` | probe-slots <1 min/level; handtest-level: setup, then a person plays |
 | Gate's seed on paper | `tools/make-seed.py [--dlc]` then `ALTTL_SEED_DIR=testserver/out-base` (`out-dlc`) `test_harness_data.py` | ~10 s |
 | Every level alone (fixture) | `tools/probe-forceable.py --all`, `--recheck`, `--groups-rest` -> `testserver/logs/forceability.jsonl`, copied to `fixtures/` | ~4 h, 2026-09-24 |
 | Every level's own skip (fixture `skip` field) | `tools/probe-forceable.py --skip-all [--resume]` | ~80 min, 2026-09-25 |

@@ -26,9 +26,10 @@ KEEP_SNAPSHOTS are kept; take_snapshot prunes the rest) and
 
 puts back the most recent one. Check `--list` after any run that ended badly.
 
-Restore closes the game first: BepInEx writes its config files on shutdown,
-from the values held in memory, so a restore under a running game is
-overwritten when it exits.
+Restore closes the game first: BepInEx rewrites a config file from the values
+held in memory whenever the game sets one of its entries (the mod does on
+connect and when it remembers the window size), so a restore under a running
+game can be overwritten at any moment.
 """
 import atexit
 import glob

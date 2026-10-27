@@ -143,7 +143,9 @@ print(json.dumps({'slots': [s['levelId'] for s in d['slots']],
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-#: Levels whose content changed recently and most needs eyes on it. A seed
+#: Levels a playtest most needs eyes on: two whose table entries were rebuilt
+#: (declared dances, phases) and five whose objects are shared between
+#: controller groups, which the mod's lock dimming has to handle. A seed
 #: that contains none of these is a worse test than one that does, whatever
 #: else it has going for it.
 WANTED = {

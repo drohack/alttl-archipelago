@@ -102,11 +102,9 @@ public static class ConnectGuard
         // DLC THE PLAYER DOES NOT OWN, refused rather than warned.
         //
         // This one has no soft failure available. A level belonging to an
-        // uninstalled DLC does not throw when the mod launches it -
-        // LevelManager.SetActiveLevel quietly redirects to the DLC level
-        // select instead - so a run containing one would look like the
-        // mod failing to open a puzzle, repeatedly, with nothing in the log
-        // saying why. Better to say so at connect, once, in words.
+        // uninstalled DLC cannot open (loading one throws Il2CppException),
+        // so a run containing one would fail to open puzzles mid-run,
+        // repeatedly. Better to say so at connect, once, in words.
         if (installedDlc != null)
         {
             var missing = slot.RequiredDlc

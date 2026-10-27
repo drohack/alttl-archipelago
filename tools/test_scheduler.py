@@ -2880,8 +2880,9 @@ class TestNoPuzzleOpensUnderThePostLevelScreen(unittest.TestCase):
 
 class TestTheGateTakesOnlyThePlayersRoutes(unittest.TestCase):
     """The gate's own visits move only the way a player can (release_e2e
-    "the player's own routes"). A shortcut such as replayselect during play
-    builds the track twice and leaves it drawn over the title."""
+    "the player's own routes"). A post-level button pressed after the mod
+    has moved on (replayselect) can build the track twice or leave it
+    drawn over the title."""
 
     SHORTCUTS = ("boot_level(", "to_title(", 'dev("menu:', 'dev("replayselect',
                  'dev("skip"', 'dev("next"', "clickcard:", 'dev(f"boot:')
@@ -3190,10 +3191,11 @@ class TestTheTupperwareDuplicateKeysFailARun(unittest.TestCase):
 
 class TestTheSkipTooltipHandlerErrorIsKnown(unittest.TestCase):
     """The game's SkipTooltip.ControllerChanged throws when an input device
-    changes out of play with no active menu - the moment between one menu
-    and the next, as input reaching the game window during the gate's menu
-    changes can do; every route to the title leaves a menu active once it
-    lands (DevTools state menu=).
+    changes during the gate's menu changes, as input reaching the game
+    window can do, right after the game leaves play for the title. The
+    likely cause is a moment with no active menu, between one menu and the
+    next; every route to the title leaves a menu active once it lands
+    (DevTools state menu=).
     Rewired's message is the same for every handler, so the census names the
     frame that threw and only that frame is known."""
 

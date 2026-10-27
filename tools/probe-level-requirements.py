@@ -175,8 +175,8 @@ def main():
                 # ONLY after a finished one. Booting straight off a completion
                 # screen leaves the finished level loaded and the state
                 # degrades until no level completes; unwinding after an
-                # UNFINISHED level deactivates it without destroying it and
-                # leaks a subscribed CheckWinCondition.
+                # UNFINISHED level does not destroy it either, and leaves it
+                # loaded.
                 if done:
                     e2e.to_title(log)
 

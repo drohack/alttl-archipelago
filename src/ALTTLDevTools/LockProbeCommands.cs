@@ -462,9 +462,9 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// Which of its same-named siblings a node is. Not the sibling index: a
     /// drawer re-parents its contents as it opens and closes, and their order
-    /// differs from load to load - Paper Plane Supplies' Chalk Tray can be
-    /// child 16 of the drawer's Contents in one run and 15 in the next, which
-    /// would read as objects gone and colours not back.
+    /// can change - Paper Plane Supplies' Chalk Tray is child 16 of the
+    /// drawer's Contents at load but can be 15 after the drawer is closed and
+    /// reopened, which would read as objects gone and colours not back.
     /// </summary>
     private static int SameNameIndex(Transform node)
     {

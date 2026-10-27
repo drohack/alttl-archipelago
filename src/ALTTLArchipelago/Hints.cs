@@ -83,9 +83,10 @@ internal static class Hints
             if (__instance == null) return true;
 
             // NOT guarded on IsCleaned, despite how much it looks like the
-            // right question. Measured: a hint page whose scribble is fully
-            // drawn on screen reports IsCleaned == true, so guarding on it
-            // would wave every page straight through. The property
+            // right question. Measured: IsCleaned reads true on the inactive
+            // pool pages and on a page read before the hint manager exists,
+            // but false on the page on screen once the notepad is open, so it
+            // does not say whether a page was already wiped. The property
             // evidently answers something else - most likely it reads through
             // SurfaceDetails, which is not populated until the surface
             // registers with the manager.

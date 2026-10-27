@@ -17,9 +17,11 @@ namespace ALTTLArchipelago;
 /// Vanilla treats finishing one as finishing today's daily, and that is two
 /// separate problems:
 ///
-/// 1. **It routes you out of the run**, onto the Daily page. For a daily-pool
-///    level the retry menu is never shown at all, so there is no button to
-///    press: the completion tween ends straight in DailyTidy state. Navigation
+/// 1. **It routes you out of the run**, onto the Daily page. For an
+///    IsDailyTidy level (none is an archive level) the retry menu is never
+///    shown at all, so there is no button to press: the completion tween ends
+///    straight in DailyTidy state. The holiday sets are archive levels with
+///    the retry panel authored, so they do not take this route. Navigation
 ///    lets the game run the post-level buttons and replaces only
 ///    GetNextLevelIndex's answer, so none of that can catch this route.
 ///    DailyDecision answers the game's decision where it is made.
@@ -31,9 +33,10 @@ namespace ALTTLArchipelago;
 ///    profile. Left alone, a run would advance daily progress the player never
 ///    played, the same class of bug the redirect exists to prevent.
 ///
-/// LevelInterface.ReactToDailyCompleting is not the switch: the completion
-/// chain reads that field directly, only to fill DailyTidy_GameStateData, and
-/// no native code calls its getter. Nothing here patches it.
+/// LevelInterface.ReactToDailyCompleting is not the switch: no native code
+/// calls its getter, and the completion chain builds DailyTidy_GameStateData
+/// without calling it, so patching the getter changes nothing. Nothing here
+/// patches it.
 ///
 /// Patching named buttons only covers the buttons somebody thought to name:
 /// the arrow on a daily-pool level's completion screen belongs to the daily

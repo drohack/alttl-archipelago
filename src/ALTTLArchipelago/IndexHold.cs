@@ -13,10 +13,10 @@ namespace ALTTLArchipelago;
 /// button has a collider HoldButtons does not know about.
 ///
 /// ONLY THE PRESS, NOT THE STATE: IndexedAttribute.Next, Prev and SetIndex
-/// are left alone, because the game sets states itself. Robot 8's head is set
-/// by SetIndex every frame; holding it at 0 until Ordering came would fire a
-/// state change mid-level that leaves Robot 3's hearts container switched
-/// off, so no heart would go in (DevTools trace).
+/// are left alone, because the game sets states itself. A state change
+/// refused mid-level leaves Robot 3's hearts container switched off once
+/// Ordering comes, so no heart goes in (hand-tested A/B, see
+/// AbilityLocks.HoldButtons).
 ///
 /// Its own patch class, so a game update that renames this costs only this.
 /// </summary>

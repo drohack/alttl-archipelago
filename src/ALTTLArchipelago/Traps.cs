@@ -94,8 +94,10 @@ internal static class Traps
     }
 
     /// <summary>
-    /// Told by Track on every StartLevel - the next puzzle, a restart from the
-    /// retry panel, a trap's own reset: whatever launches is a puzzle again.
+    /// Told by Track on every StartLevel that launches a puzzle - the next
+    /// puzzle, a restart from the retry panel, a trap's own reset - but not,
+    /// during a run, on a no-reload ask for the level already running:
+    /// whatever launches is a puzzle again.
     /// </summary>
     internal static void LevelStarting() => _finished = false;
 

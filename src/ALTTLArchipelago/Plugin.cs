@@ -703,12 +703,13 @@ public sealed class Plugin : BasePlugin
         // To disk FIRST, before any attempt to send, because the next thing
         // that happens might be the game closing.
         //
-        // When a server disappears the client goes on reporting Connected for
-        // a while, so the offline return below is skipped and the send
-        // silently moves nothing; a write only after a successful send would
-        // then never happen. Writing first makes the guarantee unconditional
-        // rather than dependent on detecting a disconnection, which cannot be
-        // relied on.
+        // When a server stops answering without closing the connection (hung,
+        // or the network drops), the client goes on reporting Connected - the
+        // library sends no ping - so the offline return below is skipped and
+        // the send silently moves nothing; a write only after a successful
+        // send would then never happen. Writing first makes the guarantee
+        // unconditional rather than dependent on detecting a disconnection,
+        // which cannot be relied on.
         RunState.SetOwed(owed);
 
         if (_session == null || !_session.Connected) return;
@@ -958,9 +959,9 @@ public sealed class Plugin : BasePlugin
     private static void OnReady(Connection connection, SlotData slot)
     {
         // The server's seed string if it gave one, otherwise a fingerprint of
-        // the draw itself. RoomState.Seed came back empty on every connection
-        // tested here, and without a fallback every multiworld played under
-        // one slot name would share a single save file.
+        // the draw itself. The fingerprint is a guard for a server that sends
+        // no seed: without it every multiworld played under one slot name
+        // would share a single save file.
         var seed = connection.Seed ?? "";
         if (string.IsNullOrEmpty(seed))
         {
@@ -1008,7 +1009,7 @@ public sealed class Plugin : BasePlugin
 
         // The Beaten tokens first. They are event locations, so neither the
         // owed queue nor the server's list carries them - this is their only
-        // route back, and the credits goal is counted from them.
+        // route back, and the Beat Levels goal is counted from them.
         Checks.Ledger.RestoreLocal(RunState.Beaten());
 
         // Anything earned offline last time, then the server's own list. The

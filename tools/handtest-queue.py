@@ -353,9 +353,11 @@ def main():
             print("  So something in the level gates them. Find out what.",
                   flush=True)
             print("", flush=True)
-            # probe-unblock on the non-drawer levels: solving every
-            # controller, one at a time, frees nothing, so the gate is not a
-            # solved-event dependency and no dependsOn edge explains it.
+            # The game blocks these with no ability lock. The NOTE below
+            # overstates: nothing on disk records a probe-unblock run on these
+            # levels, and a dependsOn edge has fixed some of them
+            # (TupperwareNesting, DLC1 Tea Cabinet). A hand test decides
+            # whether the fix is a dependsOn edge or something the player does.
             print("  NOTE: probe-unblock already tried solving every "
                   "controller here. Nothing freed anything, so this is NOT a "
                   "solve-X-to-unlock-Y gate and no dependsOn edge will fix "

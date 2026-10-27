@@ -75,8 +75,9 @@ Three kinds, and a fourth if you ask for it:
 - **Parts.** On a puzzle made of several independent groups of objects, each
   group is its own check, collected as soon as that group is tidy - except a
   group that is an ending on its own (stacking the spoons), which is that
-  ending's check. Medicine Cabinet's groups go by colour; Mirror's big items
-  are a check and its little things are part of the Solution.
+  ending's check. Medicine Cabinet's red things are one check together (Red
+  Items), beside its Blue Bottles and Green Bottles; Mirror's big items are a
+  check and its little things are part of the Solution.
 - **The credits.**
 - **Achievements**, with the **Achievements** option on (off by default).
   The game's puzzle achievements - Exacting Eggs on Eggs, Draw Me A Rainbow

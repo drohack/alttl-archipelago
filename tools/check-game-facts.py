@@ -23,11 +23,13 @@ FIELDS THAT MOVE ON THEIR OWN
 Two of the dump's numbers are answers to "what is true right now", not "what is
 true of this level", and comparing them is how you get an unstable constant:
 
-- DailyTidyManager.GetDailyTidyLevels(true) lists what is in rotation now, and
-  its count changes within a single day.
+- DailyTidyManager.GetDailyTidyLevels(true) lists the whole daily pool with
+  the mod out; while a run is active the mod's DailyGuard answers
+  IsHolidayDaily false and the count drops by the holiday levels.
 - isUnlocked, numSolutionsFound and isDailyTidy read live state and depend on
-  which save is loaded. The sweep populates isDailyTidy correctly because it
-  BOOTS each level; the dump reads it cold and gets false for everything.
+  which save is loaded. A mod-off dump reads isDailyTidy true on more levels
+  than the sweep records (some DLC levels the sweep reports as non-daily); a
+  dump taken during a run with the mod loaded reads false for all of them.
 
 So the daily pool is derived from dailyDateCount, which is a property of the
 level and does not move. Anything else here should be equally stable, and if a
@@ -47,7 +49,7 @@ from harness_env import GAME
 UNSTABLE = {
     "isUnlocked",
     "numSolutionsFound",
-    "isDailyTidy",       # false cold; the levelsweep boots each level and is right
+    "isDailyTidy",       # differs from the sweep on DLC levels; false during a run
 }
 
 DEFAULT_DUMP = os.path.join(GAME, "BepInEx", "alttl-dump.json")

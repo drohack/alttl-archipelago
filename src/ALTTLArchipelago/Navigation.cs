@@ -836,9 +836,11 @@ internal static class Navigation
     /// Let the GAME open the level select after a puzzle.
     ///
     /// Vanilla routes by the level's KIND, which for a daily-pool level is the
-    /// Daily Tidy page; that is answered where the game decides it
-    /// (DailyDecision), so the game's own routing lands on the campaign track,
-    /// which is what the run has replaced.
+    /// Daily Tidy page. The post-level Level Select opens the level select
+    /// itself, the same SetGameState call as the title's Levels, and DailyGuard
+    /// answers false to IsDailyTidy during a run, so it lands on the campaign
+    /// track, which is what the run has replaced. DailyDecision covers the
+    /// routes that leave through the completion tween-out.
     ///
     /// Why it matters that the game opens it: GoToLevelSelectForLevel from
     /// here produces a level select WITHOUT its own Close button ("no active

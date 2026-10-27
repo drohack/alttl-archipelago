@@ -71,9 +71,10 @@ _NAMES_RAW = _load("names.json")
 MAX_GENERATOR_INSTANCES: int = _NAMES_RAW["maxGeneratorInstances"]
 
 #: Levels the game marks randomizable whose layout the seed does not change
-#: (booted with two different seeds, every object stayed put; Figurines moves
-#: two figures slightly). They are still launched seeded, but drawn at most
-#: once, since a second copy would be the same puzzle.
+#: (two seeds give the same layout; Figurines' figures settle slightly
+#: differently on every load, same seed or not). They are still launched
+#: seeded, but drawn at most once, since a second copy would be the same
+#: puzzle.
 FIXED_LAYOUT: FrozenSet[str] = frozenset({
     "DLC1 Trophy Cabinet",
     "DLC2 Water Glasses",

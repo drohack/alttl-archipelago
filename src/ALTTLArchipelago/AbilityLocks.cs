@@ -181,12 +181,11 @@ internal static class AbilityLocks
     /// objects we locked: a drawer moving, a phase starting, a reset, a
     /// level finishing its entrance.
     ///
-    /// NOT ControllerChanged OR ControllerCountChanged. Their event data
-    /// carries a Rewired Controller - an INPUT DEVICE, not an ObjectController
-    /// - so they say nothing about level objects. ControllerChanged fires 13
-    /// to 40 times a second while a player moves the mouse, each one a full
-    /// pass plus half a second of per-frame passes, so during play the hold
-    /// would never lapse.
+    /// NOT ControllerChanged. Its event data carries a Rewired Controller - an
+    /// INPUT DEVICE, not an ObjectController - so it says nothing about level
+    /// objects. It fires many times a second while a player moves the mouse,
+    /// each one a full pass plus half a second of per-frame passes, so during
+    /// play the hold would never lapse.
     /// </summary>
     internal static void AttachGameEvents()
     {
@@ -1240,9 +1239,10 @@ internal static class AbilityLocks
 
     // DrawerExpandable, the one Drawer subclass, has its own
     // SetContainedObjectsInteractable (interop metadata). DO NOT PATCH IT:
-    // patched, it runs on the title screen before any level loads, throws
-    // NullReferenceException in Harmony's wrapper each time, and the game
-    // crashes. A method
+    // it runs on the title screen before any level loads. The mod's own
+    // patch on it threw NullReferenceException in Harmony's wrapper there
+    // and the game crashed; DevTools' guarded trace prefix on it fires there
+    // many times without a throw. A method
     // of a drawer running on the title screen says its native code is shared
     // with other methods, so a patch on it hooks them too. It is not needed:
     // DevTools drawers: on all 31 levels with drawers found only Daggers' four

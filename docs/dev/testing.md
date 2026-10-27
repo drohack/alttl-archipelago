@@ -104,9 +104,9 @@ plays sound in the background. The session mute ends with the game. The
 hand-test tools set it off. DevTools `unmute` for a hand test played with
 sound.
 
-`tools/deploy.sh` closes the game before copying, because Windows will not
-overwrite a loaded DLL and the build would otherwise leave the old plugin in
-place behind a green "0 Error(s)". `tools/deploy.sh --no-kill` compiles only
+`tools/deploy.sh` closes the game before copying, because a build with the
+game open leaves the running game on the old plugin, whether its copy fails
+or not. `tools/deploy.sh --no-kill` compiles only
 and never deploys - the check to use while someone is playing. A plain
 `dotnet build` deploys whenever the game is closed.
 
@@ -173,8 +173,9 @@ Run it on the levels a change can touch, or all of them:
     PYTHONUNBUFFERED=1 py -3.13 -u tools/probe-lock-roundtrip.py --all [--resume]
 
 It needs the hand-test server with a seed holding every ability, and starts the
-game itself. Results: `testserver/logs/lock-roundtrip/results.jsonl`. Every fix
-below was seen to fail the probe when undone (17 of 17 that it can see).
+game itself. Results: `testserver/logs/lock-roundtrip/results.jsonl`. Each
+probe-checked fix up to 19 below was seen to fail the probe when undone,
+apart from the fallbacks 9 and 16; fixes 20 and 22 were not tested that way.
 
 What a whole sweep reports that is already understood:
 - Known: Mirror's candle, Ghost Cat's cats, Tupperware Tower's colliders

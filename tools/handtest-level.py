@@ -117,9 +117,12 @@ def starting_abilities(seed_zip):
 def run_contains(seed_zip, index):
     """Whether the level under test is one of the run's own slots.
 
-    If it is, the mod relaunches it with the run's seed the moment a boot
-    starts it, and the two launches together can leave a loading screen
-    looping. So a hand test wants it OUT of the run.
+    If it is a generator slot, the mod's StartLevel prefix gives a launch of
+    it the slot's baked seed and a forced reload. A boot from outside
+    gameplay reaches StartLevel twice: the first call gets that seeded
+    reload, and the game's empty second call is left as asked (Core
+    LaunchRequest). A slot's seeded reload on top of a boot has looped a
+    loading screen, so a hand test wants the level OUT of the run.
     """
     with open(os.path.join(e2e.REPO, "apworld", "alttl", "data",
                            "levels.json"), encoding="utf-8") as fh:
@@ -341,9 +344,9 @@ def setres_and_boot(log, index, abilities, set_size=True):
             if "setres" in line:
                 print("      " + line.split("] ", 1)[-1], flush=True)
 
-    # TITLE FIRST. Booting over a FINISHED level loads the new one twice, and
-    # one copy can survive every cleanup until the game restarts. Booting
-    # from the title avoids that case.
+    # TITLE FIRST. Booting over a FINISHED level loads the new one twice;
+    # boot's post-start check removes the extra copy, but booting from the
+    # title loads only one.
     print(f"      booting index {index} (via the title)", flush=True)
     log.new()
     e2e.dev("menu:title", settle=3.0)

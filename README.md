@@ -252,9 +252,11 @@ All set in the yaml. The ones that change a run most:
   repeat; every other puzzle appears at most once.
 - `achievements` - off by default. On, the game's puzzle achievements (7 in
   the base game, 17 with both DLCs; Sweep Them On The Floor, Path of
-  Destruction and Keep Away are left out) are checks when their puzzle is in the
-  run. They are checks like any other: they can hold progression, a card's
-  star waits for them, and a Skip sends them.
+  Destruction, Keep Away and Whatcha Lookin' At? are left out, and so are Nine
+  Lives and Dead End Boss Gems, the same event as a check the run already has)
+  are checks when their puzzle is in the run. They are checks like any other:
+  they can hold progression, a card's star waits for them, and a Skip sends
+  them.
 - `cupboards_and_drawers`, `seeing_stars` - the two DLCs, both off by default.
 
 **Both DLCs are supported, and both are off by default.** Cupboards and Drawers

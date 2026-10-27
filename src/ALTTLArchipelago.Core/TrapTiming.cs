@@ -52,8 +52,8 @@ public enum CatReset
 public static class TrapTiming
 {
     /// <summary>
-    /// How long a reset waits for a level's own cat (CatGrab) at most. Its
-    /// grab is gone in 1.6 to 2.3 s on all four levels (DevTools `catevent`).
+    /// How long a reset waits for a level's own cat (CatGrab) at most. Three
+    /// of the four levels' grabs took 1.6 to 2.3 s (tools/probe-trap-window.py).
     /// </summary>
     public const float CatCap = 4f;
 

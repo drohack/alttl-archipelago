@@ -70,13 +70,15 @@ GATED = {"DLC2 Bread Crusts", "DLC2 Cupcakes", "DLC2 Markers",
 DLC_GENERATORS = {"DLC1 Trophy Cabinet", "DLC2 Water Glasses",
                   "DLC2 Figurines", "DLC2 Bread Crusts"}
 
-#: Seeing Stars ONLY, at twenty puzzles, so a star-gated level is certain.
+#: Seeing Stars ONLY, at twenty puzzles, so a star-gated level is very likely.
 #:
 #: Sized deliberately rather than hopefully: an eight-slot run drawing from
 #: both DLCs contains a star-gated level well under half the time, and a probe
 #: that depends on luck to reach its own assertion silently tests less than it
 #: claims. stars_weight also draws the three randomizable Seeing Stars levels,
 #: Bread Crusts - star-gated - among them, so the pool is 37 with five gated.
+#: A uniform twenty-slot draw misses all five about 1.4% of the time; the
+#: fixed seed that main() passes to generate draws four of them.
 #:
 #: Ability locks off and a wide opening, because this is about whether a level
 #: plays at all, not about gating.
@@ -145,7 +147,7 @@ def main():
     slots = e2e.read_plan(OUT, seed)["slots"]
     drawn_gated = [n for _i, n in slots if n in GATED]
     if not drawn_gated:
-        # The run is sized so this cannot happen; if it does, the draw changed
+        # The fixed seed draws gated levels; if none came, the draw changed
         # and the probe would otherwise quietly stop testing the gate.
         print("FAIL: no star-gated level was drawn. The run is sized so that "
               "is not supposed to be possible - re-measure before changing "

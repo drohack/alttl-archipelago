@@ -562,7 +562,7 @@ public partial class DevToolsBehaviour
         if (verb == "open" || verb == "close")
         {
             var name = parts.Length > 1 ? parts[1].Trim() : "";
-            // A name, or a state: key (names repeat: Nesting Boxes has thirteen drawers).
+            // A name, or a state: key (names and sibling places from the level down).
             var byKey = name.Contains("#");
             foreach (var d in drawers)
             {

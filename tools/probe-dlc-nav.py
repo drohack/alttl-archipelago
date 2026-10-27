@@ -163,9 +163,9 @@ def shoot(name):
     """Photograph the screen at one stage of the run, into SHOTS.
 
     The log cannot see two level selects drawn on top of each other: switching
-    gameState does not close a menu the game has already built, so the state
-    reads Levels_GameState while the DLC menu is still on screen. The frames
-    are kept for a human to look at.
+    gameState while the game is still opening the DLC menu can leave that menu
+    drawn, so the state reads Levels_GameState while the DLC menu is still on
+    screen. The frames are kept for a human to look at.
     """
     os.makedirs(SHOTS, exist_ok=True)
     tmp = os.path.join(e2e.GAME, f"ap-nav-{name}.png")

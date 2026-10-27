@@ -338,7 +338,8 @@ internal static class Backgrounds
         // ActiveBackgroundColor, the one the game paints from. It is NOT the
         // BackgroundColor field: on Microscope (DevTools watch) the field
         // holds the prefab's 0.208,0.247,0.282 while Active and the camera
-        // hold the randomized scheme's 0.592,0.655,0.702.
+        // hold the randomized scheme's colour, which varies by seed (seed
+        // 12345 gave 0.710,0.741,0.537).
         try
         {
             var li = GameManager.Instance?.levelManager?.ActiveLevelInterface;

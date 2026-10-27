@@ -29,9 +29,10 @@ internal static class TitleScreen
     /// - Archive and Daily Tidy: their puzzles ARE in the run, reached through
     ///   the track. The Archive is itself a level select, which is why landing
     ///   on it read as a broken track rather than a different screen.
-    /// - Shuffle: endless random campaign levels. Inactive unless the save has
-    ///   New Game Plus, so most players never see it - which is exactly why it
-    ///   would be missed.
+    /// - Shuffle: random levels from the campaign, the Archive and owned DLC.
+    ///   Shown only once the save has finished the main campaign (New Game
+    ///   Plus), so many players never see it - which is exactly why it would
+    ///   be missed.
     /// </summary>
     private static readonly string[] HiddenButtons = { "Archive", "Daily", "Shuffle" };
 
@@ -43,8 +44,9 @@ internal static class TitleScreen
     ///
     /// HIDDEN THOUGH DLC LEVELS CAN BE IN A RUN, and for the same
     /// reason the Archive and Daily buttons are: these open the DLC's OWN
-    /// campaign and its own save, which is the vanilla game running beside the
-    /// run rather than part of it. A run's DLC puzzles are launched from the
+    /// level select, the vanilla DLC campaign, which runs beside the run
+    /// rather than as part of it (its progress goes into the same single
+    /// save). A run's DLC puzzles are launched from the
     /// run's own track, exactly like every other slot, so nothing here is a
     /// route the player needs.
     /// </summary>

@@ -30,7 +30,8 @@ framing can be redone without launching the game again.
 `shot:<path>|N`). Not for the README: a supersized shot of the level select
 draws its opening zoom art even after the screen has loaded, so the README's
 are 1x frames of a 1920x1080 window. A 4K window is not the way either: on a
-smaller monitor the mod's display guard puts it back.
+smaller monitor the game does not offer that size, and setres refuses any size
+not in its list.
 
 Run it with the game closed:
 
@@ -168,8 +169,8 @@ def to_level_select(log, step):
         if "gameState=Levels_GameState" in text:
             say(step, f"on the level select after {attempt} attempt(s)")
             # The level select opens zoomed into a card's art and pulls back
-            # to the track, and nothing logs the end: still zoomed at 8 s,
-            # loaded at 18 s.
+            # to the track, and nothing logs the end, so the wait is a
+            # margin rather than a measured end.
             time.sleep(20.0)
             return
         where = text.split("gameState=", 1)[1].split(",")[0].strip()

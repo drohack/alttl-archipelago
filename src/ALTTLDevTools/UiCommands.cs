@@ -60,8 +60,8 @@ public partial class DevToolsBehaviour
                 break;
             case "levels":
                 if (AlreadyIn(gm, "Levels_GameState")) return;
-                // Levels_GameState builds its own LevelsTrack_MenuData; the
-                // state data slot only carries a transition delay.
+                // The level select opens with no menu data from the caller;
+                // the state data slot only carries a transition delay.
                 gm.SetGameState<Levels_GameState>(null, false);
                 break;
             case "archive":

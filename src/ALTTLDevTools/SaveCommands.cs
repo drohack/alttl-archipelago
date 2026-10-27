@@ -206,8 +206,8 @@ public partial class DevToolsBehaviour
     /// <summary>
     /// "unlockto:N" gives the first N levels a LevelCompletionData entry, which
     /// IS the unlock condition, so the level select renders them in full colour.
-    /// Needed to compare tracker markers: a fresh save shows three unlocked
-    /// cards, and the markers only matter on unlocked ones.
+    /// Needed to compare tracker markers: a fresh save has only one playable
+    /// card, and the markers only matter on unlocked ones.
     /// </summary>
     private static void UnlockTo(string arg)
     {

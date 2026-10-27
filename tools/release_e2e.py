@@ -3088,9 +3088,9 @@ def solve_level(log, refuse=frozenset(), wait=None):
     gated, seen = locked_controllers(log)
     text += seen
     # THE LOGIC'S REFUSALS JOIN THE MOD'S, by name from the same report.
-    # The grey still catches a group the table calls free (Fruit Stickers'
-    # Remove Stickers); this stops a group the table calls
-    # locked from being forced because nothing on it could be painted.
+    # The grey still catches a group the table would let through; this
+    # stops a group the table calls locked from being forced because
+    # nothing on it could be painted.
     unreached = {}
     for line in seen.splitlines():
         m = LOCK_ROW.search(line)
@@ -3372,8 +3372,6 @@ def why_no_connection(text):
         DLC installed: none
         refusing the seed: this seed was built with ... which is not installed
 
-    The tell in the DevTools dump is the daily count - 16 instead of 36.
-
     Launching the exe directly is still correct; it avoids the "no license"
     failure that steam:// gives on a family-shared copy. But DLC are
     entitlements, and only a running Steam client can vouch for them.
@@ -3635,9 +3633,9 @@ def settle_post_level(log, most=12.0, hold=1.0):
     """Until the completion screen has arrived, before to_title navigates.
 
     The retry panel takes about four seconds to come up after a completion.
-    replayselect sent before that is swallowed (at 0.3 s) or opens the track
-    and then loses the state back to the panel (0.6 to 2 s), leaving a level
-    select with no Close button that menu:title then throws over in
+    replayselect sent before that is swallowed or opens the track and then
+    loses the state back to the panel, leaving a level select with no Close
+    button that menu:title then throws over in
     MenuManager.TransitionMenuOut. `hold` lets the mod's own Continue press
     (0.4 s after the panel settles) land first when it is making one.
     """
@@ -3759,8 +3757,9 @@ def press(log, name, settle=1.5):
 #: By label, never by name: the mod's own connection pane borrows the same
 #: modal and its Confirm Button reads Connect or Disconnect. On a fresh
 #: install:
-#:   - Colour Assist, on the first puzzle with colour (Spice Jars): Decline
-#:     Button "Colour Assist Off", Confirm Button "Colour Assist On". Off,
+#:   - Colour Assist, on the first puzzle with colour the run opens (Spice
+#:     Jars in the base gate): Decline Button "Colour Assist Off", Confirm
+#:     Button "Colour Assist On". Off,
 #:     which leaves the puzzles as they are;
 #:   - the multiple-solutions tutorial, on the retry panel after the first
 #:     completion: three pages, each a Confirm Button "Okay".
@@ -3825,9 +3824,9 @@ def route_step(state, menus):
     "track" (it may be up already), a button to press, "pause", or "wait".
 
     The menu decides before the state. A player's Esc enters Menu_GameState
-    with the Main Menu up, and DevTools `pause` does the same, but the state
-    can still read Gameplay_GameState with the menu up. Either way the open
-    Main Menu means press Levels.
+    with the Main Menu up, and DevTools `pause` does the same; only the
+    event-only `pause:event` leaves the state at Gameplay_GameState with the
+    menu up. Either way the open Main Menu means press Levels.
     """
     if state == "Levels_GameState":
         return "track"
@@ -4408,7 +4407,9 @@ def play(log, plan, earlier=""):
             # itself: a cat trap resets a puzzle mid-solve, and a phased
             # level reveals controllers only on a later visit. Both yield
             # nothing once and something next time with no item in between
-            # (the offline simulation models neither).
+            # (the gate's paper plan models neither; paper_run's `flaky` knob
+            # stands in for both, and test_scheduler
+            # TestTransientFailuresDoNotEndTheRun pins parking after two).
             if fruitless[current] >= 2:
                 barren[current] = frozenset(held)
                 say(6, f"{level_id} yielded nothing twice "

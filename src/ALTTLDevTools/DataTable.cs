@@ -69,11 +69,11 @@ internal sealed class DataTable
     /// Sweep every level, or only the comma-separated indices in
     /// <paramref name="only"/>.
     ///
-    /// The subset exists because a full sweep is 173 level boots and around
-    /// twenty minutes. Re-measuring a handful after a fix should not cost
-    /// that, and a table merged from a subset is the normal case anyway: a
-    /// fresh full sweep REGRESSES the hand-audited phased levels, so the
-    /// shipped table is maintained by merging rows rather than replacing it.
+    /// The subset exists because a full sweep is 173 level boots. Re-measuring
+    /// a handful after a fix should not cost that, and a table merged from a
+    /// subset is the normal case anyway: a fresh full sweep REGRESSES the
+    /// hand-audited phased levels, so the shipped table is maintained by
+    /// merging rows rather than replacing it.
     /// </summary>
     internal void Start(string only)
     {
@@ -175,11 +175,10 @@ internal sealed class DataTable
             _wait = 0;
             _lastCount = -1;
             _stable = 0;
-            // doTransitionIn MUST be true. Radial Dance Party and
-            // TupperwareNesting build their controllers during the intro
-            // animation (RadialCatIntro, TupperwareTower_Intro), so skipping
-            // the transition leaves them reporting almost none. Slower, but
-            // the alternative is silently missing locations.
+            // doTransitionIn MUST be true. Radial Dance Party builds its
+            // controllers during the intro animation (RadialCatIntro), so
+            // skipping the transition leaves it reporting almost none. Slower,
+            // but the alternative is silently missing locations.
             _task = lm.SetActiveLevel(index, true, true, SweepSeed);
             // Every level, not every tenth, so a hang's last line names the
             // level that hung.

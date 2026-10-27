@@ -11,7 +11,7 @@ namespace ALTTLArchipelago.Core;
 /// if it is tied to ONE puzzle a run can draw and is not the same event as a
 /// check the run already has. Left out, and why:
 ///
-///   campaign, chapter and DLC completion (15) - a run has no chapters and
+///   campaign, chapter and DLC completion (18) - a run has no chapters and
 ///       never plays a campaign through;
 ///   Helpful Hints, One Clean Page, Let It Be, Seeing In A New Light, Triple
 ///       Threat - earned on any puzzle, so they name no place;

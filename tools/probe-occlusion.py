@@ -9,9 +9,10 @@ game. Feed the report to tools/analyse-occlusion.py.
 
 A group can be fully interactable and still unreachable because something
 else is on top of it: Paper Plane Supplies' chalk pieces sit behind the
-drawer and need it closed to be reached, yet read blocked=0 dimmed=0 (hand-
-tested). Tupperware Nesting's Lids are the same shape. `locks` reports
-interactability and `reachable` reports colliders, so neither sees it.
+drawer and need it closed to be reached, yet all read dimmed=0 and most
+read blocked=0 (hand-tested). Tupperware Nesting's Lids are the same shape.
+`locks` reports interactability and `reachable` reports colliders, so
+neither sees it.
 Occlusion is geometry, and geometry is what `bounds:` dumps - every managed
 object's world bounds, grouped by controller.
 
@@ -22,9 +23,9 @@ can share a tabletop without either gating the other, and a piece can
 overlap a drawer while resting beside it.
 
 Bounds rather than Drawer.ContainedObjects, because that authored list is
-wrong in both directions against the hand audit (it misses Bathroom Drawer's
-Bottle and Indexable and all of Workbench, and adds chalk jigsaws the audit
-excludes). Bounds are measured from the live scene, so they fail differently.
+incomplete against the hand audit (it misses Bathroom Drawer's Bottle and
+Indexable and three of Paper Plane Supplies' chalk groups). Bounds are
+measured from the live scene, so they fail differently.
 Neither is trusted alone.
 """
 import json

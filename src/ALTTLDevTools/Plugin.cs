@@ -202,10 +202,10 @@ public partial class DevToolsBehaviour : MonoBehaviour
         TickCatEvent();
         WatchTimeScale();
 
-        // Re-asserted rather than set once. The game raises the listener back
-        // to 1 on its own at least at startup, and a mute that loses a race
-        // with that is worse than none - it sounds like the setting does not
-        // work. One float comparison per frame is nothing.
+        // Re-asserted every frame rather than set once, so anything that
+        // resets the listener cannot undo the mute - a mute that loses that
+        // race is worse than none, it sounds like the setting does not work.
+        // One float comparison per frame is nothing.
         if (DevToolsPlugin.MuteAudio
             && UnityEngine.AudioListener.volume != 0f)
         {
@@ -286,9 +286,7 @@ public partial class DevToolsBehaviour : MonoBehaviour
         }
     }
 
-    // The IL2CPP side only holds the delegate through a weak wrapper, so a
-    // listener that is not rooted on the managed side stops firing as soon as
-    // the GC runs. Keeping them here is what makes the subscription stick.
+    // A managed reference to every listener this plugin adds.
     private static readonly List<Il2CppSystem.Action<GameEventManager.GameEventData>> KeepAlive = new();
 
     /// <summary>The WatchEvents transcript listener - writes to alttl-watch.log.</summary>

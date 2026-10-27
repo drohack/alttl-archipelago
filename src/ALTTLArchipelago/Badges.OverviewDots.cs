@@ -277,8 +277,8 @@ internal static partial class Badges
     /// AND THE BAR NARROWED WITH IT. The strip sits in 'Levels Overview
     /// Scrollbar', which carries the Unity Scrollbar the player drags and its
     /// Scroll Handle, and which the game sizes to the unscaled dots. Scaling
-    /// only the strip leaves that bar wider than the screen (3037 on a 1920
-    /// screen at 130 puzzles, DevTools `uitree`), so a drag reaches only the
+    /// only the strip leaves that bar wider than the screen (over 3000 on a
+    /// 1920 screen at 130 puzzles, whatever the pack size), so a drag reaches only the
     /// middle of the track and the handle is drawn off-screen. The bar is
     /// centred and the strip is anchored to its left edge, so narrowing the bar by the
     /// same factor puts the scaled dots exactly inside it, centred, with the
@@ -382,7 +382,7 @@ internal static partial class Badges
 
     /// <summary>
     /// How small the strip may get. At the maximum 130 puzzles (146 cards) it
-    /// needs 0.60, so this floor is only reached by
+    /// needs 0.59, so this floor is only reached by
     /// something unforeseen - and a strip too small to read is no more useful
     /// than one that overflows.
     /// </summary>

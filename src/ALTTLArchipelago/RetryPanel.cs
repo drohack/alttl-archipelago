@@ -169,9 +169,10 @@ internal static class RetryPanel
             _quietUntil = UnityEngine.Time.unscaledTime + 5f;
 
             // NOT AFTER ANOTHER ROUTE HAS LEFT. If something else has already
-            // left it - DevTools replayselect pressing the hidden panel's
-            // Level Select in the frame between, which opened the track - the
-            // panel's NextLevel throws a NullReferenceException. Only for the screens such a route leads to; any other state,
+            // left it - DevTools replayselect pressing the post-level
+            // ReplayMenu's Level Select in the frame between, which opened the
+            // track - the panel's NextLevel throws a NullReferenceException.
+            // Only for the screens such a route leads to; any other state,
             // a transient one included, still moves on as before, so a hidden
             // panel can never be left with nothing to take the player on.
             var game = GameManager.Instance;
@@ -207,8 +208,9 @@ internal static class RetryPanel
         // showed it some other way - is pressed the way a player presses it:
         // a pointer click on its Continue Button. Calling ReplayMenu.NextLevel
         // (a menu that is not shown), or RetryMenu.NextLevel on a SHOWN panel,
-        // moves on but leaves this panel up over the next puzzle. The hiding
-        // lives in the button's pointer handling.
+        // moves on but leaves this panel up over the next puzzle, although
+        // RetryMenu.NextLevel does call HideMenu (DevTools xrefs). The pointer
+        // click on Continue Button is what takes it down.
         var shown = UnityEngine.Object.FindObjectOfType<RetryMenu>();
         if (shown == null) return;
 

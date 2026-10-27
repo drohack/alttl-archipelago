@@ -62,8 +62,8 @@ internal static class SaveRedirect
         Plugin.Logger.LogInfo($"save redirected to {name}");
 
         // A NEW run file starts fresh: the game creates it with no campaign
-        // progress, which is right, and with the player's settings except
-        // `resolution`, which comes in as index 0. LoadGame writes that file
+        // progress, which is right, and not with the campaign's settings:
+        // `resolution` comes in as index 0. LoadGame writes that file
         // itself, and mirroring that save would copy its 0 straight into
         // save1. So that save is not mirrored, and the new file is given the
         // campaign's settings.

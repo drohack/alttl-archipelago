@@ -329,8 +329,9 @@ def main():
 
         # solve: dispatches ObjectControllerSolved through the game's own
         # dispatcher, so CheckWinCondition runs and the game finishes the
-        # level. `complete` (CompleteLevel) writes nothing to the save - it
-        # runs the presentation only. Indices past the end match nothing.
+        # level. `complete` (CompleteLevel) records no completion in the
+        # save (no found count, solved flag or saved solution), so it is not
+        # used. Indices past the end match nothing.
         for c in range(SOLVE_SLOTS):
             e2e.dev(f"solve:{c}", settle=0.8)
         print(f"      [{n}/{len(picks)}] {source} {idx} {level_id}: "

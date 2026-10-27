@@ -28,8 +28,9 @@ internal static partial class Badges
     /// Blanked rather than renumbered, because the run's own name for the
     /// section is already on screen directly underneath - "Opening",
     /// "Pack 3", "The End" - and a chapter number above a pack name is two
-    /// different countings of the same thing. What is left is the dash and
-    /// the star count, which is the same on every section.
+    /// different countings of the same thing. What is left is the dash, the
+    /// star icon, the section's own star count and the info button: a line of
+    /// the same shape under every section, with nothing chapter-specific.
     ///
     /// Run every frame, and only while a run is up: the game rewrites this
     /// label whenever the section changes, and the archive and daily menus

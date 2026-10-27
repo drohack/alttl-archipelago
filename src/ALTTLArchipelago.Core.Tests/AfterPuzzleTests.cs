@@ -29,8 +29,8 @@ public class AfterPuzzleTests
             AfterPuzzleRoute.For(solutionsLeft: true, skipping: true, gameShowsPanel: false));
         Assert.Equal(AfterPuzzle.TheGames,
             AfterPuzzleRoute.For(solutionsLeft: false, skipping: true, gameShowsPanel: false));
-        // A level built for the panel stops on it after a Skip, and the panel
-        // route moves it on (Fruit Stickers).
+        // When the game's own answer during a Skip is the panel, the panel
+        // route moves the level on.
         Assert.Equal(AfterPuzzle.MoveOn,
             AfterPuzzleRoute.For(solutionsLeft: false, skipping: true, gameShowsPanel: true));
         // Not a Skip: one ending for every level, whatever the game's own.

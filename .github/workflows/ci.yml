@@ -250,8 +250,8 @@ jobs:
         run: cp -r apworld/alttl ap/worlds/alttl
       - name: Keep only the worlds the suite needs
         # The suite runs every test against every INSTALLED world, so a full
-        # checkout means testing a hundred other games to check ours - about
-        # four minutes, nearly all of it other people's.
+        # checkout means testing a hundred other games to check ours - minutes
+        # of run time, nearly all of it other people's.
         #
         # 0.6.8 added AP_TEST_WORLDS for exactly this, scoping world loading to
         # a named list plus the suite's own fixtures - but this job now runs as
@@ -282,7 +282,7 @@ jobs:
         # Do NOT swap this for `unittest -k "A Little to the Left"`. It looks
         # like the same thing and is not: only the manifest tests generate a
         # class per world, so -k matches three tests out of 322 and silently
-        # skips test_fill, test_ids and test_reachability, which loop over
+        # skips test_ids, test_items and test_reachability, which loop over
         # worlds inside the test body. Measured.
         run: python -m unittest discover -s test/general -t .
 
