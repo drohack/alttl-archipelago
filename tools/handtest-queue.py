@@ -353,15 +353,15 @@ def main():
             print("  So something in the level gates them. Find out what.",
                   flush=True)
             print("", flush=True)
-            # The game blocks these with no ability lock. The NOTE below
-            # overstates: nothing on disk records a probe-unblock run on these
-            # levels, and a dependsOn edge has fixed some of them
-            # (TupperwareNesting, DLC1 Tea Cabinet). A hand test decides
-            # whether the fix is a dependsOn edge or something the player does.
-            print("  NOTE: probe-unblock already tried solving every "
-                  "controller here. Nothing freed anything, so this is NOT a "
-                  "solve-X-to-unlock-Y gate and no dependsOn edge will fix "
-                  "it. What is needed is what the player has to DO.",
+            # The game blocks these with no ability lock. Either solving
+            # another part frees them (a missing dependsOn edge, which
+            # probe-unblock measures) or the player has to do something; a
+            # hand test decides which.
+            print("  NOTE: tools/probe-unblock.py "
+                  f"{nxt['levelIndex']} solves each controller in turn and "
+                  "names one whose solve frees these: that is a missing "
+                  "dependsOn edge. If none frees them, what is needed is "
+                  "what the player has to DO.",
                   flush=True)
         else:
             print("  Nothing measurably blocked - but occlusion never shows "
