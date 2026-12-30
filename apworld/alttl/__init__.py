@@ -6,12 +6,13 @@ module, so behaviour is found where it belongs rather than accreting here;
 only the small item, event, location and spoiler-header hooks work in place.
 """
 
-from typing import Any, Dict, List, Mapping
+from typing import Any, Dict, List, Mapping, Tuple
 
 from BaseClasses import Item, ItemClassification, Location, Tutorial
 from worlds.AutoWorld import WebWorld, World
 
-from . import items, locations, options, pool, regions, rules, slots
+from . import (items, locations, options, pool, regions, rules, slots,
+               universal_tracker)
 
 
 class ALTTLItem(Item):
@@ -72,8 +73,35 @@ class ALTTLWorld(World):
     #: The finale this run ends on, a level id from pool.FINALES.
     credits_level: str
 
+    # Universal Tracker's hooks, under the names it looks for.
+    ut_can_gen_without_yaml = True
+    found_entrances_datastorage_key = universal_tracker.GOAL_REPORT_KEY
+
+    # Set only while tracking.
+    location_id_to_alias: Dict[int, str]
+    ut_check_order: Dict[str, int]
+    #: The count the mod last reported towards the goal.
+    ut_goal_done: int
+
+    @staticmethod
+    def interpret_slot_data(slot_data: Dict[str, Any]) -> Dict[str, Any]:
+        # Returning it is what makes the tracker generate from it.
+        return slot_data
+
+    def reconnect_found_entrances(self, key: str, value: Any) -> None:
+        universal_tracker.record_goal(self, value)
+
+    def custom_ut_sort(self, region: str, label: str) -> Tuple[int, str]:
+        return universal_tracker.sort_key(self, label)
+
     def generate_early(self) -> None:
-        pool.decide(self)
+        seed = universal_tracker.passthrough(self)
+        if seed is None:
+            pool.decide(self)
+            return
+        universal_tracker.restore(self, seed)
+        pool.name_checks(self)
+        universal_tracker.label_checks(self, pool.check_positions(self))
 
     def write_spoiler_header(self, spoiler_handle) -> None:
         spoiler_handle.write(f"Finale:                          {self.credits_level}\n")
@@ -101,7 +129,7 @@ class ALTTLWorld(World):
         return pool.filler_sequence(1)[0]
 
     def extend_hint_information(self, hint_data: Dict[int, Dict[int, str]]) -> None:
-        pool.hint_information(self, hint_data)
+        hint_data[self.player] = pool.check_positions(self)
 
     def fill_slot_data(self) -> Mapping[str, Any]:
         return pool.slot_data(self)

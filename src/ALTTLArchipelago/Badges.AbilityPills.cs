@@ -176,6 +176,11 @@ internal static partial class Badges
                     new Rect(0f, 0f, texture.width, texture.height),
                     new Vector2(0.5f, 0.5f));
 
+                // Unity unloads assets no scene object uses, and nothing in a
+                // level uses these. They are loaded once, so they must stay.
+                texture.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
+
                 // "ALTTLArchipelago.Icons.Books.png" -> "Books"
                 var key = resource;
                 var dot = key.LastIndexOf('.', key.Length - 5);

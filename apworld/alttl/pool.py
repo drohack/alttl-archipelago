@@ -205,6 +205,15 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
     # handful, and reserving them leaves nowhere for the pack items that open
     # the run ("Ran out of early locations for early items", then FillError).
 
+    world.pack_size = pack_size
+    name_checks(world)
+    # Clamped to the stars this run holds, so slot_data never carries a number
+    # the run cannot honour.
+    world.stars_to_collect = min(o.stars_to_collect.value, world.stars_total)
+
+
+def name_checks(world) -> None:
+    """The locations and events this run holds, from its plan and requirements."""
     world.location_names_in_use = []
     world.event_names_in_use = []
     solutions = []
@@ -215,23 +224,25 @@ def _draw(world, puzzle_count, pack_size, source_weights) -> None:
         solutions += locations.ending_names_for(slot.level, slot.instance)
     world.location_names_in_use.append(data.CREDITS)
 
-    # A star is a solution found, as the level select counts them. Clamped to
-    # the stars this run holds, so slot_data never carries a number the run
-    # cannot honour; the events that count them exist only under that goal.
+    # A star is a solution found, as the level select counts them; the events
+    # that count them exist only under that goal.
     world.stars_total = len(solutions)
-    world.stars_to_collect = min(o.stars_to_collect.value, world.stars_total)
     world.star_event_names = ([locations.star_event_name(s) for s in solutions]
                               if world.goal_is_stars else [])
-
-    world.pack_size = pack_size
 
     # Achievement checks hold progression like any check: each needs its
     # puzzle's every mechanic (rules.requirements), and a Skip sends them, so a
     # hard one never has to block a run.
-    if achievements:
-        world.location_names_in_use += [
-            name for slot in world.plan
-            for name in locations.achievement_names_for(slot.level, slot.instance)]
+    world.location_names_in_use += [
+        name for slot in world.plan
+        for name in _achievement_checks(world, slot)]
+
+
+def _achievement_checks(world, slot) -> List[str]:
+    """A slot's achievement checks; requirements names them only when the seed
+    has them on."""
+    return [name for name in locations.achievement_names_for(slot.level, slot.instance)
+            if name in world.requirements]
 
 
 def create_items(world) -> None:
@@ -315,8 +326,10 @@ def filler_sequence(count: int) -> List[str]:
     return [items.BACKGROUND_RESET for _ in range(count)]
 
 
-def hint_information(world, hint_data: Dict[int, Dict[int, str]]) -> None:
-    """Per-seed "where is it" text, rendered as the entrance of a hint.
+def check_positions(world) -> Dict[int, str]:
+    """Per-seed "where is it" text for every check, by location id, in track
+    order. A hint renders it as the entrance; Universal Tracker shows it beside
+    the name and lists checks in this order.
 
     Location names carry content and cannot carry position, because slot 7
     holds a different puzzle in every seed. This is Archipelago's own answer to
@@ -329,14 +342,12 @@ def hint_information(world, hint_data: Dict[int, Dict[int, str]]) -> None:
     boundaries = items.pack_boundaries(len(world.plan), world.pack_size)
     for index, slot in enumerate(world.plan):
         where = _pack_and_position(index, boundaries)
-        for name in locations.names_for(slot.level, slot.instance):
-            address = locations.LOCATION_NAME_TO_ID.get(name)
-            if address is not None:
-                entries[address] = where
+        for name in (locations.names_for(slot.level, slot.instance)
+                     + _achievement_checks(world, slot)):
+            entries[locations.LOCATION_NAME_TO_ID[name]] = where
 
-    credits_address = locations.LOCATION_NAME_TO_ID[data.CREDITS]
-    entries[credits_address] = "the end of the track"
-    hint_data[world.player] = entries
+    entries[locations.LOCATION_NAME_TO_ID[data.CREDITS]] = "the end of the track"
+    return entries
 
 
 def slot_data(world) -> Mapping[str, Any]:
@@ -426,4 +437,7 @@ def slot_data(world) -> Mapping[str, Any]:
             for level_id in sorted({slot.level.level_id for slot in world.plan})
             if data.BY_ID[level_id].not_locations
         },
+        # For Universal Tracker (universal_tracker.py), which has no yaml to
+        # read it from. The mod does not use it.
+        "exclude_locations": sorted(world.options.exclude_locations.value),
     }

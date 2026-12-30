@@ -129,6 +129,72 @@ webhost's player options page for this game.
 Requires Archipelago **0.6.7** or later. That is the version the world is
 tested against in CI, and the version the template declares.
 
+## Universal Tracker
+
+Optional. [Universal Tracker](https://github.com/FarisTheAncient/Archipelago/releases)
+lists every check you can do right now, by the same rules the level select's
+badges use.
+
+**Seeds made with 1.0.2 or older cannot be tracked.** The mod, `alttl.apworld`
+and the seed must all be from the same release.
+
+1. Install Archipelago on the PC that will run the tracker, if it is not there.
+2. Put two files into Archipelago's `custom_worlds/` folder: `tracker.apworld`
+   from the release named `Tracker_v0.3.10` (the version tested) on
+   [Universal Tracker's releases page](https://github.com/FarisTheAncient/Archipelago/releases),
+   which also holds other projects, and `alttl.apworld` from
+   [this project's releases](https://github.com/drohack/alttl-archipelago/releases).
+   Replace older copies. You do not need your yaml here.
+3. Restart the Archipelago Launcher and start **Universal Tracker**.
+4. Connect with the same server, slot name and password as in the game. Both
+   can be connected at the same time.
+
+### Reading the list
+
+Each line is a check, with its place on the track in brackets:
+`Spoons - Solution: Stacked (Pack 2, puzzle 4)`. The list follows the track,
+with the credits last. Hinted and excluded checks come in groups of their own
+below the rest.
+
+With the tracker's default colours:
+
+| In the tracker | Meaning |
+|---|---|
+| white | you can do it now |
+| blue | you can do it now, and somebody hinted it |
+| light grey | you can do it now, but your yaml excludes it, so it holds nothing important |
+| not listed | already done, or you cannot do it yet |
+
+There is no yellow ("glitched") check in this game: the mod holds back a check
+until you have the items it needs, so a check is either in reach or it is not.
+
+"All ... accessible locations have been checked! Congrats!" means nothing is in
+reach right now. It does not mean the run is finished.
+
+One card on the level select can cover several lines. A green badge means
+everything left on that card is in the list; green over red means only some of
+it is.
+
+### The credits
+
+The credits check is listed, and **Go mode** at the top says Yes, once you hold
+the Credits item and have REALLY beaten enough puzzles, or collected enough
+stars. Puzzles you could beat but have not do not count.
+
+The tracker cannot see that number by itself. The game sends it when it
+connects and each time it changes, and it is the number the credits card
+shows. If the tracker seems behind, connect the game.
+
+### Where the tracker and the game can differ
+
+- **The game is offline.** What you do offline stays in the list, and does not
+  count toward the credits there, until the game connects again. Items that
+  arrive meanwhile show in the tracker first.
+- **Skips.** A Skip can clear any puzzle you can open, even one whose mechanics
+  you have not found. The tracker lists only what you can do without a Skip,
+  since it cannot tell how many you have left. A Skip you use counts toward the
+  credits in both.
+
 ## Uninstalling
 
 With a mod manager, uninstall the mod from its **Installed** tab, or start the
@@ -158,6 +224,27 @@ install shows the game's full menu with the Archipelago entry added.
 **A feature silently does nothing.** The log lists `features live:` and, if any
 failed, `FEATURES DISABLED:`. A game update that renames a method disables one
 feature rather than the whole plugin, and that line is where it says so.
+
+**Universal Tracker says "The world has informed UT that your options are
+incompatible".** Type `/faris_asked` in the tracker: it prints the real reason.
+Either the seed was made with 1.0.2 or older and cannot be tracked, or
+`alttl.apworld` is from another release than the seed. For the second, put the
+seed's `alttl.apworld` into `custom_worlds/` and restart the Launcher. The
+tracker's log may also say that the world's author disabled it; that is its
+standard line for any such stop, and not the case here.
+
+**Universal Tracker says "check your yamls" or "Unable to find YAML", or lists
+puzzles your run does not have.** An `alttl.apworld` from 1.0.2 or older is
+installed. Your yamls are not the problem. Replace it with the one from the
+seed's release, keep no second copy, and restart the Launcher.
+
+**Universal Tracker opens a "Select TrackerPlayersPath" window.** Your
+Archipelago folder has no `Players` folder. Create an empty one there and pick
+it.
+
+**Universal Tracker does not list the credits.** You need the Credits item and
+enough puzzles beaten or stars collected, and the game must have been connected
+since. See [The credits](#the-credits).
 
 **"Archipelago refused the connection".** The slot name or password is wrong,
 or the room is for a different game or an incompatible version. This is not

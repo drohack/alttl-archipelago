@@ -222,6 +222,7 @@ internal sealed class Connection
                 Plugin.Logger.LogWarning(verdict.Warning);
             }
 
+            _goalKey = GoalReport.Key(success.Team, success.Slot);
             Connected = true;
 
             _gate.Open(item => ItemReceived?.Invoke(item),
@@ -595,6 +596,39 @@ internal sealed class Connection
         {
             Plugin.Logger.LogWarning($"goal: could not report it: {e.Message}");
             return false;
+        }
+    }
+
+    private string _goalKey = "";
+
+    /// <summary>
+    /// The last goal count written on this connection. Null until the first,
+    /// so every login writes one, even 0: checks earned offline and a write
+    /// lost with the previous socket are both covered.
+    /// </summary>
+    private int? _goalReported;
+
+    /// <summary>
+    /// Write the goal count to the server's data storage, for Universal
+    /// Tracker (Core GoalReport). Main thread only.
+    ///
+    /// Assigning to DataStorage only queues a packet, so this never waits.
+    /// READING an element there blocks on the server, so nothing here does.
+    /// </summary>
+    internal void ReportProgress(int done)
+    {
+        if (!Connected || _session == null || _goalReported == done) return;
+
+        try
+        {
+            _session.DataStorage[_goalKey] = done;
+            // After the write, so one that throws is due again at the next change.
+            _goalReported = done;
+            Plugin.Logger.LogInfo($"goal count: reported {done} as {_goalKey}");
+        }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogWarning($"goal count: could not report it: {e.Message}");
         }
     }
 

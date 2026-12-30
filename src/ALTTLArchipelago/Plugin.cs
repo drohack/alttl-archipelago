@@ -388,9 +388,18 @@ public sealed class Plugin : BasePlugin
         // The connection is passed in, not read from _session: Ready fires
         // DURING the connect, before the field is assigned, so the field would
         // still be null (or the previous session) here.
-        connection.Ready += slot => OnReady(connection, slot);
+        //
+        // A stale attempt's login and items are dropped here: they are queued
+        // before its result below, and would replace the live run with the one
+        // the player left, then send its checks and goal count to the wrong slot.
+        connection.Ready += slot =>
+        {
+            if (gen == _connectGen) OnReady(connection, slot);
+        };
         connection.ItemReceived += item =>
         {
+            if (gen != _connectGen) return;
+
             Logger.LogInfo($"received item: {item.Name}");
             Inventory.Receive(item.Name);
 
@@ -671,10 +680,35 @@ public sealed class Plugin : BasePlugin
 
     internal static void QueueCheckFlush() => _checksDirty = true;
 
+    /// <summary>
+    /// Set when the goal count may have changed. Kept while there is no live
+    /// session, and sent from the tick rather than inline: one solve or Skip
+    /// files several checks, and OnReady runs before _session is assigned.
+    /// </summary>
+    private static bool _progressDirty;
+
+    internal static void QueueProgressReport() => _progressDirty = true;
+
+    /// <summary>
+    /// Report the credits card's own count, so the game and the tracker cannot
+    /// differ. Nothing is sent while the checks are not this seed's.
+    /// </summary>
+    private static void ReportProgress(Connection connection)
+    {
+        if (_slot == null || !Checks.IsFor(_slot)) return;
+        connection.ReportProgress(Checks.GoalProgress(_slot).Done);
+    }
+
     internal static void TickChecks(float dt)
     {
         Checks.TickWithheld();
         Checks.TickSaveWritten();
+
+        if (_progressDirty && _session is { Connected: true })
+        {
+            _progressDirty = false;
+            ReportProgress(_session);
+        }
 
         _sinceFlush += dt;
         if (!_checksDirty && _sinceFlush < FlushInterval) return;
@@ -1019,6 +1053,9 @@ public sealed class Plugin : BasePlugin
         Checks.Ledger.RestoreOwed(RunState.Owed());
         Checks.AdoptServerChecks(connection.ServerChecks());
         Checks.FileWithheld();
+        // Only now is the count whole: earlier it would be a smaller number,
+        // and the tracker would take the credits back.
+        ReportProgress(connection);
         FlushChecks();
 
         // Written immediately, not left to the debounce. This is the moment

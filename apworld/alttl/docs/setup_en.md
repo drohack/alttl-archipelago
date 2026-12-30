@@ -147,6 +147,13 @@ than handing you a puzzle that will not open.
 Your randomized progress is kept separately from your normal save, so playing a
 multiworld will not disturb a campaign already in progress.
 
+## Universal Tracker (optional)
+
+[Universal Tracker](https://github.com/FarisTheAncient/Archipelago/releases)
+can list the checks you can do right now. Which file to take from that page,
+setup, and what the colours mean:
+[the installation page](https://github.com/drohack/alttl-archipelago/blob/main/docs/installation.md#universal-tracker).
+
 ## Troubleshooting
 
 **The Archipelago option is not on the main menu.** The mod did not load. With

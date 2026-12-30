@@ -448,6 +448,7 @@
       }
     ]
   },
+  "exclude_locations": [],
   "goal": "beat_levels",
   "levels_to_beat": 50,
   "not_locations": {

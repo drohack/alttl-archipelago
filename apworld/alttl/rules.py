@@ -14,7 +14,7 @@ from typing import Dict, List
 
 from worlds.generic.Rules import set_rule
 
-from . import data, items, locations, slots
+from . import data, items, locations, slots, universal_tracker
 
 
 def packs_needed(slot_index: int, boundaries: List[int]) -> int:
@@ -177,9 +177,13 @@ def set_all_rules(world) -> None:
     needed = world.stars_to_collect if world.goal_is_stars else world.levels_to_beat
     token = items.STAR_TOKEN if world.goal_is_stars else items.BEATEN_TOKEN
 
+    # The events say what COULD be done; a tracker waits for what has been.
+    reported = universal_tracker.counts_reported(world)
+
     def can_finish(state, n=needed, t=token) -> bool:
         return (state.has(items.CREDITS_ITEM, player, 1)
-                and state.has(t, player, n))
+                and (world.ut_goal_done >= n if reported
+                     else state.has(t, player, n)))
 
     set_rule(world.get_location(data.CREDITS), can_finish)
 

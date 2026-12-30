@@ -108,7 +108,8 @@ class TestSlotDataShape(unittest.TestCase):
              "goal", "levels_to_beat", "stars_to_collect", "ability_locks",
              "abilities", "starting_abilities", "requirements",
              "controller_groups", "endings", "not_locations",
-             "cupboards_and_drawers", "seeing_stars", "credits"},
+             "cupboards_and_drawers", "seeing_stars", "credits",
+             "exclude_locations"},
             set(self.payload))
 
     def test_the_finale_is_the_base_games_without_a_dlc(self):

@@ -92,6 +92,28 @@ A run also survives the server going away. If nothing answers at launch, the
 mod resumes the last run from a cache of the slot data and the received items,
 queues anything you earn, and sends it on the next connection.
 
+## Universal Tracker (optional)
+
+**Universal Tracker** lists every check you can do right now, in a window of
+its own. Seeds made with 1.0.2 or older cannot be tracked.
+
+1. Install [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases/latest)
+   on the PC that will run the tracker, if it is not there yet.
+2. Put two files into Archipelago's `custom_worlds/` folder. Replace older
+   copies.
+   - `tracker.apworld`, from the release named `Tracker_v0.3.10` (the version
+     tested) on
+     [Universal Tracker's releases page](https://github.com/FarisTheAncient/Archipelago/releases),
+     which also holds other projects
+   - `alttl.apworld`, from the same [release](../../releases) as your mod and
+     the seed
+3. Restart the Archipelago Launcher and start **Universal Tracker**.
+4. Connect with the same server, slot name and password as in the game. Both
+   can be connected at the same time.
+
+What the colours mean, when the credits show up, and troubleshooting:
+[Universal Tracker](docs/installation.md#universal-tracker).
+
 ## What gets randomized
 
 The run is shaped like the base campaign - a scrolling filmstrip of cards -

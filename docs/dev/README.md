@@ -58,6 +58,50 @@ stress sweep (`ALTTL_STRESS_SEEDS=200`) before a release. `tools/mutate-apworld.
 puts known DLC bugs back and fails if the tests miss one. To roll a real seed,
 put a yaml in a folder and run `py -3.13 Generate.py --player_files_path <folder>`.
 
+## Universal Tracker
+
+Universal Tracker (UT) generates this world again on the player's PC, with the
+seed's slot data and its own random numbers, and lists the checks that world
+can reach with the items received. `apworld/alttl/universal_tracker.py` makes
+that world equal to the seed. Players' side:
+[installation.md](../installation.md#universal-tracker).
+
+- **Restoring.** Under UT, `generate_early` calls `restore` instead of
+  `pool.decide`, so nothing is drawn. The plan, the goal, the options logic uses and `requirements` come
+  from slot data, never from a new computation, so UT, the badges and the
+  generator read one table. `exclude_locations` is in slot data only for this;
+  the mod ignores it. No yaml is needed.
+- **What it refuses.** A seed without a key in `REQUIRED_KEYS`, or with another
+  `world_version` than the installed apworld, raises UT's `TrackerException`.
+  UT shows a general line; `/faris_asked` prints ours.
+- **The goal report.** UT collects an event as soon as it is reachable, so it
+  would count puzzles the player COULD have beaten. The mod writes
+  `Checks.GoalProgress`'s done count, one integer, to the server's data storage
+  under `alttl_goal_{team}_{slot}`, after each login and on each change. UT
+  hands it to `reconnect_found_entrances`, and the credits rule reads it under
+  UT instead of the events. No report counts as 0. The key is written twice,
+  `GOAL_REPORT_KEY` in Python and `GoalReport.Key` in Core; `GoalReportTests`
+  compares them. No offline test covers the calls that send the count: after
+  changing them, look for `goal count: reported` in the game's log at login,
+  after a solve, after a Skip and after a reconnect.
+- **With UT's `enforce_deferred_entrances` set to `off`** UT never asks for the
+  report, so the credits count reachable puzzles or stars, as generation does.
+- **Position text and order.** `location_id_to_alias` and `custom_ut_sort` use
+  the position text hints use.
+
+**Adding a random draw or a yaml option that logic uses?** Put its result in
+slot data, read it back in `restore`, and add the key to `REQUIRED_KEYS`.
+Without that, UT uses its own draw or the default and lists wrong checks, with
+no error.
+
+`apworld/alttl/test/test_universal_tracker.py` rebuilds worlds the way UT does,
+without UT installed. `tools/ut_check.py` compares the real UT with generated
+seeds:
+
+```
+py -3.13 -u tools/ut_check.py --ap <Archipelago checkout> --tracker <tracker.apworld>
+```
+
 ## Tests and gates
 
 | Question | Where |

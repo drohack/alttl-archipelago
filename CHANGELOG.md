@@ -9,6 +9,28 @@ refuses to connect to a seed a different apworld generated.
 
 The format is loosely [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+**Universal Tracker support.** Seeds made with 1.0.2 or older cannot be
+tracked: they lack a slot data key the tracker needs, and it says so.
+
+- **Universal Tracker lists the checks you can do now**, in track order, each with its
+  place on the track. Before, it drew a run of its own, so its list was wrong. Setup:
+  README, "Universal Tracker"; tested with v0.3.10.
+- **The credits are listed only once enough is really done.** The mod now writes the
+  number the credits card counts to the server's data storage (`alttl_goal_{team}_{slot}`),
+  after each login and when it changes. The tracker reads it from there.
+- **slot_data gains one key, `exclude_locations`**, so the tracker can mark the checks your
+  yaml excludes. The mod does not read it.
+- **Hints for achievement checks now say where the puzzle is** ("Pack 2, puzzle 4"), as
+  hints for every other check do.
+- **A connection you cancelled no longer takes over the run** if it finishes after you
+  have connected to another slot or room.
+- **The Archipelago window opens again on the updated game** (v3.7.5). The update changed a
+  method that window calls, so with 1.0.2 clicking Archipelago did nothing.
+- **The ability icons on the level select no longer turn into white squares** after several
+  puzzles in a row.
+
 ## 1.0.2 - 2026-10-21
 
 The rest of 1.0.1's cleanup and two safety fixes; nothing changes in play.

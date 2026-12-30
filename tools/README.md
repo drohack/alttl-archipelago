@@ -47,6 +47,12 @@ ladder in the repo's `CLAUDE.md`.
 | `mutate-apworld.py` | no | Put each DLC bug back; the world's tests must catch it |
 | `harness_env.py` | - | Snapshot and restore the player's saves, configs and display settings; `--restore-latest` after a hard kill |
 
+## Universal Tracker
+
+| Tool | Game | What it does |
+|---|---|---|
+| `ut_check.py` | no | Generate real seeds and compare what the real Universal Tracker lists with each seed's own reachability, and with slot data read as the mod reads it; also the credits gate, labels, refused seeds, and a live server. Needs `--ap <checkout>` holding this apworld (`ap-sync.ps1`) and `--tracker <tracker.apworld>`; `--seeds`, `--jobs`. Changes nothing in the checkout |
+
 ## Hand tests (a person plays)
 
 | Tool | Game | What it does |

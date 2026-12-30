@@ -145,6 +145,8 @@ internal static class Checks
     internal static void AdoptServerChecks(IEnumerable<string> names)
     {
         _ledger.AdoptServerChecks(names);
+        // Stars can rise here with no Beaten event to report below.
+        Plugin.QueueProgressReport();
         if (_router == null) return;
         foreach (var beaten in _router.BeatenBySolutions(_ledger.IsCollected)) Report(beaten);
     }
@@ -1279,6 +1281,7 @@ internal static class Checks
             // recover these either: the server has no address for them, so it
             // never lists them back at login.
             RunState.SetBeaten(_ledger.LocalForSaving());
+            Plugin.QueueProgressReport();
 
             // No toast: the beaten count is on the level select already.
             return;
@@ -1297,5 +1300,6 @@ internal static class Checks
                 Toasts.Plain);
         }
         Plugin.QueueCheckFlush();
+        Plugin.QueueProgressReport();
     }
 }
