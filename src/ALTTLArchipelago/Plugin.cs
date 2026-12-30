@@ -31,7 +31,7 @@ namespace ALTTLArchipelago;
 /// - The MonoBehaviour injected into IL2CPP holds no game state: it calls each
 ///   feature's tick and keeps one failing step from stopping the rest.
 /// </summary>
-[BepInPlugin(Guid, "A Little To The Left Archipelago", "1.0.2")]
+[BepInPlugin(Guid, "A Little To The Left Archipelago", "1.0.3")]
 public sealed class Plugin : BasePlugin
 {
     private const string Guid = "droha.alttl.archipelago";

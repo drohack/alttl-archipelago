@@ -30,7 +30,7 @@
          world_version in apworld/alttl/archipelago.json. The mod and the
          apworld ship together, so they carry the same version.
          tools/check-version.py fails CI when the three disagree. -->
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>annotations</Nullable>
     <NoWarn>$(NoWarn);CA1416</NoWarn>

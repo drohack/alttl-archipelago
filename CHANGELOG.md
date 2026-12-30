@@ -9,11 +9,23 @@ refuses to connect to a seed a different apworld generated.
 
 The format is loosely [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.0.3 - 2026-12-30
 
-**Universal Tracker support.** Seeds made with 1.0.2 or older cannot be
-tracked: they lack a slot data key the tracker needs, and it says so.
+The Archipelago window works on the updated game, and Universal Tracker is supported.
 
+**1.0.2 seeds: regenerate.** The mod refuses a seed made by a different apworld
+version, and Universal Tracker cannot track seeds made with 1.0.2 or older.
+
+Tested on game v3.7.5: the release gate and the same gate with only DLC puzzles, both to the
+credits; the Archipelago window opened and connected from; the level table against the game;
+and the game, a server and Universal Tracker together for both goals, with the server going
+away in the middle of a puzzle. Not re-run, as nothing they cover changed: the by-hand solve
+of the levels the gate cannot force. Not tested: the tracker in a room with other players.
+
+- **The Archipelago window opens again on the updated game** (v3.7.5). The update changed a
+  method that window calls, so with 1.0.2 clicking Archipelago did nothing.
+- **The ability icons on the level select no longer turn into white squares** after several
+  puzzles in a row.
 - **Universal Tracker lists the checks you can do now**, in track order, each with its
   place on the track. Before, it drew a run of its own, so its list was wrong. Setup:
   README, "Universal Tracker"; tested with v0.3.10.
@@ -26,10 +38,6 @@ tracked: they lack a slot data key the tracker needs, and it says so.
   hints for every other check do.
 - **A connection you cancelled no longer takes over the run** if it finishes after you
   have connected to another slot or room.
-- **The Archipelago window opens again on the updated game** (v3.7.5). The update changed a
-  method that window calls, so with 1.0.2 clicking Archipelago did nothing.
-- **The ability icons on the level select no longer turn into white squares** after several
-  puzzles in a row.
 
 ## 1.0.2 - 2026-10-21
 
