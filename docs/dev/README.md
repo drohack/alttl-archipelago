@@ -102,6 +102,26 @@ seeds:
 py -3.13 -u tools/ut_check.py --ap <Archipelago checkout> --tracker <tracker.apworld>
 ```
 
+## No Visual Tracker pack
+
+Visual Tracker (VT) puts coloured pins on a picture. This project has no pack
+for it, on purpose:
+
+- **It cannot say where a puzzle is.** A pack is fixed and ties a pin to a
+  location's name, but every seed puts its puzzles in another order. A selected
+  pin lists plain location names, without the pack and puzzle number.
+- **Other places answer better.** UT's list is in run order with positions,
+  the level select shows each puzzle's state in run order, and a hint names
+  the position.
+- **Most of the picture is noise.** Puzzles outside the seed stay in it,
+  without a pin.
+- **The art is not ours to hand out.** The
+  [publisher's terms](https://www.wearesecretmode.com/legal/a-little-to-the-left-terms-of-use)
+  forbid distributing parts of the game unless expressly permitted.
+
+A pack made for each seed, laid out in run order, would answer the first point.
+Nobody has looked into how to make one.
+
 ## Tests and gates
 
 | Question | Where |
